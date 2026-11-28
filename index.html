@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bearing</title>
+<meta name="description" content="Garde ton cap : tâches, série, expérience et rangs. Tout reste sur ton appareil.">
+<meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bearing">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main class="app">
+
+  <!-- Profil -->
+  <header class="profile">
+    <div class="banner" id="banner">
+      <button class="icon-btn glass" id="btnSettings" aria-label="Réglages">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      </button>
+    </div>
+    <div class="id-row">
+      <button class="avatar" id="avatar" aria-label="Modifier le profil"><span id="avatarInitial"></span></button>
+      <div class="id-text">
+        <button class="name" id="name">Voyageur</button>
+        <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">Égaré</span></button>
+      </div>
+    </div>
+    <div class="xp-line">
+      <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
+      <div class="xp-meta"><span id="xpNow">0 XP</span><span id="xpNext"></span></div>
+    </div>
+    <button class="goal" id="goal">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+      <span><small>Objectif principal</small><b id="goalText">Définis ton cap</b></span>
+    </button>
+  </header>
+
+  <!-- Série / stats -->
+  <section class="stats" aria-label="Statistiques">
+    <div class="stat" id="statStreak">
+      <div class="num">
+        <svg class="flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+        <b id="streakNow">0</b>
+      </div>
+      <span id="streakLabel">série</span>
+    </div>
+    <div class="stat"><b id="streakBest">0</b><span>record</span></div>
+    <div class="stat"><b id="todayRatio">0/0</b><span>aujourd'hui</span></div>
+  </section>
+
+  <!-- Récolte d'XP -->
+  <div id="harvest"></div>
+
+  <!-- Ajout de tâche -->
+  <section class="composer" id="composer">
+    <form class="add-row" id="addForm" autocomplete="off">
+      <input id="addInput" type="text" maxlength="120" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche pour aujourd'hui…">
+      <button class="add-btn" id="addBtn" type="submit" aria-label="Ajouter">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+    </form>
+    <div class="opts" id="addOpts"></div>
+  </section>
+
+  <!-- Liste du jour -->
+  <section class="day">
+    <div class="day-head">
+      <button class="icon-btn" id="dayPrev" aria-label="Jour précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="day-title" id="dayTitle"><b id="dayName">Aujourd'hui</b><small id="dayDate"></small></button>
+      <button class="icon-btn" id="dayNext" aria-label="Jour suivant"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <ul class="list" id="list"></ul>
+    <p class="hint" id="listHint">Appui : fait · Appui long : étapes · Glisser : supprimer</p>
+  </section>
+
+  <!-- Tracker -->
+  <section class="tracker">
+    <div class="tracker-head"><b>Activité</b><small id="heatSummary"></small></div>
+    <div class="heat-scroll" id="heatScroll"><div class="heat" id="heat"></div></div>
+    <div class="heat-foot">
+      <span id="heatInfo">Touche un carré pour le détail</span>
+      <span class="legend">Moins <i class="c l0"></i><i class="c l1"></i><i class="c l2"></i><i class="c l3"></i><i class="c l4"></i> Plus</span>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="fx"></div>
+
+<!-- Profil -->
+<dialog id="dlgProfile" class="sheet">
+  <form method="dialog" class="sheet-body" id="profileForm">
+    <h2 id="profileTitle">Ton profil</h2>
+    <p class="sub" id="profileSub"></p>
+    <button type="button" class="pick-banner" id="pickBanner"><span>Bannière</span></button>
+    <div class="pick-row">
+      <button type="button" class="pick-avatar" id="pickAvatar"><span>+</span></button>
+      <label class="field grow"><span>Pseudo</span><input id="fName" maxlength="24" placeholder="Ton pseudo"></label>
+    </div>
+    <label class="field"><span>Objectif principal</span><input id="fGoal" maxlength="120" placeholder="Ce vers quoi tout le reste converge"></label>
+    <div class="row-end">
+      <button type="button" class="ghost" id="clearImages">Retirer les images</button>
+      <button class="primary" id="saveProfile" type="submit">Enregistrer</button>
+    </div>
+    <input type="file" id="fileAvatar" accept="image/*" hidden>
+    <input type="file" id="fileBanner" accept="image/*" hidden>
+  </form>
+</dialog>
+
+<!-- Édition d'une tâche -->
+<dialog id="dlgTask" class="sheet">
+  <div class="sheet-body" id="taskBody"></div>
+</dialog>
+
+<!-- Réglages -->
+<dialog id="dlgSettings" class="sheet">
+  <div class="sheet-body" id="settingsBody"></div>
+</dialog>
+
+<!-- Rangs -->
+<dialog id="dlgRanks" class="sheet">
+  <div class="sheet-body" id="ranksBody"></div>
+</dialog>
+
+<!-- Nouveau rang -->
+<dialog id="dlgRankUp" class="pop">
+  <div class="pop-body" id="rankUpBody"></div>
+</dialog>
+
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
