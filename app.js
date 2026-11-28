@@ -96,32 +96,28 @@ function load() {
 let S = load();
 
 /* ---- Retours haptiques ----
-   Android/Chrome : Vibration API. iPhone/iPad (Safari ≥ 17.4) : pas de vibrate(), mais basculer un « switch »
-   natif caché produit un léger tic haptique ; on l'actionne une fois par impulsion. */
-const haptic = (() => {
-  const PATTERNS = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40] };
-  let label;
-  const pulse = () => {
-    if (!label) {
-      label = document.createElement('label');
-      label.setAttribute('aria-hidden', 'true');
-      label.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
-      label.append(input); document.body.append(label);
-    }
-    label.click();
-  };
-  return kind => {
-    if (!S.settings.haptics) return;
-    const p = PATTERNS[kind] || PATTERNS.tick;
-    try {
-      if (typeof navigator.vibrate === 'function') { navigator.vibrate(p); return; }
-      let t = 0;
-      p.forEach((ms, i) => { if (i % 2 === 0) setTimeout(pulse, t); t += ms; });   // segments pairs = vibration, impairs = pause
-    } catch {}
-  };
-})();
+   Android/Chrome : Vibration API.
+   iPhone/iPad : Safari n'a pas de vibrate(), et depuis iOS 26.5 le tic d'un <input type=checkbox switch> ne se joue
+   plus quand le code le bascule : il faut que ce soit le doigt de l'utilisateur qui le touche. On glisse donc un
+   interrupteur invisible (.hx) sous les zones tapées (tâches, étapes, boutons flottants) : le vrai toucher le bascule. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const CAN_VIBRATE = typeof navigator.vibrate === 'function';
+const useSwitch = () => IOS && !CAN_VIBRATE && S.settings.haptics;
+const hx = () => useSwitch() ? '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">' : '';
+const haptic = kind => {
+  if (!CAN_VIBRATE || !S.settings.haptics) return;
+  const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40] };
+  try { navigator.vibrate(P[kind] || P.tick); } catch {}
+};
+// Interrupteurs invisibles des boutons statiques (flamme, cloche, options).
+function syncSwitches() {
+  ['#fabStats', '#fabBell', '#optBtn'].forEach(sel => {
+    const b = $(sel), has = b.querySelector('.hx');
+    if (useSwitch() && !has) b.insertAdjacentHTML('beforeend', hx());
+    else if (!useSwitch() && has) has.remove();
+  });
+}
+
 let warnedStorage = false;
 function save() {
   S.rewards = S.rewards.filter(r => !r.claimed || r.date === today());   // l'historique réclamé n'a plus besoin d'être gardé
@@ -261,7 +257,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
-    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
+    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}${hx()}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
       <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
@@ -269,7 +265,7 @@ function taskHTML(t, ds, isToday, nowHM) {
     <div class="card ${done ? 'done' : ''}">
       <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
         <div class="txt"><div class="title">${esc(t.title)}</div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
-        ${xp}
+        ${xp}${hx()}
       </div>${subs}
     </div></li>`;
 }
@@ -460,7 +456,7 @@ function addTask(title) {
 }
 
 /* ============================== Gestes sur la liste ============================== */
-let g = null;
+let g = null, tapped = null;
 const openWidth = li => li.querySelector('.trash').offsetWidth;
 function closeRows(except) {
   document.querySelectorAll('.task.open').forEach(li => { if (li !== except) li.classList.remove('open'); });
@@ -531,6 +527,10 @@ function bindList() {
     endGesture();
     if (mode) return;                                 // appui long ou scroll : déjà traité
     if (wasOpen) { closeRows(); return; }             // un tap referme la poubelle
+    if (useSwitch()) {                                // iOS : l'interrupteur doit recevoir son `click` avant tout re-rendu
+      tapped = { id, sub }; setTimeout(() => { tapped = null; }, 600);
+      return;
+    }
     if (sub) toggleSub(id, sub); else toggleTask(id);
   };
   list.addEventListener('pointerup', up);
@@ -539,7 +539,12 @@ function bindList() {
 
   list.addEventListener('click', e => {
     const del = e.target.closest('[data-del]');
-    if (del) deleteTask(del.closest('.task').dataset.id);
+    if (del) return deleteTask(del.closest('.task').dataset.id);
+    if (tapped && e.target.closest('.hx')) {
+      const { id, sub } = tapped; tapped = null;
+      // un cran plus tard : l'interrupteur doit finir son basculement (c'est lui qui déclenche le tic) avant le re-rendu
+      setTimeout(() => { if (sub) toggleSub(id, sub); else toggleTask(id); }, 0);
+    }
   });
   list.addEventListener('keydown', e => {
     const row = e.target.closest('.main-row');
@@ -836,7 +841,7 @@ function renderNotif() {
     <p class="note">${notifNote()}</p>
     <hr>
     <div class="switch"><span>vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
-    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad (iOS 17.4 ou plus), ils passent par Safari et restent légers.</p>`;
+    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic quand tu touches une tâche, la flamme, la cloche ou le bouton d'options.</p>`;
 }
 
 function bindNotif() {
@@ -844,7 +849,7 @@ function bindNotif() {
   const body = $('#notifBody');
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
-    if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderNotif(); haptic('success'); }
+    if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderNotif(); syncSwitches(); renderList(); haptic('success'); }
     else if (e.target.closest('#tglNotif')) setNotif(!notifOn());
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
     else if (e.target.closest('#testNotif')) {
@@ -943,6 +948,7 @@ function init() {
   ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp'].forEach(s => wireDialog($(s)));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
+  syncSwitches();
   bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
