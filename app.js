@@ -38,7 +38,6 @@ const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date
 const addDays = R.addDays;
 const today = () => ymd(new Date());
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const img = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
@@ -51,7 +50,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  settings: { notif: false, time: '09:00', level: 'regular' },
+  settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
 function cleanTask(t) {
@@ -85,7 +84,7 @@ function sanitize(o) {
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
   s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular' };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
   return s;
 }
 
@@ -95,6 +94,34 @@ function load() {
 }
 
 let S = load();
+
+/* ---- Retours haptiques ----
+   Android/Chrome : Vibration API. iPhone/iPad (Safari ≥ 17.4) : pas de vibrate(), mais basculer un « switch »
+   natif caché produit un léger tic haptique ; on l'actionne une fois par impulsion. */
+const haptic = (() => {
+  const PATTERNS = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40] };
+  let label;
+  const pulse = () => {
+    if (!label) {
+      label = document.createElement('label');
+      label.setAttribute('aria-hidden', 'true');
+      label.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
+      label.append(input); document.body.append(label);
+    }
+    label.click();
+  };
+  return kind => {
+    if (!S.settings.haptics) return;
+    const p = PATTERNS[kind] || PATTERNS.tick;
+    try {
+      if (typeof navigator.vibrate === 'function') { navigator.vibrate(p); return; }
+      let t = 0;
+      p.forEach((ms, i) => { if (i % 2 === 0) setTimeout(pulse, t); t += ms; });   // segments pairs = vibration, impairs = pause
+    } catch {}
+  };
+})();
 let warnedStorage = false;
 function save() {
   S.rewards = S.rewards.filter(r => !r.claimed || r.date === today());   // l'historique réclamé n'a plus besoin d'être gardé
@@ -353,7 +380,7 @@ function toggleTask(id) {
   if (completing) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
-    vibrate(12);
+    haptic('light');
     if (target) fx(target);
   } else setMain(t, ds, false);
   justId = id;
@@ -366,7 +393,7 @@ function toggleSub(id, sid) {
   const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
-  vibrate(8);
+  haptic('tick');
   syncStreakReward(ds); save(); render();
   if (on) cheerAfter(lit, ds);
 }
@@ -374,6 +401,7 @@ function toggleSub(id, sid) {
 let undo = null;
 function deleteTask(id) {
   const i = S.tasks.findIndex(t => t.id === id); if (i < 0) return;
+  haptic('medium');
   const li = $(`.task[data-id="${CSS.escape(id)}"]`);
   const finish = () => {
     undo = { t: S.tasks[i], i };
@@ -456,13 +484,13 @@ function bindList() {
     const li = card.parentElement;
     g = {
       id: li.dataset.id, li, card, x: e.clientX, y: e.clientY, pid: e.pointerId, mode: null, dx: 0,
-      base: li.classList.contains('open') ? -openWidth(li) : 0,
+      base: li.classList.contains('open') ? -openWidth(li) : 0, past: li.classList.contains('open'), del: false,
       sub: (e.target.closest('[data-sub]') || {}).dataset?.sub || null,
     };
     g.pressT = setTimeout(() => g && g.card.classList.add('pressing'), 140);
     g.timer = setTimeout(() => {
       if (!g || g.mode) return;
-      g.mode = 'long'; vibrate(18); const id = g.id; endGesture(); openTask(id);
+      g.mode = 'long'; haptic('medium'); const id = g.id; endGesture(); openTask(id);
     }, LONG_PRESS_MS);
   });
 
@@ -480,6 +508,9 @@ function bindList() {
     if (g.mode === 'swipe') {
       g.dx = clamp(g.base + dx, -g.li.offsetWidth, 0);
       g.card.style.transform = `translateX(${g.dx}px)`;
+      const past = g.dx < -openWidth(g.li) / 2, del = g.dx < -g.li.offsetWidth * 0.62;
+      if (past !== g.past) { g.past = past; haptic('tick'); }          // seuil « poubelle visible »
+      if (del !== g.del) { g.del = del; haptic('medium'); }            // seuil « suppression directe »
     }
   });
 
@@ -530,20 +561,21 @@ let hold = null, holdHinted = false;
 function startHold(el, e) {
   stopHold();
   el.classList.add('holding');
-  vibrate(8);
+  haptic('tick');
   hold = {
     el, x: e.clientX, y: e.clientY, pid: e.pointerId, t0: performance.now(),
     timer: setTimeout(() => {
       const h = hold; hold = null;
-      h.el.classList.remove('holding');
-      vibrate([15, 50, 30]);
+      clearInterval(h.tick); h.el.classList.remove('holding');
+      haptic('success');
       claim(h.el.dataset.claim, h.el);
     }, HOLD_MS),
+    tick: setInterval(() => haptic('tick'), 300),           // la récolte « monte » sous le doigt
   };
 }
 function stopHold(hint) {
   if (!hold) return;
-  clearTimeout(hold.timer);
+  clearTimeout(hold.timer); clearInterval(hold.tick);
   hold.el.classList.remove('holding');
   if (hint && performance.now() - hold.t0 < 350 && !holdHinted) { holdHinted = true; toast("maintiens appuyé pour récolter l'xp"); }
   hold = null;
@@ -707,7 +739,7 @@ function showRankUp(i) {
     <div class="big">${ROMAN[i]}</div><p>nouveau rang</p><h3>${RANKS[i].name.toLowerCase()}</h3>
     <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
   $('#dlgRankUp').showModal();
-  vibrate([20, 60, 20, 60, 40]);
+  haptic('rank');
   burst(innerWidth / 2, innerHeight / 2, 24);
 }
 
@@ -793,15 +825,18 @@ function notifNote() {
 function renderNotif() {
   const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time);
   $('#notifBody').innerHTML = `
-    <h2>rappels</h2>
-    <div class="switch"><span>notifications</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
+    <h2>réglages</h2>
+    <div class="switch"><span>rappels</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
     <div class="notif-opts" ${on ? '' : 'hidden'}>
       <div class="opt-row"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="opt-row"><label class="lbl" for="notifTime">dès</label><input type="time" id="notifTime" value="${st.time}"></div>
       <p class="note">${times.length} ${plural(times.length, 'rappel', 'rappels')} par jour : ${times.join(' · ')}</p>
       <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
     </div>
-    <p class="note">${notifNote()}</p>`;
+    <p class="note">${notifNote()}</p>
+    <hr>
+    <div class="switch"><span>vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
+    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad (iOS 17.4 ou plus), ils passent par Safari et restent légers.</p>`;
 }
 
 function bindNotif() {
@@ -809,7 +844,8 @@ function bindNotif() {
   const body = $('#notifBody');
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
-    if (e.target.closest('#tglNotif')) setNotif(!notifOn());
+    if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderNotif(); haptic('success'); }
+    else if (e.target.closest('#tglNotif')) setNotif(!notifOn());
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
     else if (e.target.closest('#testNotif')) {
       const msg = R.preview(buildMeta(), new Date());
@@ -863,6 +899,7 @@ function bindComposer() {
   });
   $('#addOpts').addEventListener('click', e => {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]');
+    if (f || d) haptic('tick');
     if (f) {
       draft.freq = f.dataset.freq;
       if (draft.freq === 'weekly' && !draft.days.length) draft.days = [new Date().getDay()];
