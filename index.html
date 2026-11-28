@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bearing</title>
 <meta name="description" content="Garde ton cap : tâches, série, expérience et rangs. Tout reste sur ton appareil.">
-<meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bearing">
@@ -18,81 +18,100 @@
 </head>
 <body>
 
-<main class="app">
+<div class="shell">
 
-  <!-- Profil -->
-  <header class="profile">
-    <div class="banner" id="banner">
-      <button class="icon-btn glass" id="btnSettings" aria-label="Réglages">
-        <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-      </button>
-    </div>
-    <div class="id-row">
-      <button class="avatar" id="avatar" aria-label="Modifier le profil"><span id="avatarInitial"></span></button>
-      <div class="id-text">
-        <button class="name" id="name">Voyageur</button>
-        <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">Égaré</span></button>
-      </div>
-    </div>
-    <div class="xp-line">
-      <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
-      <div class="xp-meta"><span id="xpNow">0 XP</span><span id="xpNext"></span></div>
-    </div>
-    <button class="goal" id="goal">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
-      <span><small>Objectif principal</small><b id="goalText">Définis ton cap</b></span>
+  <!-- Écran principal : l'essentiel, rien d'autre -->
+  <main class="main">
+    <h1 class="word"><span>bear</span><i>ing</i></h1>
+
+    <button class="goal-line" id="goal">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>
+      <span id="goalText">définis ton cap</span>
     </button>
-  </header>
 
-  <!-- Série / stats -->
-  <section class="stats" aria-label="Statistiques">
-    <div class="stat" id="statStreak">
-      <div class="num">
-        <svg class="flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
-        <b id="streakNow">0</b>
-      </div>
-      <span id="streakLabel">série</span>
+    <div class="date-row">
+      <button class="back-today" id="backToday" hidden>aujourd'hui</button>
+      <label class="date">
+        <span id="dateLabel"></span>
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        <input type="date" id="dateInput" aria-label="Choisir le jour">
+      </label>
     </div>
-    <div class="stat"><b id="streakBest">0</b><span>record</span></div>
-    <div class="stat"><b id="todayRatio">0/0</b><span>aujourd'hui</span></div>
-  </section>
 
-  <!-- Récolte d'XP -->
-  <div id="harvest"></div>
+    <section class="composer" id="composer">
+      <form class="add-row" id="addForm" autocomplete="off">
+        <input id="addInput" type="text" maxlength="120" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="écrivez votre tâche ici">
+        <button class="opt-btn" id="optBtn" type="button" aria-label="Fréquence, heure et jour" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg>
+        </button>
+      </form>
+      <div class="opts" id="addOpts"></div>
+    </section>
 
-  <!-- Ajout de tâche -->
-  <section class="composer" id="composer">
-    <form class="add-row" id="addForm" autocomplete="off">
-      <input id="addInput" type="text" maxlength="120" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche pour aujourd'hui…">
-      <button class="add-btn" id="addBtn" type="submit" aria-label="Ajouter">
-        <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-      </button>
-    </form>
-    <div class="opts" id="addOpts"></div>
-  </section>
-
-  <!-- Liste du jour -->
-  <section class="day">
-    <div class="day-head">
-      <button class="icon-btn" id="dayPrev" aria-label="Jour précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="day-title" id="dayTitle"><b id="dayName">Aujourd'hui</b><small id="dayDate"></small></button>
-      <button class="icon-btn" id="dayNext" aria-label="Jour suivant"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
+    <div id="harvest"></div>
     <ul class="list" id="list"></ul>
-    <p class="hint" id="listHint">Appui : fait · Appui long : étapes · Glisser : supprimer</p>
-  </section>
+    <p class="hint" id="listHint">appui : fait · appui long : étapes · glisser : supprimer</p>
+  </main>
 
-  <!-- Tracker -->
-  <section class="tracker">
-    <div class="tracker-head"><b>Activité</b><small id="heatSummary"></small></div>
-    <div class="heat-scroll" id="heatScroll"><div class="heat" id="heat"></div></div>
-    <div class="heat-foot">
-      <span id="heatInfo">Touche un carré pour le détail</span>
-      <span class="legend">Moins <i class="c l0"></i><i class="c l1"></i><i class="c l2"></i><i class="c l3"></i><i class="c l4"></i> Plus</span>
+  <!-- Progression : plein écran sur téléphone, colonne fixe sur grand écran -->
+  <aside class="panel" id="panel" aria-label="Progression">
+    <button class="panel-close" id="panelClose" aria-label="Fermer">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="panel-inner">
+      <div class="p-banner" id="banner"></div>
+      <div class="p-id">
+        <button class="avatar" id="avatar" aria-label="Modifier le profil"><span id="avatarInitial"></span></button>
+        <div class="id-text">
+          <button class="name" id="name">Voyageur</button>
+          <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">Égaré</span></button>
+        </div>
+      </div>
+      <div class="xp-line">
+        <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
+        <div class="xp-meta"><span id="xpNow">0 XP</span><span id="xpNext"></span></div>
+      </div>
+
+      <section class="stats" aria-label="Statistiques">
+        <div class="stat" id="statStreak">
+          <div class="num">
+            <svg class="flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+            <b id="streakNow">0</b>
+          </div>
+          <span id="streakLabel">série</span>
+        </div>
+        <div class="stat"><b id="streakBest">0</b><span>record</span></div>
+        <div class="stat"><b id="todayRatio">0/0</b><span>aujourd'hui</span></div>
+      </section>
+
+      <section class="tracker">
+        <div class="tracker-head"><b>activité</b><small id="heatSummary"></small></div>
+        <div class="heat-scroll" id="heatScroll"><div class="heat" id="heat"></div></div>
+        <div class="heat-foot">
+          <span id="heatInfo">touche un carré pour le détail</span>
+          <span class="legend"><i class="c l0"></i><i class="c l1"></i><i class="c l2"></i><i class="c l3"></i><i class="c l4"></i></span>
+        </div>
+      </section>
+
+      <div class="data-row">
+        <button id="exportBtn">exporter</button>
+        <button id="importBtn">importer</button>
+        <button id="resetBtn">tout effacer</button>
+      </div>
     </div>
-  </section>
+  </aside>
+</div>
 
-</main>
+<!-- Boutons flottants -->
+<nav class="fabs">
+  <button class="fab" id="fabStats" aria-label="Progression">
+    <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+    <b id="fabNum">0</b>
+  </button>
+  <button class="fab" id="fabBell" aria-label="Rappels">
+    <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg>
+  </button>
+</nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="fx"></div>
@@ -100,17 +119,17 @@
 <!-- Profil -->
 <dialog id="dlgProfile" class="sheet">
   <form method="dialog" class="sheet-body" id="profileForm">
-    <h2 id="profileTitle">Ton profil</h2>
+    <h2 id="profileTitle">ton profil</h2>
     <p class="sub" id="profileSub"></p>
-    <button type="button" class="pick-banner" id="pickBanner"><span>Bannière</span></button>
+    <button type="button" class="pick-banner" id="pickBanner"><span>bannière</span></button>
     <div class="pick-row">
       <button type="button" class="pick-avatar" id="pickAvatar"><span>+</span></button>
-      <label class="field grow"><span>Pseudo</span><input id="fName" maxlength="24" placeholder="Ton pseudo"></label>
+      <label class="field grow"><span>pseudo</span><input id="fName" maxlength="24" placeholder="ton pseudo"></label>
     </div>
-    <label class="field"><span>Objectif principal</span><input id="fGoal" maxlength="120" placeholder="Ce vers quoi tout le reste converge"></label>
+    <label class="field"><span>objectif principal</span><input id="fGoal" maxlength="120" placeholder="ce vers quoi tout converge"></label>
     <div class="row-end">
-      <button type="button" class="ghost" id="clearImages">Retirer les images</button>
-      <button class="primary" id="saveProfile" type="submit">Enregistrer</button>
+      <button type="button" class="ghost" id="clearImages">retirer les images</button>
+      <button class="primary" id="saveProfile" type="submit">enregistrer</button>
     </div>
     <input type="file" id="fileAvatar" accept="image/*" hidden>
     <input type="file" id="fileBanner" accept="image/*" hidden>
@@ -118,27 +137,20 @@
 </dialog>
 
 <!-- Édition d'une tâche -->
-<dialog id="dlgTask" class="sheet">
-  <div class="sheet-body" id="taskBody"></div>
-</dialog>
+<dialog id="dlgTask" class="sheet"><div class="sheet-body" id="taskBody"></div></dialog>
 
-<!-- Réglages -->
-<dialog id="dlgSettings" class="sheet">
-  <div class="sheet-body" id="settingsBody"></div>
-</dialog>
+<!-- Rappels -->
+<dialog id="dlgNotif" class="sheet"><div class="sheet-body" id="notifBody"></div></dialog>
 
 <!-- Rangs -->
-<dialog id="dlgRanks" class="sheet">
-  <div class="sheet-body" id="ranksBody"></div>
-</dialog>
+<dialog id="dlgRanks" class="sheet"><div class="sheet-body" id="ranksBody"></div></dialog>
 
 <!-- Nouveau rang -->
-<dialog id="dlgRankUp" class="pop">
-  <div class="pop-body" id="rankUpBody"></div>
-</dialog>
+<dialog id="dlgRankUp" class="pop"><div class="pop-body" id="rankUpBody"></div></dialog>
 
 <input type="file" id="fileImport" accept="application/json,.json" hidden>
 
+<script src="reminders.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

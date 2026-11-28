@@ -1,12 +1,16 @@
-/* Bearing — service worker : hors-ligne + rappel quotidien. */
-const VERSION = 'bearing-v1';
+/* Bearing — service worker : hors-ligne + rappels façon coach. */
+importScripts('reminders.js');
+const R = self.BearingReminders;
+
+const VERSION = 'bearing-v2';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'reminders.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' : on ne précharge jamais une version périmée gardée par le cache HTTP de GitHub Pages.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -33,21 +37,26 @@ self.addEventListener('fetch', e => {
 async function readMeta() {
   try { const r = await (await caches.open(META_CACHE)).match(META_KEY); return r ? await r.json() : {}; } catch { return {}; }
 }
+async function writeMeta(patch) {
+  const cur = await readMeta();
+  await (await caches.open(META_CACHE)).put(META_KEY, new Response(JSON.stringify({ ...cur, ...patch }), { headers: { 'content-type': 'application/json' } }));
+}
 
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-// Déclenché périodiquement par Chrome (PWA installée, Periodic Background Sync) : l'heure exacte n'est pas garantie.
+// Déclenché périodiquement par Chrome (PWA installée, Periodic Background Sync) : l'heure exacte n'est pas garantie,
+// on envoie donc le dernier créneau échu qui n'a pas encore été traité.
 async function remind() {
-  const meta = await readMeta(), now = new Date(), today = ymd(now);
-  if (!meta.enabled || !meta.time) return;
-  const [h, m] = meta.time.split(':').map(Number);
-  const due = now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m);
-  if (!due || meta.lastOpen === today || meta.lastNotified === today) return;
-  await self.registration.showNotification('Bearing', {
-    body: meta.body || "Garde ton cap : une petite action aujourd'hui ?",
-    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-daily',
-  });
-  await (await caches.open(META_CACHE)).put(META_KEY, new Response(JSON.stringify({ ...meta, lastNotified: today }), { headers: { 'content-type': 'application/json' } }));
+  const meta = await readMeta();
+  if (!meta.enabled) return;
+  const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (open.some(c => c.visibilityState === 'visible')) return;          // tu es déjà dans l'app
+  const d = R.due(meta, new Date());
+  if (!d) return;
+  await writeMeta({ lastSlot: d.key });
+  if (d.msg) {
+    await self.registration.showNotification(d.msg.title, {
+      body: d.msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-' + d.key,
+    });
+  }
 }
 
 self.addEventListener('periodicsync', e => { if (e.tag === 'bearing-daily') e.waitUntil(remind()); });

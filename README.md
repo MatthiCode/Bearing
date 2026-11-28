@@ -4,14 +4,33 @@ Une app de productivité minimaliste pour garder le cap. Pas de compte, pas de s
 
 ## Fonctionnement
 
-- **Profil** : pseudo, photo, bannière et un **objectif principal** toujours visible.
-- **Tâches** : écris-la, elle est ajoutée à aujourd'hui. Les options en dessous règlent la répétition (une fois / jour / semaine / mois), l'heure et le jour.
-- **Gestes** : appui = fait · **appui long** = compartimenter en sous-tâches · **glisser à gauche** = poubelle (avec « Annuler »).
-- **Tracker** : grille d'activité sur un an, façon GitHub, et **série** de jours consécutifs (avec record).
-- **Expérience** : tâche terminée +20 XP, sous-tâche +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée.
-  L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
-- **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Les seuils et les gains sont des constantes en haut de `app.js`.
-- **Rappel quotidien** (réglages) : une notification pour te rappeler de te connecter.
+L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, la zone d'écriture et tes tâches. Le reste est derrière les deux boutons ronds en bas à droite (flamme = progression, cloche = rappels).
+
+- **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite permet de consulter un autre jour.
+- **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
+- **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
+- **Expérience** : tâche terminée +20 XP, étape +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée. L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
+- **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Seuils et gains : constantes en haut de `app.js`.
+- **iPhone / iPad** : l'interface s'adapte à la taille de l'écran. Sur iPad en paysage (ou grand écran), la progression reste affichée dans une colonne à droite.
+
+## Rappels façon Duolingo
+
+Réglages dans le bouton cloche : **rythme** doux (2 par jour), régulier (3) ou insistant (5), à partir de l'heure choisie.
+
+- Le ton dépend de ta situation : message du matin, relance avec le nom de ta prochaine tâche, **série en danger** le soir (plus pressant après 21 h), XP à récolter, puis un ton de plus en plus inquiet si tu disparais plusieurs jours. Après 14 jours d'absence, plus aucun rappel.
+- Dès que tu as coché quelque chose dans la journée, les rappels s'arrêtent.
+- Dans l'app, de petits mots d'encouragement apparaissent quand tu termines ta journée ou franchis un cap de série (3, 7, 14, 30 jours…).
+- Les messages sont dans `reminders.js` (moteur partagé par la page et le service worker).
+
+**Limite à connaître** : sans serveur de push, une page web ne peut pas programmer de notification à heure fixe quand elle est fermée.
+
+| Appareil | Rappels |
+| --- | --- |
+| Android + Chrome, app installée | même app fermée, heure approximative (Periodic Background Sync) |
+| iPhone / iPad (app ajoutée à l'écran d'accueil) | tant que l'app tourne en arrière-plan |
+| Ordinateur | tant que l'onglet reste ouvert |
+
+Pour des rappels à l'heure exacte partout, il faut un service de push côté serveur.
 
 ## Mettre en ligne (GitHub Pages)
 
@@ -24,13 +43,3 @@ Pour l'essayer en local : `python3 -m http.server` puis http://localhost:8000.
 ## Tes données
 
 Elles ne quittent jamais l'appareil. Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.
-
-## À propos des notifications
-
-Une page web ne peut pas planifier une notification exacte quand elle est fermée sans serveur de push. Ce que fait Bearing :
-
-- **Android / Chrome, app installée** : le navigateur réveille périodiquement l'app (Periodic Background Sync) ; le rappel arrive donc même app fermée, mais l'heure est **approximative**.
-- **Ailleurs** : le rappel est envoyé à l'heure choisie tant que l'app reste ouverte en arrière-plan.
-- **iPhone** : ajoute d'abord l'app à l'écran d'accueil (Partager → Sur l'écran d'accueil), sinon les notifications ne sont pas disponibles.
-
-Dans tous les cas, le rappel n'est envoyé que si tu ne t'es pas déjà connecté (ou n'as rien coché) aujourd'hui. Pour un rappel à l'heure exacte quel que soit l'appareil, il faudrait un petit service de push côté serveur.

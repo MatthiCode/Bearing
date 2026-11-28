@@ -3,10 +3,10 @@
 (() => {
 
 /* ============================== Constantes ============================== */
+const R = self.BearingReminders;
 const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour compartimenter une tâche
-const OPEN_W = 88;             // largeur du bouton poubelle révélé par le swipe
 const XP_TASK = 20, XP_SUB = 5;
 const streakBonus = n => Math.min(5 * n, 50);
 
@@ -26,17 +26,16 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // lundi → dimanche (valeurs de getDay)
 const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
-const FREQS = [['once', 'Une fois'], ['daily', 'Jour'], ['weekly', 'Semaine'], ['monthly', 'Mois']];
-const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const FREQS = [['once', 'une fois'], ['daily', 'jour'], ['weekly', 'semaine'], ['monthly', 'mois']];
 
 /* ============================== Utilitaires ============================== */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 const pad = n => String(n).padStart(2, '0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const ymd = R.ymd;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+const addDays = R.addDays;
 const today = () => ymd(new Date());
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
@@ -51,8 +50,8 @@ const plural = (n, a, b) => n > 1 ? b : a;
 const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
-  tasks: [], rewards: [], xp: 0, log: {},
-  settings: { notif: false, time: '09:00' },
+  tasks: [], rewards: [], xp: 0, log: {}, since: today(),
+  settings: { notif: false, time: '09:00', level: 'regular' },
 });
 
 function cleanTask(t) {
@@ -84,8 +83,9 @@ function sanitize(o) {
     .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed }));
   s.xp = Math.max(0, Math.round(Number(o.xp) || 0));
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
+  s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00' };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular' };
   return s;
 }
 
@@ -100,8 +100,9 @@ function save() {
   S.rewards = S.rewards.filter(r => !r.claimed || r.date === today());   // l'historique réclamé n'a plus besoin d'être gardé
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch {
-    if (!warnedStorage) { warnedStorage = true; toast('Stockage plein : exporte tes données dans les réglages.'); }
+    if (!warnedStorage) { warnedStorage = true; toast('stockage plein : exporte tes données'); }
   }
+  syncMetaSoon();
 }
 
 /* ============================== Domaine ============================== */
@@ -109,6 +110,7 @@ const task = id => S.tasks.find(t => t.id === id);
 const subsDone = (t, ds) => (t.subDone[ds] || []).filter(id => t.subs.some(s => s.id === id));
 const rankIndex = xp => RANKS.reduce((acc, r, i) => xp >= r.xp ? i : acc, 0);
 const pendingFor = id => S.rewards.filter(r => !r.claimed && r.tid === id).reduce((a, r) => a + r.amount, 0);
+const timeCmp = (a, b) => (a.time || '99:99') < (b.time || '99:99') ? -1 : (a.time || '99:99') > (b.time || '99:99') ? 1 : 0;
 
 function occursOn(t, ds) {
   if (ds < t.date) return false;
@@ -179,24 +181,24 @@ let curDay = today();
 function renderProfile() {
   const p = S.profile, i = rankIndex(S.xp), cur = RANKS[i], next = RANKS[i + 1];
   $('#name').textContent = p.name || 'Voyageur';
-  const av = $('#avatar');
-  av.style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
+  $('#avatar').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#avatarInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
   $('#banner').style.backgroundImage = p.banner ? `url("${p.banner}")` : '';
-  const g = $('#goalText');
-  g.textContent = p.goal || 'Définis ton cap';
-  g.classList.toggle('empty', !p.goal);
+  $('#goalText').textContent = p.goal || 'définis ton cap';
+  $('#goal').classList.toggle('set', !!p.goal);
   $('#rankRoman').textContent = ROMAN[i];
-  $('#rankName').textContent = cur.name;
+  $('#rankName').textContent = cur.name.toLowerCase();
   $('#xpFill').style.width = (next ? (S.xp - cur.xp) / (next.xp - cur.xp) * 100 : 100) + '%';
-  $('#xpNow').textContent = `${S.xp} XP`;
-  $('#xpNext').textContent = next ? `${next.xp - S.xp} XP avant ${next.name}` : 'Rang maximum';
+  $('#xpNow').textContent = `${S.xp} xp`;
+  $('#xpNext').textContent = next ? `${next.xp - S.xp} xp avant ${next.name.toLowerCase()}` : 'rang maximum';
 }
 
 function renderStats() {
   const cur = currentStreak(), lit = S.log[today()] > 0 && cur > 0;
   $('#streakNow').textContent = cur;
+  $('#fabNum').textContent = cur;
   $('#statStreak').classList.toggle('lit', lit);
+  $('#fabStats').classList.toggle('lit', lit);
   $('#streakLabel').textContent = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
   $('#streakBest').textContent = bestStreak();
   const ds = today(), items = S.tasks.filter(t => occursOn(t, ds));
@@ -208,8 +210,8 @@ function renderHarvest() {
   const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0);
   $('#harvest').innerHTML = sum ? `
     <button class="harvest" data-claim="all" style="--hold:${HOLD_MS}ms">
-      <span><b>Récolter l'expérience</b><small>Maintiens ${(HOLD_MS / 1000).toLocaleString('fr-FR')} s${st ? ` · dont série +${st}` : ''}</small></span>
-      <span class="amt">+${sum} XP</span>
+      <span>récolter <b>+${sum} xp</b>${st ? ` <small>· série +${st}</small>` : ''}</span>
+      <small>maintiens ${(HOLD_MS / 1000).toLocaleString('fr-FR')} s</small>
     </button>` : '';
 }
 
@@ -218,9 +220,9 @@ let openId = null, justId = null;
 
 function freqLabel(t) {
   switch (t.freq) {
-    case 'daily': return '↻ Chaque jour';
-    case 'weekly': return t.days.length === 7 ? '↻ Chaque jour' : '↻ ' + DAY_ORDER.filter(d => t.days.includes(d)).map(d => DAY_SHORT[d]).join(' · ');
-    case 'monthly': return `↻ Le ${parse(t.date).getDate()} du mois`;
+    case 'daily': return '↻ chaque jour';
+    case 'weekly': return t.days.length === 7 ? '↻ chaque jour' : '↻ ' + DAY_ORDER.filter(d => t.days.includes(d)).map(d => DAY_SHORT[d]).join(' · ');
+    case 'monthly': return `↻ le ${parse(t.date).getDate()} du mois`;
   }
   return '';
 }
@@ -232,32 +234,34 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
-    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}"><span class="check">${CHECK}</span><span class="t">${esc(s.title)}</span></li>`).join('')}</ul>` : '';
+    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
       <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
     <button class="trash" data-del aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
     <div class="card ${done ? 'done' : ''}">
-      <div class="main" tabindex="0" role="checkbox" aria-checked="${done}">
-        <span class="check">${CHECK}</span>
+      <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
         <div class="txt"><div class="title">${esc(t.title)}</div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
         ${xp}
       </div>${subs}
     </div></li>`;
 }
 
-function renderList() {
-  const ds = view, td = today(), isToday = ds === td;
-  const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const items = S.tasks.filter(t => occursOn(t, ds)).sort((a, b) =>
-    (!!a.done[ds] - !!b.done[ds]) || ((a.time || '99:99') < (b.time || '99:99') ? -1 : (a.time || '99:99') > (b.time || '99:99') ? 1 : 0) || a.created - b.created);
+function renderDate() {
+  $('#dateLabel').textContent = parse(view).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#dateInput').value = view;
+  $('#backToday').hidden = view === today();
+}
 
-  $('#dayName').textContent = ds === td ? "Aujourd'hui" : ds === addDays(td, -1) ? 'Hier' : ds === addDays(td, 1) ? 'Demain' : parse(ds).toLocaleDateString('fr-FR', { weekday: 'long' });
-  $('#dayDate').textContent = fmtDay(ds);
+function renderList() {
+  const ds = view, isToday = ds === today();
+  const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const items = S.tasks.filter(t => occursOn(t, ds)).sort((a, b) => (!!a.done[ds] - !!b.done[ds]) || timeCmp(a, b) || a.created - b.created);
+  renderDate();
   $('#list').innerHTML = items.length ? items.map(t => taskHTML(t, ds, isToday, nowHM)).join('') : `
     <li class="empty">${S.profile.goal
-      ? `<b>Quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b><br>Écris-la ci-dessus.`
-      : `<b>Rien de prévu.</b><br>Écris ta première tâche ci-dessus.`}</li>`;
+      ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
+      : '<b>rien de prévu.</b>'}<br>écris-la ci-dessus.</li>`;
   $('#listHint').hidden = !items.length || S.tasks.length > 4;
   justId = null;
 }
@@ -325,33 +329,46 @@ function fx(el, text) {
   burst(x, y, text ? 14 : 8);
 }
 
+// Petit mot d'encouragement façon coach : jalon de série, ou journée entièrement terminée.
+function cheerAfter(litBefore, ds) {
+  if (!litBefore && S.log[ds] > 0) {
+    const n = streakAt(ds);
+    if (R.MILESTONES.includes(n)) return toast(R.cheer('streak', { name: S.profile.name, n }, n), null, null, 4200);
+  }
+  const items = S.tasks.filter(t => occursOn(t, ds));
+  if (items.length && items.every(t => t.done[ds])) toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200);
+}
+
 /* ============================== Actions sur les tâches ============================== */
 function guardToday() {
   if (view === today()) return true;
-  toast('Tu peux cocher uniquement le jour même.');
+  toast('tu peux cocher uniquement le jour même');
   return false;
 }
 
 function toggleTask(id) {
   const t = task(id); if (!t || !guardToday()) return;
-  const ds = today(), li = $(`.task[data-id="${CSS.escape(id)}"] .check`);
-  if (!t.done[ds]) {
+  const ds = today(), lit = S.log[ds] > 0, target = $(`.task[data-id="${CSS.escape(id)}"] .title`);
+  const completing = !t.done[ds];
+  if (completing) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
     vibrate(12);
-    if (li) fx(li);
+    if (target) fx(target);
   } else setMain(t, ds, false);
   justId = id;
   syncStreakReward(ds); save(); render();
+  if (completing) cheerAfter(lit, ds);
 }
 
 function toggleSub(id, sid) {
   const t = task(id); if (!t || !guardToday()) return;
-  const ds = today(), on = !subsDone(t, ds).includes(sid);
+  const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
   vibrate(8);
   syncStreakReward(ds); save(); render();
+  if (on) cheerAfter(lit, ds);
 }
 
 let undo = null;
@@ -362,7 +379,7 @@ function deleteTask(id) {
     undo = { t: S.tasks[i], i };
     S.tasks.splice(i, 1); openId = null;
     save(); render();
-    toast('Tâche supprimée', 'Annuler', () => {
+    toast('tâche supprimée', 'annuler', () => {
       S.tasks.splice(Math.min(undo.i, S.tasks.length), 0, undo.t); undo = null; save(); render();
     }, 5000);
   };
@@ -378,15 +395,19 @@ function renderOpts() {
   let when;
   if (d.freq === 'once') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour">`;
   else if (d.freq === 'monthly') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour"><span class="opt-note">chaque ${parse(d.date).getDate()} du mois</span>`;
-  else if (d.freq === 'daily') when = '<span class="opt-note">Tous les jours</span>';
+  else if (d.freq === 'daily') when = '<span class="opt-note">tous les jours</span>';
   else when = `<div class="days">${DAY_ORDER.map(n => `<button type="button" data-day="${n}" class="${d.days.includes(n) ? 'on' : ''}" aria-pressed="${d.days.includes(n)}" aria-label="${DAY_SHORT[n]}">${DAY_INITIAL[n]}</button>`).join('')}</div>`;
   $('#addOpts').innerHTML = `<div class="opts-inner">
-    <div class="opt-row"><span class="lbl">Répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="opt-row"><label class="lbl" for="optTime">Heure</label><input type="time" id="optTime" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>Effacer</button>' : ''}</div>
-    <div class="opt-row"><span class="lbl">Quand</span>${when}</div></div>`;
+    <div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="opt-row"><label class="lbl" for="optTime">heure</label><input type="time" id="optTime" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
+    <div class="opt-row"><span class="lbl">quand</span>${when}</div></div>`;
+  $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today());
 }
 
-function setOpen(on) { $('#composer').classList.toggle('open', on); }
+function setOpen(on) {
+  $('#composer').classList.toggle('open', on);
+  $('#optBtn').setAttribute('aria-expanded', on);
+}
 
 function addTask(title) {
   title = title.trim(); if (!title) return;
@@ -405,13 +426,14 @@ function addTask(title) {
   if (li) li.classList.add('enter');
   if (!occursOn(t, view)) {
     let d2 = td, k = 0; while (!occursOn(t, d2) && k++ < 400) d2 = addDays(d2, 1);
-    toast(`Ajoutée pour le ${fmtDay(d2)}`, 'Voir', () => { view = d2; render(); });
+    toast(`ajoutée pour le ${fmtDay(d2)}`, 'voir', () => { view = d2; renderList(); });
   }
   draft = newDraft(); renderOpts();
 }
 
 /* ============================== Gestes sur la liste ============================== */
 let g = null;
+const openWidth = li => li.querySelector('.trash').offsetWidth;
 function closeRows(except) {
   document.querySelectorAll('.task.open').forEach(li => { if (li !== except) li.classList.remove('open'); });
   if (!except) openId = null;
@@ -434,7 +456,7 @@ function bindList() {
     const li = card.parentElement;
     g = {
       id: li.dataset.id, li, card, x: e.clientX, y: e.clientY, pid: e.pointerId, mode: null, dx: 0,
-      base: li.classList.contains('open') ? -OPEN_W : 0,
+      base: li.classList.contains('open') ? -openWidth(li) : 0,
       sub: (e.target.closest('[data-sub]') || {}).dataset?.sub || null,
     };
     g.pressT = setTimeout(() => g && g.card.classList.add('pressing'), 140);
@@ -464,14 +486,14 @@ function bindList() {
   const up = e => {
     if (!g || e.pointerId !== g.pid) return;
     const { id, li, card, mode, dx, sub } = g;
-    const wasOpen = li.classList.contains('open');
+    const wasOpen = li.classList.contains('open'), ow = openWidth(li);
     clearTimeout(g.timer);
     if (e.type === 'pointercancel') { card.style.transform = ''; card.classList.remove('dragging'); endGesture(); return; }
     if (mode === 'swipe') {
       card.classList.remove('dragging'); card.style.transform = '';
       endGesture();
       if (dx < -li.offsetWidth * 0.62) { deleteTask(id); }
-      else if (dx < -OPEN_W / 2) { li.classList.add('open'); openId = id; }
+      else if (dx < -ow / 2) { li.classList.add('open'); openId = id; }
       else { li.classList.remove('open'); openId = null; }
       return;
     }
@@ -489,9 +511,9 @@ function bindList() {
     if (del) deleteTask(del.closest('.task').dataset.id);
   });
   list.addEventListener('keydown', e => {
-    const main = e.target.closest('.main');
-    if (!main) return;
-    const id = main.closest('.task').dataset.id;
+    const row = e.target.closest('.main-row');
+    if (!row) return;
+    const id = row.closest('.task').dataset.id;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteTask(id); }
   });
@@ -523,7 +545,7 @@ function stopHold(hint) {
   if (!hold) return;
   clearTimeout(hold.timer);
   hold.el.classList.remove('holding');
-  if (hint && performance.now() - hold.t0 < 350 && !holdHinted) { holdHinted = true; toast("Maintiens appuyé pour récolter l'XP"); }
+  if (hint && performance.now() - hold.t0 < 350 && !holdHinted) { holdHinted = true; toast("maintiens appuyé pour récolter l'xp"); }
   hold = null;
 }
 
@@ -545,7 +567,7 @@ function claim(scope, el) {
   const list = S.rewards.filter(r => !r.claimed && (scope === 'all' || r.tid === scope));
   if (!list.length) return;
   const sum = list.reduce((a, r) => a + r.amount, 0), before = rankIndex(S.xp);
-  fx(el, `+${sum} XP`);
+  fx(el, `+${sum} xp`);
   list.forEach(r => { r.claimed = true; });
   S.xp += sum;
   save(); render();
@@ -553,6 +575,14 @@ function claim(scope, el) {
   const after = rankIndex(S.xp);
   if (after > before) setTimeout(() => showRankUp(after), 900);
 }
+
+/* ============================== Panneau de progression ============================== */
+const wide = matchMedia('(min-width: 980px)');
+function openPanel() {
+  $('#panel').classList.add('open'); document.body.classList.add('panel-open');
+  requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
+}
+function closePanel() { $('#panel').classList.remove('open'); document.body.classList.remove('panel-open'); }
 
 /* ============================== Dialogues ============================== */
 function wireDialog(dlg) { dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); }
@@ -567,10 +597,10 @@ function paintPick() {
 }
 function openProfile(first = false, focus = null) {
   pd = { avatar: S.profile.avatar, banner: S.profile.banner };
-  $('#profileTitle').textContent = first ? 'Bienvenue sur Bearing' : 'Ton profil';
+  $('#profileTitle').textContent = first ? 'bienvenue sur bearing' : 'ton profil';
   $('#profileSub').hidden = !first;
-  $('#profileSub').textContent = 'Un pseudo, une photo, un objectif. Tout reste sur cet appareil.';
-  $('#saveProfile').textContent = first ? 'Commencer' : 'Enregistrer';
+  $('#profileSub').textContent = 'un pseudo, une photo, un objectif. tout reste sur cet appareil.';
+  $('#saveProfile').textContent = first ? 'commencer' : 'enregistrer';
   $('#fName').value = S.profile.name; $('#fGoal').value = S.profile.goal;
   paintPick();
   $('#dlgProfile').showModal();
@@ -597,14 +627,14 @@ function bindProfile() {
   const pick = (input, key, w, h) => input.addEventListener('change', async () => {
     const f = input.files[0]; input.value = '';
     if (!f) return;
-    try { pd[key] = await readImage(f, w, h); paintPick(); } catch { toast("Image illisible, essaie un autre fichier."); }
+    try { pd[key] = await readImage(f, w, h); paintPick(); } catch { toast('image illisible, essaie un autre fichier'); }
   });
   pick($('#fileAvatar'), 'avatar', 256, 256);
   pick($('#fileBanner'), 'banner', 960, 260);
   $('#clearImages').onclick = () => { pd.avatar = ''; pd.banner = ''; paintPick(); };
   $('#profileForm').addEventListener('submit', () => {
     S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner };
-    save(); render(); syncMeta();
+    save(); render();
   });
   $('#dlgProfile').addEventListener('close', () => {
     if (!S.profile.name) { S.profile.name = 'Voyageur'; save(); render(); }
@@ -621,14 +651,14 @@ function renderTaskDlg(focusSub) {
   const t = task(editing);
   if (!t) { $('#dlgTask').close(); return; }
   $('#taskBody').innerHTML = `
-    <h2>Compartimenter</h2>
-    <p class="sub">Découpe la tâche en étapes : chacune rapporte ${XP_SUB} XP, la tâche entière ${XP_TASK} XP.</p>
-    <label class="field"><span>Tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
-    <div class="sub-edit"><span class="sec">Sous-tâches</span>
+    <h2>compartimenter</h2>
+    <p class="sub">découpe la tâche en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
+    <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <div class="sub-edit"><span class="sec">étapes</span>
       ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}
     </div>
-    <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="Ajouter une étape…" autocomplete="off" enterkeyhint="done"></form>
-    <div class="row-end"><button class="ghost danger" id="tDelete">Supprimer la tâche</button><button class="primary" id="tOk">OK</button></div>`;
+    <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
+    <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   if (focusSub) $('#subInput').focus();
 }
 
@@ -659,31 +689,32 @@ function bindTaskDlg() {
 function openRanks() {
   const cur = rankIndex(S.xp);
   $('#ranksBody').innerHTML = `
-    <h2>Rangs</h2>
+    <h2>rangs</h2>
     <div class="rules">
       <div><b>+${XP_TASK}</b>tâche terminée</div>
-      <div><b>+${XP_SUB}</b>sous-tâche</div>
+      <div><b>+${XP_SUB}</b>étape terminée</div>
       <div><b>+5/jour</b>de série (max 50)</div>
     </div>
     <div class="rank-list">${RANKS.map((r, i) => `
       <div class="rank-item ${i <= cur ? 'reached' : ''} ${i === cur ? 'current' : ''}">
-        <span class="roman">${ROMAN[i]}</span><b>${r.name}</b><span class="xpv">${r.xp} XP</span></div>`).join('')}
+        <span class="roman">${ROMAN[i]}</span><b>${r.name.toLowerCase()}</b><span class="xpv">${r.xp} xp</span></div>`).join('')}
     </div>`;
   $('#dlgRanks').showModal();
 }
 
 function showRankUp(i) {
   $('#rankUpBody').innerHTML = `
-    <div class="big">${ROMAN[i]}</div><p>Nouveau rang</p><h3>${RANKS[i].name}</h3>
-    <p>${S.xp} XP · continue sur ta lancée</p><button class="primary" id="rankUpOk">Continuer</button>`;
+    <div class="big">${ROMAN[i]}</div><p>nouveau rang</p><h3>${RANKS[i].name.toLowerCase()}</h3>
+    <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
   $('#dlgRankUp').showModal();
   vibrate([20, 60, 20, 60, 40]);
   burst(innerWidth / 2, innerHeight / 2, 24);
 }
 
-/* ============================== Notifications ============================== */
+/* ============================== Rappels (notifications) ============================== */
 const META_KEY = '/__bearing_meta';       // lu aussi par le service worker (cache API)
 const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
+const notifOn = () => S.settings.notif && canNotify() && Notification.permission === 'granted';
 
 async function readMeta() {
   try { const r = await (await caches.open('bearing-meta')).match(META_KEY); return r ? await r.json() : {}; } catch { return {}; }
@@ -694,104 +725,104 @@ async function writeMeta(patch) {
     await (await caches.open('bearing-meta')).put(META_KEY, new Response(JSON.stringify({ ...cur, ...patch }), { headers: { 'content-type': 'application/json' } }));
   } catch {}
 }
-function reminderBody() {
-  const { name, goal } = S.profile;
-  return goal ? `${name || 'Hé'}, ton objectif : « ${goal} ». Une action aujourd'hui ?` : `${name || 'Hé'}, garde ton cap : une petite action aujourd'hui ?`;
+
+// Résumé de l'état que lit le moteur de rappels — y compris depuis le service worker, app fermée.
+function buildMeta() {
+  const td = today(), active = Object.keys(S.log).filter(d => S.log[d] > 0).sort(), last = active[active.length - 1] || '';
+  const pend = S.tasks.filter(t => occursOn(t, td) && !t.done[td]).sort(timeCmp);
+  return {
+    enabled: S.settings.notif, level: S.settings.level, time: S.settings.time,
+    name: S.profile.name, goal: S.profile.goal, since: S.since,
+    lastActive: last, streak: last ? streakAt(last) : 0,
+    pending: { date: td, count: pend.length, title: pend[0] ? pend[0].title : '' },
+    xp: S.rewards.filter(r => !r.claimed).reduce((a, r) => a + r.amount, 0),
+  };
 }
-function syncMeta() {
-  writeMeta({ enabled: S.settings.notif, time: S.settings.time, lastOpen: today(), body: reminderBody() });
-}
-async function showNotif() {
+let metaT;
+function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMeta(buildMeta()), 250); }
+
+async function showNotif(msg, key) {
   const reg = await navigator.serviceWorker.ready;
-  await reg.showNotification('Bearing', { body: reminderBody(), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-daily' });
+  await reg.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-' + (key || Date.now()) });
 }
 async function registerPeriodic(on) {
   try {
     const reg = await navigator.serviceWorker.ready;
     if (!('periodicSync' in reg)) return;
-    if (on) await reg.periodicSync.register('bearing-daily', { minInterval: 6 * 3600 * 1000 });
+    if (on) await reg.periodicSync.register('bearing-daily', { minInterval: 3 * 3600 * 1000 });
     else await reg.periodicSync.unregister('bearing-daily');
   } catch {}
 }
 
+// Tant que l'app vit (même en arrière-plan), un minuteur vise le prochain créneau.
 let remTimer;
-function scheduleReminder() {
+function scheduleReminders() {
   clearTimeout(remTimer);
-  if (!S.settings.notif || !canNotify() || Notification.permission !== 'granted') return;
-  const [h, m] = S.settings.time.split(':').map(Number), now = new Date(), at = new Date(now);
-  at.setHours(h, m, 0, 0);
-  if (at <= now) at.setDate(at.getDate() + 1);
+  if (!notifOn()) return;
+  const times = R.slots(S.settings.level, S.settings.time), now = new Date();
+  const at = t => { const [h, m] = t.split(':').map(Number), d = new Date(now); d.setHours(h, m, 0, 0); return d; };
+  let next = times.map(at).find(d => d > now);
+  if (!next) { next = at(times[0]); next.setDate(next.getDate() + 1); }
   remTimer = setTimeout(async () => {
-    const meta = await readMeta(), td = today();
-    // On ne rappelle que si l'app est en arrière-plan et que rien n'a encore été fait aujourd'hui.
-    if (meta.lastNotified !== td && document.hidden && !(S.log[td] > 0)) {
-      try { await showNotif(); writeMeta({ lastNotified: td }); } catch {}
+    if (document.hidden) {                       // si tu regardes l'app, pas besoin de te la rappeler
+      const d = R.due({ ...(await readMeta()), ...buildMeta() }, new Date());
+      if (d) { await writeMeta({ lastSlot: d.key }); if (d.msg) { try { await showNotif(d.msg, d.key); } catch {} } }
     }
-    scheduleReminder();
-  }, Math.min(at - now, 2 ** 31 - 1));
+    scheduleReminders();
+  }, Math.min(next - now, 2 ** 31 - 1) + 500);
 }
 
 async function setNotif(on) {
   if (on) {
-    if (!canNotify()) { toast('Notifications indisponibles sur cet appareil.'); return; }
+    if (!canNotify()) { toast('notifications indisponibles sur cet appareil'); return; }
     let p = Notification.permission;
     if (p === 'default') p = await Notification.requestPermission();
-    if (p !== 'granted') { S.settings.notif = false; save(); renderSettings(); toast('Notifications refusées.'); return; }
+    if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); toast('notifications refusées'); return; }
     S.settings.notif = true; registerPeriodic(true);
   } else { S.settings.notif = false; registerPeriodic(false); }
-  save(); syncMeta(); scheduleReminder(); renderSettings();
+  save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif();
 }
 
-/* ============================== Réglages & données ============================== */
 function notifNote() {
-  if (!canNotify()) return "Indisponible ici. Sur iPhone : Partager → « Sur l'écran d'accueil », puis rouvre Bearing depuis l'icône.";
-  if (Notification.permission === 'denied') return 'Bloquées pour ce site : autorise-les dans les réglages du navigateur.';
-  if (!S.settings.notif) return 'Une notification par jour, uniquement si tu ne t’es pas encore connecté.';
-  return "Actif. Installée sur Android/Chrome, l'app peut te rappeler même fermée (l'heure est approximative). Ailleurs, le rappel part tant que l'app reste ouverte en arrière-plan.";
+  if (!canNotify()) return "indisponible ici. sur iPhone et iPad : partager → « sur l'écran d'accueil », puis rouvre bearing depuis l'icône.";
+  if (Notification.permission === 'denied') return 'bloquées pour ce site : autorise-les dans les réglages du navigateur.';
+  if (!S.settings.notif) return "des rappels qui insistent un peu, comme un coach. ils s'arrêtent dès que tu as coché une tâche.";
+  return "android + chrome, app installée : ils arrivent même app fermée (heure approximative). iPhone, iPad et le reste : ils partent tant que l'app tourne en arrière-plan — iOS ne permet pas mieux sans serveur.";
 }
 
-function renderSettings() {
-  const st = S.settings, on = st.notif && canNotify() && Notification.permission === 'granted';
-  $('#settingsBody').innerHTML = `
-    <h2>Réglages</h2>
-    <div class="switch"><div><b>Rappel quotidien</b></div><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Rappel quotidien"></button></div>
-    <div class="opt-row" ${on ? '' : 'hidden'}><label class="lbl" for="notifTime" style="width:auto;flex:1">Heure du rappel</label><input type="time" id="notifTime" class="inp" style="width:auto" value="${st.time}"></div>
-    <p class="note">${notifNote()}</p>
-    ${on ? '<div class="btn-row"><button class="btn" id="testNotif">Tester la notification</button></div>' : ''}
-    <hr>
-    <span class="sec">Tes données restent sur cet appareil</span>
-    <div class="btn-row"><button class="btn" id="exportBtn">Exporter</button><button class="btn" id="importBtn">Importer</button></div>
-    <button class="ghost danger" id="resetBtn">Tout effacer</button>`;
+function renderNotif() {
+  const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time);
+  $('#notifBody').innerHTML = `
+    <h2>rappels</h2>
+    <div class="switch"><span>notifications</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
+    <div class="notif-opts" ${on ? '' : 'hidden'}>
+      <div class="opt-row"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="opt-row"><label class="lbl" for="notifTime">dès</label><input type="time" id="notifTime" value="${st.time}"></div>
+      <p class="note">${times.length} ${plural(times.length, 'rappel', 'rappels')} par jour : ${times.join(' · ')}</p>
+      <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
+    </div>
+    <p class="note">${notifNote()}</p>`;
 }
 
-function bindSettings() {
-  $('#btnSettings').onclick = () => { renderSettings(); $('#dlgSettings').showModal(); };
-  const body = $('#settingsBody');
+function bindNotif() {
+  $('#fabBell').onclick = () => { renderNotif(); $('#dlgNotif').showModal(); };
+  const body = $('#notifBody');
   body.addEventListener('click', async e => {
-    if (e.target.closest('#tglNotif')) setNotif(!(S.settings.notif && Notification.permission === 'granted'));
-    else if (e.target.closest('#testNotif')) { try { await showNotif(); } catch { toast('Impossible d’afficher la notification.'); } }
-    else if (e.target.closest('#exportBtn')) exportData();
-    else if (e.target.closest('#importBtn')) $('#fileImport').click();
-    else if (e.target.closest('#resetBtn') && confirm('Effacer définitivement toutes tes données ?')) {
-      localStorage.removeItem(KEY); S = fresh(); view = today(); save(); $('#dlgSettings').close(); render(); openProfile(true);
+    const lv = e.target.closest('[data-level]');
+    if (e.target.closest('#tglNotif')) setNotif(!notifOn());
+    else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
+    else if (e.target.closest('#testNotif')) {
+      const msg = R.preview(buildMeta(), new Date());
+      try { await showNotif(msg); toast('notification envoyée'); } catch { toast("impossible d'afficher la notification"); }
     }
   });
   body.addEventListener('change', e => {
     if (e.target.id !== 'notifTime' || !e.target.value) return;
-    S.settings.time = e.target.value; save(); syncMeta(); scheduleReminder();
-  });
-  $('#fileImport').addEventListener('change', async e => {
-    const f = e.target.files[0]; e.target.value = '';
-    if (!f) return;
-    try {
-      const data = sanitize(JSON.parse(await f.text()));
-      if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
-      S = data; save(); view = today(); render(); syncMeta(); scheduleReminder(); $('#dlgSettings').close();
-      toast('Sauvegarde importée.');
-    } catch { toast('Fichier invalide.'); }
+    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif();
   });
 }
 
+/* ============================== Données ============================== */
 function exportData() {
   const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -800,18 +831,35 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+function bindData() {
+  $('#exportBtn').onclick = exportData;
+  $('#importBtn').onclick = () => $('#fileImport').click();
+  $('#resetBtn').onclick = () => {
+    if (!confirm('Effacer définitivement toutes tes données ?')) return;
+    localStorage.removeItem(KEY); S = fresh(); view = today(); save(); closePanel(); render(); openProfile(true);
+  };
+  $('#fileImport').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const data = sanitize(JSON.parse(await f.text()));
+      if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
+      S = data; save(); view = today(); render(); scheduleReminders();
+      toast('sauvegarde importée');
+    } catch { toast('fichier invalide'); }
+  });
+}
+
 /* ============================== Initialisation ============================== */
 function bindComposer() {
   const input = $('#addInput'), comp = $('#composer');
-  const sync = () => comp.classList.toggle('ready', !!input.value.trim());
-  input.addEventListener('focus', () => setOpen(true));
-  input.addEventListener('input', () => { sync(); setOpen(true); });
+  $('#optBtn').onclick = () => setOpen(!comp.classList.contains('open'));
   document.addEventListener('pointerdown', e => { if (!comp.contains(e.target) && !input.value.trim()) setOpen(false); });
   $('#addForm').addEventListener('submit', e => {
     e.preventDefault();
     if (!input.value.trim()) return;
     addTask(input.value);
-    input.value = ''; sync(); input.blur(); setOpen(false);
+    input.value = ''; input.blur(); setOpen(false);
   });
   $('#addOpts').addEventListener('click', e => {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]');
@@ -832,12 +880,14 @@ function bindComposer() {
   renderOpts();
 }
 
-function bindDay() {
-  const go = n => { view = addDays(view, n); closeRows(); renderList(); };
-  $('#dayPrev').onclick = () => go(-1);
-  $('#dayNext').onclick = () => go(1);
-  $('#dayTitle').onclick = () => { view = today(); renderList(); };
+function bindNav() {
+  $('#dateInput').addEventListener('change', e => { view = e.target.value || today(); closeRows(); renderList(); });
+  $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
+  $('#fabStats').onclick = openPanel;
+  $('#panelClose').onclick = closePanel;
+  wide.addEventListener('change', closePanel);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closePanel(); });
 
   const heat = $('#heat');
   heat.addEventListener('click', e => { const c = e.target.closest('[data-d]'); if (c) heatInfo(c); });
@@ -849,24 +899,29 @@ function checkNewDay() {
   if (td === curDay) return;
   if (view === curDay) view = td;
   curDay = td;
-  render(); syncMeta(); scheduleReminder();
+  render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgSettings', '#dlgRanks', '#dlgRankUp'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp'].forEach(s => wireDialog($(s)));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
-  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindSettings(); bindComposer(); bindDay();
+  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 
   setInterval(checkNewDay, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkNewDay(); syncMeta(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkNewDay(); syncMetaSoon(); } });
   window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {      // nouvelle version déployée → on la charge
+      if (hadController && !reloaded && !document.querySelector('dialog[open]')) { reloaded = true; location.reload(); }
+    });
     navigator.serviceWorker.register('sw.js').then(() => {
-      syncMeta(); scheduleReminder();
+      writeMeta(buildMeta()); scheduleReminders();
       if (S.settings.notif) registerPeriodic(true);
     }).catch(() => {});
   }
