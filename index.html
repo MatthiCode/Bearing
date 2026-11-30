@@ -85,6 +85,11 @@
         <div class="stat"><b id="todayRatio">0/0</b><span>aujourd'hui</span></div>
       </section>
 
+      <button class="achv-row" id="achvBtn" aria-label="Succès">
+        <b>succès</b>
+        <span><small id="achvCount">0/0</small><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+      </button>
+
       <section class="tracker">
         <div class="tracker-head"><b>activité</b><small id="heatSummary"></small></div>
         <div class="heat-scroll" id="heatScroll"><div class="heat" id="heat"></div></div>
@@ -145,6 +150,9 @@
 
 <!-- Rangs -->
 <dialog id="dlgRanks" class="sheet"><div class="sheet-body" id="ranksBody"></div></dialog>
+
+<!-- Succès -->
+<dialog id="dlgAchv" class="sheet"><div class="sheet-body" id="achvBody"></div></dialog>
 
 <!-- Nouveau rang -->
 <dialog id="dlgAsk" class="pop"><div class="pop-body" id="askBody"></div></dialog>

@@ -10,6 +10,7 @@ L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, 
 - **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
 - **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
 - **Expérience** : tâche terminée +20 XP, étape +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée. L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
+- **Succès** : 39 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, rangs). Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
 - **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Seuils et gains : constantes en haut de `app.js`.
 - **iPhone / iPad** : l'interface s'adapte à la taille de l'écran. Sur iPad en paysage (ou grand écran), la progression reste affichée dans une colonne à droite.
 

@@ -28,6 +28,50 @@ const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const FREQS = [['once', 'une fois'], ['daily', 'jour'], ['weekly', 'semaine'], ['monthly', 'mois']];
 
+/* Succès : `val(c)` lit le contexte calculé par achCtx() ; le succès tombe dès que val(c) >= goal.
+   Les succès à objectif unique (goal 1) n'ont pas de barre de progression. */
+const ACH = [
+  { g: 'débuts', id: 'first',     name: 'premier pas',        desc: 'termine ta première tâche',                 goal: 1,   val: c => c.done },
+  { g: 'débuts', id: 'harvest',   name: 'première récolte',   desc: "récolte ton premier xp",                    goal: 1,   val: c => c.xp },
+  { g: 'débuts', id: 'name',      name: 'à ton nom',          desc: 'choisis ton pseudo',                        goal: 1,   val: c => c.named },
+  { g: 'débuts', id: 'goal',      name: 'cap fixé',           desc: 'définis ton objectif principal',            goal: 1,   val: c => c.goal },
+  { g: 'débuts', id: 'look',      name: 'à ton image',        desc: 'ajoute une photo ou une bannière',          goal: 1,   val: c => c.look },
+  { g: 'débuts', id: 'split',     name: 'stratège',           desc: 'compartimente une tâche en étapes',         goal: 1,   val: c => c.split },
+  { g: 'débuts', id: 'ritual',    name: 'rituel',             desc: 'crée une tâche récurrente',                 goal: 1,   val: c => c.recurring },
+  { g: 'débuts', id: 'timed',     name: "à l'heure",          desc: 'donne une heure à une tâche',               goal: 1,   val: c => c.timed },
+  { g: 'débuts', id: 'sentinel',  name: 'sentinelle',         desc: 'active les rappels',                        goal: 1,   val: c => c.notif },
+
+  { g: 'tâches', id: 'done10',    name: 'équipage',           desc: 'termine 10 tâches',                         goal: 10,  val: c => c.done },
+  { g: 'tâches', id: 'done50',    name: 'vent en poupe',      desc: 'termine 50 tâches',                         goal: 50,  val: c => c.done },
+  { g: 'tâches', id: 'done100',   name: 'centurion',          desc: 'termine 100 tâches',                        goal: 100, val: c => c.done },
+  { g: 'tâches', id: 'done250',   name: 'traversée',          desc: 'termine 250 tâches',                        goal: 250, val: c => c.done },
+  { g: 'tâches', id: 'done500',   name: 'grand large',        desc: 'termine 500 tâches',                        goal: 500, val: c => c.done },
+  { g: 'tâches', id: 'done1000',  name: 'mille milles',       desc: 'termine 1 000 tâches',                      goal: 1000, val: c => c.done },
+  { g: 'tâches', id: 'subs25',    name: 'pas à pas',          desc: 'termine 25 étapes',                         goal: 25,  val: c => c.subs },
+  { g: 'tâches', id: 'subs100',   name: 'orfèvre',            desc: 'termine 100 étapes',                        goal: 100, val: c => c.subs },
+
+  { g: 'constance', id: 'streak3',   name: 'premier sillage',  desc: '3 jours de série',                        goal: 3,   val: c => c.best },
+  { g: 'constance', id: 'streak7',   name: 'semaine pleine',   desc: '7 jours de série',                        goal: 7,   val: c => c.best },
+  { g: 'constance', id: 'streak14',  name: 'quinzaine',        desc: '14 jours de série',                       goal: 14,  val: c => c.best },
+  { g: 'constance', id: 'streak30',  name: 'mois de cap',      desc: '30 jours de série',                       goal: 30,  val: c => c.best },
+  { g: 'constance', id: 'streak60',  name: 'inébranlable',     desc: '60 jours de série',                       goal: 60,  val: c => c.best },
+  { g: 'constance', id: 'streak100', name: 'centenaire',       desc: '100 jours de série',                      goal: 100, val: c => c.best },
+  { g: 'constance', id: 'streak365', name: 'tour du monde',    desc: '365 jours de série',                      goal: 365, val: c => c.best },
+  { g: 'constance', id: 'active30',  name: 'habitué',          desc: '30 jours actifs, série ou pas',           goal: 30,  val: c => c.active },
+  { g: 'constance', id: 'active100', name: 'fidèle au poste',  desc: '100 jours actifs, série ou pas',          goal: 100, val: c => c.active },
+  { g: 'constance', id: 'weekend',   name: 'même le week-end', desc: 'agis un samedi et le dimanche suivant',   goal: 1,   val: c => c.weekend },
+  { g: 'constance', id: 'comeback',  name: 'retour au port',   desc: 'reprends après 7 jours sans rien faire',  goal: 1,   val: c => c.gap >= 7 ? 1 : 0 },
+
+  { g: 'intensité', id: 'busy5',     name: 'journée chargée',  desc: '5 actions en un jour',                    goal: 5,   val: c => c.maxDay },
+  { g: 'intensité', id: 'busy10',    name: 'tempête',          desc: '10 actions en un jour',                   goal: 10,  val: c => c.maxDay },
+  { g: 'intensité', id: 'busy20',    name: 'ouragan',          desc: '20 actions en un jour',                   goal: 20,  val: c => c.maxDay },
+  { g: 'intensité', id: 'perfect',   name: 'sans faute',       desc: 'termine toutes les tâches du jour (3 minimum)', goal: 1, val: c => c.perfect },
+  { g: 'intensité', id: 'dawn',      name: 'aube',             desc: 'coche quelque chose entre 4 h et 7 h',    goal: 1,   val: c => c.early },
+  { g: 'intensité', id: 'night',     name: 'veilleur',         desc: 'coche quelque chose entre 23 h et 4 h',   goal: 1,   val: c => c.night },
+
+  ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: 'rang ' + RANKS[i].name.toLowerCase(), desc: `atteins le rang ${RANKS[i].name.toLowerCase()} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
+];
+
 /* ============================== Utilitaires ============================== */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,6 +94,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0 },
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -83,6 +128,12 @@ function sanitize(o) {
   s.xp = Math.max(0, Math.round(Number(o.xp) || 0));
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
   s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
+  // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
+  const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
+  s.stats = os
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0 }
+    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0 };
+  if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
   s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
   return s;
@@ -111,7 +162,7 @@ const haptic = kind => {
 };
 // Interrupteurs invisibles des boutons statiques (flamme, cloche, options).
 function syncSwitches() {
-  ['#fabStats', '#fabBell', '#optBtn'].forEach(sel => {
+  ['#fabStats', '#fabBell', '#optBtn', '#achvBtn'].forEach(sel => {
     const b = $(sel), has = b.querySelector('.hx');
     if (useSwitch() && !has) b.insertAdjacentHTML('beforeend', hx());
     else if (!useSwitch() && has) has.remove();
@@ -166,16 +217,16 @@ function removeReward(key) {
 function setMain(t, ds, on) {
   if (!!t.done[ds] === on) return false;
   const key = `${t.id}|${ds}|m`;
-  if (on) { t.done[ds] = 1; addReward(key, t.id, XP_TASK, t.title, ds); bump(ds, 1); }
-  else { delete t.done[ds]; removeReward(key); bump(ds, -1); }
+  if (on) { t.done[ds] = 1; addReward(key, t.id, XP_TASK, t.title, ds); bump(ds, 1); S.stats.done++; }
+  else { delete t.done[ds]; removeReward(key); bump(ds, -1); S.stats.done = Math.max(0, S.stats.done - 1); }
   return true;
 }
 function setSub(t, sid, ds, on) {
   const arr = t.subDone[ds] || (t.subDone[ds] = []);
   const has = arr.includes(sid), key = `${t.id}|${ds}|s${sid}`;
   if (has === on) { if (!arr.length) delete t.subDone[ds]; return false; }
-  if (on) { arr.push(sid); addReward(key, t.id, XP_SUB, (t.subs.find(s => s.id === sid) || {}).title || '', ds); bump(ds, 1); }
-  else { arr.splice(arr.indexOf(sid), 1); removeReward(key); bump(ds, -1); }
+  if (on) { arr.push(sid); addReward(key, t.id, XP_SUB, (t.subs.find(s => s.id === sid) || {}).title || '', ds); bump(ds, 1); S.stats.subs++; }
+  else { arr.splice(arr.indexOf(sid), 1); removeReward(key); bump(ds, -1); S.stats.subs = Math.max(0, S.stats.subs - 1); }
   if (!arr.length) delete t.subDone[ds];
   return true;
 }
@@ -319,7 +370,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); }
+function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -356,10 +407,11 @@ function fx(el, text) {
 function cheerAfter(litBefore, ds) {
   if (!litBefore && S.log[ds] > 0) {
     const n = streakAt(ds);
-    if (R.MILESTONES.includes(n)) return toast(R.cheer('streak', { name: S.profile.name, n }, n), null, null, 4200);
+    if (R.MILESTONES.includes(n)) { toast(R.cheer('streak', { name: S.profile.name, n }, n), null, null, 4200); return true; }
   }
   const items = S.tasks.filter(t => occursOn(t, ds));
-  if (items.length && items.every(t => t.done[ds])) toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200);
+  if (items.length && items.every(t => t.done[ds])) { toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200); return true; }
+  return false;
 }
 
 /* ============================== Actions sur les tâches ============================== */
@@ -376,12 +428,12 @@ function toggleTask(id) {
   if (completing) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
-    haptic('light');
+    haptic('light'); stampHour();
     if (target) fx(target);
   } else setMain(t, ds, false);
   justId = id;
   syncStreakReward(ds); save(); render();
-  if (completing) cheerAfter(lit, ds);
+  achv(completing && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
 function toggleSub(id, sid) {
@@ -389,9 +441,9 @@ function toggleSub(id, sid) {
   const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
-  haptic('tick');
+  haptic('tick'); if (on) stampHour();
   syncStreakReward(ds); save(); render();
-  if (on) cheerAfter(lit, ds);
+  achv(on && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
 let undo = null;
@@ -443,6 +495,7 @@ function addTask(title) {
     subs: [], done: {}, subDone: {}, created: Date.now(),
   };
   S.tasks.push(t); save();
+  achv();
   view = occursOn(t, view) ? view : (occursOn(t, td) ? td : view);
   justId = null;
   render();
@@ -611,6 +664,7 @@ function claim(scope, el) {
   const x = $('#xpNow'); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump');
   const after = rankIndex(S.xp);
   if (after > before) setTimeout(() => showRankUp(after), 900);
+  achv(after > before ? 1800 : 1200);
 }
 
 /* ============================== Panneau de progression ============================== */
@@ -671,7 +725,7 @@ function bindProfile() {
   $('#clearImages').onclick = () => { pd.avatar = ''; pd.banner = ''; paintPick(); };
   $('#profileForm').addEventListener('submit', () => {
     S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner };
-    save(); render();
+    save(); render(); achv();
   });
   $('#dlgProfile').addEventListener('close', () => {
     if (!S.profile.name) { S.profile.name = 'Voyageur'; save(); render(); }
@@ -706,7 +760,7 @@ function bindTaskDlg() {
     const inp = $('#subInput'), title = inp.value.trim(), t = task(editing);
     if (!title || !t) return;
     t.subs.push({ id: uid(), title });
-    save(); render(); renderTaskDlg(true);
+    save(); render(); renderTaskDlg(true); achv();
   });
   body.addEventListener('change', e => {
     if (e.target.id !== 'tTitle') return;
@@ -746,6 +800,77 @@ function showRankUp(i) {
   $('#dlgRankUp').showModal();
   haptic('rank');
   burst(innerWidth / 2, innerHeight / 2, 24);
+}
+
+/* ============================== Succès ============================== */
+// Heure de la dernière action : « aube » et « veilleur » en dépendent.
+function stampHour() {
+  const h = new Date().getHours();
+  if (h >= 4 && h < 7) S.stats.early = 1; else if (h >= 23 || h < 4) S.stats.night = 1;
+}
+
+function achCtx() {
+  const td = today(), days = Object.keys(S.log).sort(), items = S.tasks.filter(t => occursOn(t, td));
+  let gap = 0;
+  for (let i = 1; i < days.length; i++) gap = Math.max(gap, Math.round((parse(days[i]) - parse(days[i - 1])) / 864e5) - 1);
+  return {
+    done: S.stats.done, subs: S.stats.subs, early: S.stats.early, night: S.stats.night,
+    best: bestStreak(), active: days.length, maxDay: days.reduce((m, d) => Math.max(m, S.log[d]), 0), gap,
+    weekend: days.some(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0) ? 1 : 0,
+    perfect: items.length >= 3 && items.every(t => t.done[td]) ? 1 : 0,
+    xp: S.xp,
+    named: S.profile.name && S.profile.name !== 'Voyageur' ? 1 : 0,
+    goal: S.profile.goal ? 1 : 0, look: S.profile.avatar || S.profile.banner ? 1 : 0,
+    split: S.tasks.some(t => t.subs.length) ? 1 : 0, recurring: S.tasks.some(t => t.freq !== 'once') ? 1 : 0,
+    timed: S.tasks.some(t => t.time) ? 1 : 0, notif: S.settings.notif ? 1 : 0,
+  };
+}
+
+// Marque les succès nouvellement mérités (sans sauvegarder) et les renvoie.
+function checkAchv() {
+  const c = achCtx(), td = today(), got = [];
+  for (const a of ACH) if (!S.achv[a.id] && a.val(c) >= a.goal) { S.achv[a.id] = td; got.push(a); }
+  return got;
+}
+
+function announce(list, delay, tries = 0) {
+  setTimeout(() => {
+    if (document.querySelector('dialog[open]') && tries < 15) return announce(list, 1200, tries + 1);   // pas par-dessus un dialogue
+    haptic('success');
+    toast(list.length === 1 ? `succès · ${list[0].name}` : `${list.length} succès débloqués`, 'voir', openAchv, 4800);
+  }, delay);
+}
+
+// À appeler après une action : débloque, sauvegarde et annonce.
+function achv(delay = 700) {
+  const got = checkAchv();
+  if (!got.length) return;
+  save(); renderAchv();
+  announce(got, delay);
+}
+
+function renderAchv() {
+  $('#achvCount').textContent = `${ACH.filter(a => S.achv[a.id]).length}/${ACH.length}`;
+}
+
+function openAchv() {
+  const c = achCtx(), got = ACH.filter(a => S.achv[a.id]).length;
+  let html = `<h2>succès</h2>
+    <p class="note">${got} sur ${ACH.length} débloqués</p>
+    <div class="xp-track"><div class="xp-fill" style="width:${got / ACH.length * 100}%"></div></div>`;
+  [...new Set(ACH.map(a => a.g))].forEach(g => {
+    html += `<span class="sec">${g}</span><div class="achv-list">` + ACH.filter(a => a.g === g).map(a => {
+      const on = S.achv[a.id], cur = Math.min(a.val(c), a.goal);
+      const bar = !on && a.goal > 1 && cur > 0 ? `<div class="a-bar"><i style="width:${cur / a.goal * 100}%"></i></div>` : '';
+      const meta = on ? fmtDay(on) : a.goal > 1 ? `${cur.toLocaleString('fr-FR')}/${a.goal.toLocaleString('fr-FR')}` : '';
+      return `<div class="achv ${on ? 'on' : ''}">
+        <span class="a-ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <div class="a-txt"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${bar}</div>
+        <span class="a-meta">${meta}</span></div>`;
+    }).join('') + '</div>';
+  });
+  $('#achvBody').innerHTML = html;
+  $('#dlgAchv').showModal();
 }
 
 /* ============================== Rappels (notifications) ============================== */
@@ -818,7 +943,7 @@ async function setNotif(on, opts = {}) {
     S.settings.notif = true; registerPeriodic(true);
     if (opts.loud) S.settings.level = 'loud';
   } else { S.settings.notif = false; registerPeriodic(false); }
-  save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif();
+  save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); achv();
 }
 
 // À chaque ouverture : si les rappels ne sont pas actifs, on propose de les activer en un clic (niveau max).
@@ -898,7 +1023,7 @@ function bindData() {
     try {
       const data = sanitize(JSON.parse(await f.text()));
       if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
-      S = data; save(); view = today(); render(); scheduleReminders();
+      S = data; checkAchv(); save(); view = today(); render(); scheduleReminders();
       toast('sauvegarde importée');
     } catch { toast('fichier invalide'); }
   });
@@ -939,6 +1064,7 @@ function bindNav() {
   $('#dateInput').addEventListener('change', e => { view = e.target.value || today(); closeRows(); renderList(); });
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
+  $('#achvBtn').onclick = openAchv;
   $('#fabStats').onclick = openPanel;
   $('#panelClose').onclick = closePanel;
   wide.addEventListener('change', closePanel);
@@ -958,7 +1084,7 @@ function checkNewDay() {
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv'].forEach(s => wireDialog($(s)));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
     if (e.target.closest('#askNo')) $('#dlgAsk').close();
@@ -970,6 +1096,7 @@ function init() {
   });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches();
+  if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
