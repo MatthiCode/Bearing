@@ -42,6 +42,16 @@
     { t: 'Ton cap du jour', b: '« {goal} ». Une petite action pour commencer ?', n: ['goal'] },
     { t: '{tasks} au programme', b: 'Autant s’y mettre tout de suite.', n: ['count'] },
     { t: 'Série : {n} jours', b: 'Garde-la au chaud avec une première tâche.', n: ['streak'] },
+    { t: 'Commence doucement la journée', b: 'Pas besoin de tout faire : une première petite tâche, {name}.' },
+    { t: 'Il est {time}', b: 'Connecte-toi pour fixer un nouvel objectif.' },
+    { t: 'N’oublie pas de bien commencer la journée', b: 'Quelques secondes sur Bearing, et le reste suit.' },
+    { t: 'N’oublie pas ta streak !', b: '{n} jours d’affilée. Une tâche ce matin et c’est réglé.', n: ['streak'] },
+  ];
+  const MEAL = [
+    { t: 'Pause repas', b: 'Le meilleur moment pour écrire tes objectifs. Deux minutes sur Bearing ?' },
+    { t: 'Il est {time}', b: 'Le repas, c’est le moment idéal pour noter tes objectifs, {name}.' },
+    { t: 'Tu manges ? Note tes objectifs', b: 'Un repas, un objectif : ça tient en une ligne.' },
+    { t: 'N’oublie pas ta streak !', b: '{n} jours d’affilée. Profite de ta pause pour cocher une tâche.', n: ['streak'] },
   ];
   const NUDGE = [
     { t: 'Psst, {name}', b: '« {title} » ne va pas se faire toute seule.', n: ['title'] },
@@ -50,6 +60,8 @@
     { t: '{xp} XP à récolter', b: 'Maintiens 1,5 s sur le bouton, c’est tout.', n: ['xp'] },
     { t: 'Ton objectif t’attend', b: '« {goal} » : qu’est-ce qui t’en rapproche aujourd’hui ?', n: ['goal'] },
     { t: 'Rappel amical', b: 'Bearing est là. Ta journée aussi.' },
+    { t: 'N’oublie pas ta streak !', b: '{n} jours d’affilée, une tâche suffit pour la garder.', n: ['streak'] },
+    { t: 'Il est {time}', b: 'Connecte-toi pour un nouvel objectif, {name}.' },
   ];
   const AWAY_MILD = [
     { t: '{name}, tu nous manques', b: 'Ça fait {d} jours. Reviens avec un nouvel objectif, on t’attend.' },
@@ -90,13 +102,14 @@
       daysAway: Math.max(0, dayDiff(ref, today)),
       count: p ? p.count : null, title: p ? p.title || '' : '',
       xp: meta.xp || 0, hour: now.getHours(),
+      time: `${now.getHours()} h ${pad(now.getMinutes())}`,
     };
   }
 
   const ready = (v, c) => (v.n || []).every(k => k === 'title' ? !!c.title : k === 'count' ? c.count > 0 : k === 'goal' ? !!c.goal : k === 'xp' ? c.xp > 0 : k === 'streak' ? c.streak > 0 : true);
   const short = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
   const fill = (s, c) => s
-    .replace(/\{name\}/g, c.name).replace(/\{n\}/g, c.streak).replace(/\{d\}/g, c.daysAway)
+    .replace(/\{time\}/g, c.time).replace(/\{name\}/g, c.name).replace(/\{n\}/g, c.streak).replace(/\{d\}/g, c.daysAway)
     .replace(/\{title\}/g, short(c.title || '', 40)).replace(/\{goal\}/g, short(c.goal || '', 60)).replace(/\{xp\}/g, c.xp)
     .replace(/\{tasks\}/g, c.count === 1 ? '1 tâche' : `${c.count} tâches`);
   const choose = (list, c, seed) => {
@@ -115,7 +128,7 @@
     if (c.daysAway >= 2) return choose(AWAY_MILD, c, seed);
     if (c.streak > 0 && c.hour >= 21) return choose(DANGER_LATE, c, seed);
     if (c.streak > 0 && c.hour >= 17) return choose(DANGER, c, seed);
-    return choose(c.hour < 11 ? MORNING : NUDGE, c, seed);
+    return choose(c.hour < 11 ? MORNING : c.hour < 15 ? MEAL : NUDGE, c, seed);
   }
 
   const seedFor = (now, idx) => (now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate()) * 13 + idx;
