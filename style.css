@@ -320,3 +320,5 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
   /* le remplissage de l'appui long reste visible : il indique combien de temps maintenir */
   .harvest.holding::before, .xp.holding .prog { animation-duration: var(--hold) !important; }
 }
+
+.pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }

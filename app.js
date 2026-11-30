@@ -809,15 +809,28 @@ function scheduleReminders() {
   }, Math.min(next - now, 2 ** 31 - 1) + 500);
 }
 
-async function setNotif(on) {
+async function setNotif(on, opts = {}) {
   if (on) {
     if (!canNotify()) { toast('notifications indisponibles sur cet appareil'); return; }
     let p = Notification.permission;
     if (p === 'default') p = await Notification.requestPermission();
     if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); toast('notifications refusées'); return; }
     S.settings.notif = true; registerPeriodic(true);
+    if (opts.loud) S.settings.level = 'loud';
   } else { S.settings.notif = false; registerPeriodic(false); }
   save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif();
+}
+
+// À chaque ouverture : si les rappels ne sont pas actifs, on propose de les activer en un clic (niveau max).
+function askNotif() {
+  if (!canNotify() || notifOn() || Notification.permission === 'denied') return;
+  if (document.querySelector('dialog[open]')) return;
+  $('#askBody').innerHTML = `
+    <div class="big">!</div><h3>on te rappelle ?</h3>
+    <p>${S.profile.name && S.profile.name !== 'Voyageur' ? esc(S.profile.name) + ', des' : 'Des'} rappels pour garder ton cap et ta série. Un seul clic : tout est réglé au maximum.</p>
+    <button class="primary" id="askYes">activer</button>
+    <button class="ghost" id="askNo">pas maintenant</button>`;
+  $('#dlgAsk').showModal();
 }
 
 function notifNote() {
@@ -945,8 +958,16 @@ function checkNewDay() {
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk'].forEach(s => wireDialog($(s)));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
+  $('#askBody').addEventListener('click', async e => {
+    if (e.target.closest('#askNo')) $('#dlgAsk').close();
+    else if (e.target.closest('#askYes')) {
+      $('#dlgAsk').close();
+      await setNotif(true, { loud: true });
+      if (notifOn()) toast('rappels activés au maximum');
+    }
+  });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches();
   bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav();
@@ -970,7 +991,8 @@ function init() {
   }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
-  if (!S.profile.name) openProfile(true);
+  if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askNotif, 500), { once: true }); }
+  else setTimeout(askNotif, 900);
 }
 
 init();

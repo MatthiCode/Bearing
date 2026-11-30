@@ -52,21 +52,24 @@
     { t: 'Rappel amical', b: 'Bearing est là. Ta journée aussi.' },
   ];
   const AWAY_MILD = [
-    { t: 'Ça fait {d} jours…', b: 'Tes tâches commencent à se sentir seules.' },
-    { t: '{name}, tout va bien ?', b: 'Reprends doucement : une seule tâche aujourd’hui.' },
-    { t: 'On t’a gardé ta place', b: 'Mais ton tracker a des cases vides.' },
+    { t: '{name}, tu nous manques', b: 'Ça fait {d} jours. Reviens avec un nouvel objectif, on t’attend.' },
+    { t: 'Hé {name}, ça fait {d} jours…', b: 'Tes tâches commencent à se sentir seules. Une seule aujourd’hui ?' },
+    { t: '{name}, on t’a gardé ta place', b: 'Mais ton tracker a des cases vides. Reviens les remplir.' },
+    { t: 'Il manque quelqu’un ici', b: 'C’est toi, {name}. Reviens avec de nouveaux objectifs.' },
   ];
   const AWAY_MID = [
-    { t: 'Je commence à m’inquiéter', b: '{d} jours sans nouvelles, {name}.' },
-    { t: 'Ces rappels ne servent à rien ?', b: 'Prouve-moi le contraire : une tâche, maintenant.' },
-    { t: 'Ton objectif te cherche', b: '« {goal} » se demande où tu es.', n: ['goal'] },
+    { t: '{name}, tu nous manques vraiment', b: '{d} jours sans nouvelles. Reviens avec de nouveaux objectifs, on t’aide à repartir.' },
+    { t: '{name}, tout va bien ?', b: 'Plus de {d} jours d’absence. Ouvre Bearing, une seule tâche suffit pour repartir.' },
+    { t: 'Ton objectif te cherche', b: '« {goal} » se demande où tu es, {name}. Reviens.', n: ['goal'] },
+    { t: 'Je commence à m’inquiéter, {name}', b: 'Prouve-moi que tout va bien : une tâche, maintenant.' },
   ];
   const AWAY_LONG = [
-    { t: 'Bearing a vu un fantôme', b: 'C’était toi ? Reviens, ton rang t’attend.' },
-    { t: '{d} jours…', b: 'Même ton rang se demande si tu reviens.' },
-    { t: 'Toujours là ?', b: 'Une tâche de rien du tout suffit pour repartir.' },
+    { t: '{name}, reviens, tu nous manques', b: '{d} jours, c’est long. Un nouveau départ, de nouveaux objectifs : on est là.' },
+    { t: 'Bearing a vu un fantôme', b: 'C’était toi, {name} ? Reviens, ton rang t’attend.' },
+    { t: '{name}, {d} jours…', b: 'Même ton rang se demande si tu reviens. Fixe-toi un nouveau cap.' },
+    { t: 'On pense à toi, {name}', b: 'Une tâche de rien du tout suffit pour repartir. Reviens quand tu veux.' },
   ];
-  const FAREWELL = [{ t: 'Dernier message', b: 'On arrête de te déranger. Ta place reste ici, {name}.' }];
+  const FAREWELL = [{ t: 'Dernier message, {name}', b: 'Tu nous manques, mais on arrête de te déranger. Ta place reste ici, et on sera là quand tu reviendras.' }];
   const XP_ONLY = [{ t: '{xp} XP prêts à être récoltés', b: 'Bien joué aujourd’hui. Maintiens 1,5 s pour les prendre.', n: ['xp'] }];
 
   const CHEER = {
