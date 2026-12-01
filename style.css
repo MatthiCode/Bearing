@@ -346,3 +346,21 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 }
 
 .pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
+
+/* Popup « série +1 » : la flamme s'allume, le chiffre bascule de n-1 à n, un +1 s'envole. */
+.streak-up .pop-body { gap: .35rem; padding-top: 2.2rem; }
+.su-flame { width: 4.6rem; height: 4.6rem; display: grid; place-items: center; }
+.su-flame svg { width: 100%; height: 100%; fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; transition: all .5s var(--ease); }
+.go .su-flame svg { stroke: #fff; fill: rgba(255, 255, 255, .16); filter: drop-shadow(0 0 .9rem rgba(255, 255, 255, .55)); animation: su-flame 1.6s ease-in-out .2s infinite; transform-origin: 50% 90%; }
+@keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.06, 1.1) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
+.su-count { position: relative; height: 4.2rem; line-height: 4.2rem; }
+.su-roll { display: block; height: 4.2rem; overflow: hidden; }
+.su-roll b { display: block; font-size: 3.8rem; font-weight: 300; letter-spacing: -.04em; transition: transform .6s cubic-bezier(.5, -.3, .2, 1.4); font-variant-numeric: tabular-nums; }
+.go .su-roll b { transform: translateY(-100%); }
+.su-plus { position: absolute; right: -1.8rem; top: .2rem; font-style: normal; font-weight: 500; font-size: 1.1rem; opacity: 0; }
+.go .su-plus { animation: su-plus 1.3s var(--ease) .15s forwards; }
+@keyframes su-plus { 0% { opacity: 0; transform: translateY(1rem) scale(.6); } 25% { opacity: 1; transform: translateY(0) scale(1.15); } 70% { opacity: 1; transform: translateY(-.6rem) scale(1); } 100% { opacity: 0; transform: translateY(-1.8rem); } }
+.su-label { font-size: .95rem; color: var(--soft) !important; }
+.su-msg { font-size: .88rem; max-width: 15rem; }
+.streak-up.milestone .pop-body { box-shadow: 0 0 5rem rgba(255, 255, 255, .25); }
+@media (prefers-reduced-motion: reduce) { .go .su-flame svg, .su-roll b, .go .su-plus { animation: none; transition: none; } }

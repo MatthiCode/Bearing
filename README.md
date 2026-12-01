@@ -10,7 +10,8 @@ L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, 
 - **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
 - **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
 - **Expérience** : tâche terminée +20 XP, étape +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée. L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
-- **Succès** : 39 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, rangs). Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
+- **Succès** : 38 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, rangs). Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
+- **Série +1** : à la première tâche cochée de la journée, une popup s'ouvre : la flamme s'allume et le compteur passe de n à n + 1 (une fois par jour).
 - **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Seuils et gains : constantes en haut de `app.js`.
 - **iPhone / iPad** : l'interface s'adapte à la taille de l'écran. Sur iPad en paysage (ou grand écran), la progression reste affichée dans une colonne à droite.
 
@@ -20,7 +21,7 @@ Réglages dans le bouton cloche : **rythme** doux (2 par jour), régulier (3) ou
 
 - Le ton dépend de ta situation : message du matin, relance avec le nom de ta prochaine tâche, **série en danger** le soir (plus pressant après 21 h), XP à récolter, puis un ton de plus en plus inquiet si tu disparais plusieurs jours. Après 14 jours d'absence, plus aucun rappel.
 - Dès que tu as coché quelque chose dans la journée, les rappels s'arrêtent.
-- Dans l'app, de petits mots d'encouragement apparaissent quand tu termines ta journée ou franchis un cap de série (3, 7, 14, 30 jours…).
+- Dans l'app, un petit mot d'encouragement apparaît quand tu termines ta journée ; les caps de série (3, 7, 14, 30 jours…) ont un message spécial dans la popup de série.
 - Les messages sont dans `reminders.js` (moteur partagé par la page et le service worker).
 
 **Limite à connaître** : sans serveur de push, une page web ne peut pas programmer de notification à heure fixe quand elle est fermée.

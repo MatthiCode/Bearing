@@ -60,7 +60,6 @@ const ACH = [
   { g: 'constance', id: 'active30',  name: 'habitué',          desc: '30 jours actifs, série ou pas',           goal: 30,  val: c => c.active },
   { g: 'constance', id: 'active100', name: 'fidèle au poste',  desc: '100 jours actifs, série ou pas',          goal: 100, val: c => c.active },
   { g: 'constance', id: 'weekend',   name: 'même le week-end', desc: 'agis un samedi et le dimanche suivant',   goal: 1,   val: c => c.weekend },
-  { g: 'constance', id: 'comeback',  name: 'retour au port',   desc: 'reprends après 7 jours sans rien faire',  goal: 1,   val: c => c.gap >= 7 ? 1 : 0 },
 
   { g: 'intensité', id: 'busy5',     name: 'journée chargée',  desc: '5 actions en un jour',                    goal: 5,   val: c => c.maxDay },
   { g: 'intensité', id: 'busy10',    name: 'tempête',          desc: '10 actions en un jour',                   goal: 10,  val: c => c.maxDay },
@@ -94,7 +93,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0 },
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, pop: '' },
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -131,7 +130,7 @@ function sanitize(o) {
   // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
   const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
   s.stats = os
-    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0 }
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, pop: isDate(os.pop) ? os.pop : '' }
     : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0 };
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
@@ -403,11 +402,13 @@ function fx(el, text) {
   burst(x, y, text ? 14 : 8);
 }
 
-// Petit mot d'encouragement façon coach : jalon de série, ou journée entièrement terminée.
+// Première action du jour : la série prend +1 → popup animée (une fois par jour).
+// Sinon, petit mot d'encouragement si la journée est entièrement terminée.
 function cheerAfter(litBefore, ds) {
-  if (!litBefore && S.log[ds] > 0) {
-    const n = streakAt(ds);
-    if (R.MILESTONES.includes(n)) { toast(R.cheer('streak', { name: S.profile.name, n }, n), null, null, 4200); return true; }
+  if (!litBefore && S.log[ds] > 0 && S.stats.pop !== ds) {
+    S.stats.pop = ds; save();
+    showStreakUp(streakAt(addDays(ds, -1)), streakAt(ds));
+    return true;
   }
   const items = S.tasks.filter(t => occursOn(t, ds));
   if (items.length && items.every(t => t.done[ds])) { toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200); return true; }
@@ -802,6 +803,33 @@ function showRankUp(i) {
   burst(innerWidth / 2, innerHeight / 2, 24);
 }
 
+// ---- Série +1
+let streakT;
+function showStreakUp(prev, n) {
+  const milestone = R.MILESTONES.includes(n);
+  const msg = milestone ? R.cheer('streak', { name: S.profile.name, n }, n)
+    : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
+  const body = $('#streakBody');
+  body.innerHTML = `
+    <div class="su-flame"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg></div>
+    <div class="su-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span><i class="su-plus">+1</i></div>
+    <p class="su-label">${plural(n, 'jour de série', 'jours de série')}</p>
+    <p class="su-msg">${esc(msg)}</p>
+    <button class="primary" id="streakOk">continuer</button>`;
+  const dlg = $('#dlgStreak');
+  if (dlg.open) dlg.close();
+  dlg.classList.toggle('milestone', milestone);
+  dlg.showModal();
+  haptic('success');
+  clearTimeout(streakT);
+  streakT = setTimeout(() => {                      // le chiffre bascule, puis étincelles autour du compteur
+    if (!dlg.open) return;
+    body.classList.add('go');
+    const r = body.querySelector('.su-count').getBoundingClientRect();
+    setTimeout(() => { burst(r.left + r.width / 2, r.top + r.height / 2, milestone ? 28 : 16); haptic('rank'); }, 450);
+  }, 650);
+}
+
 /* ============================== Succès ============================== */
 // Heure de la dernière action : « aube » et « veilleur » en dépendent.
 function stampHour() {
@@ -811,11 +839,9 @@ function stampHour() {
 
 function achCtx() {
   const td = today(), days = Object.keys(S.log).sort(), items = S.tasks.filter(t => occursOn(t, td));
-  let gap = 0;
-  for (let i = 1; i < days.length; i++) gap = Math.max(gap, Math.round((parse(days[i]) - parse(days[i - 1])) / 864e5) - 1);
   return {
     done: S.stats.done, subs: S.stats.subs, early: S.stats.early, night: S.stats.night,
-    best: bestStreak(), active: days.length, maxDay: days.reduce((m, d) => Math.max(m, S.log[d]), 0), gap,
+    best: bestStreak(), active: days.length, maxDay: days.reduce((m, d) => Math.max(m, S.log[d]), 0),
     weekend: days.some(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0) ? 1 : 0,
     perfect: items.length >= 3 && items.every(t => t.done[td]) ? 1 : 0,
     xp: S.xp,
@@ -1084,7 +1110,9 @@ function checkNewDay() {
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak'].forEach(s => wireDialog($(s)));
+  $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
+  $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
     if (e.target.closest('#askNo')) $('#dlgAsk').close();
