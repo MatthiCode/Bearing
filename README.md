@@ -13,6 +13,7 @@ L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, 
 - **Succès** : 38 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, rangs). Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
 - **Série +1** : à la première tâche cochée de la journée, une popup s'ouvre : la flamme s'allume et le compteur passe de n à n + 1 (une fois par jour).
 - **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Seuils et gains : constantes en haut de `app.js`.
+- **Écran d'accueil** : ouverte dans le navigateur, l'app propose à chaque ouverture de s'ajouter à l'écran d'accueil (bouton « ajouter » en un clic sur Chrome / Android, sinon les étapes à suivre, avec celles de Safari sur iPhone et iPad). Ouverte depuis l'icône, elle propose les rappels à la place.
 - **iPhone / iPad** : l'interface s'adapte à la taille de l'écran. Sur iPad en paysage (ou grand écran), la progression reste affichée dans une colonne à droite.
 
 ## Rappels façon Duolingo

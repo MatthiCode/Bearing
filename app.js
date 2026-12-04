@@ -972,6 +972,44 @@ async function setNotif(on, opts = {}) {
   save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); achv();
 }
 
+/* ---- Ajout à l'écran d'accueil ---- */
+// Ouverte dans le navigateur (pas depuis l'icône) : à chaque ouverture, on propose d'ajouter Bearing à l'écran d'accueil.
+const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvt = null;                         // Chrome / Edge / Android : invite d'installation native
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; if ($('#dlgAsk').open) $('#dlgAsk').close(); toast('bearing est sur ton écran d\'accueil'); });
+
+const SHARE_ICO = '<svg class="ico-inline" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 00-1 1v8a1 1 0 001 1h14a1 1 0 001-1v-8a1 1 0 00-1-1h-1"/></svg>';
+const PLUS_ICO = '<svg class="ico-inline" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+
+function installSteps() {
+  if (isIOS()) return `<ol class="steps">
+      <li>touche ${SHARE_ICO} <b>partager</b> dans la barre de ${/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? 'ton navigateur' : 'safari'}</li>
+      <li>choisis ${PLUS_ICO} <b>sur l'écran d'accueil</b></li>
+      <li>touche <b>ajouter</b>, puis ouvre bearing depuis l'icône</li></ol>`;
+  return `<ol class="steps">
+      <li>ouvre le menu <b>⋮</b> du navigateur</li>
+      <li>choisis <b>ajouter à l'écran d'accueil</b> ou <b>installer l'application</b></li></ol>`;
+}
+
+function askInstall() {
+  if (document.querySelector('dialog[open]')) return;
+  $('#askBody').innerHTML = `
+    <div class="big"><svg class="ico-big" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></div>
+    <h3>ajoute bearing</h3>
+    <p>sur ton écran d'accueil : elle s'ouvre comme une vraie app, en plein écran${isIOS() ? ', et les rappels deviennent possibles' : ''}.</p>
+    ${installEvt ? '' : installSteps()}
+    ${installEvt ? '<button class="primary" id="installYes">ajouter</button>' : '<button class="primary" id="installOk">compris</button>'}
+    <button class="ghost" id="askNo">plus tard</button>`;
+  $('#dlgAsk').showModal();
+}
+
+// À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
+function askOnOpen() {
+  if (!installed()) askInstall(); else askNotif();
+}
+
 // À chaque ouverture : si les rappels ne sont pas actifs, on propose de les activer en un clic (niveau max).
 function askNotif() {
   if (!canNotify() || notifOn() || Notification.permission === 'denied') return;
@@ -1115,7 +1153,12 @@ function init() {
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
-    if (e.target.closest('#askNo')) $('#dlgAsk').close();
+    if (e.target.closest('#askNo') || e.target.closest('#installOk')) $('#dlgAsk').close();
+    else if (e.target.closest('#installYes')) {
+      const ev = installEvt; installEvt = null;
+      $('#dlgAsk').close();
+      if (ev) { ev.prompt(); try { await ev.userChoice; } catch {} }
+    }
     else if (e.target.closest('#askYes')) {
       $('#dlgAsk').close();
       await setNotif(true, { loud: true });
@@ -1146,8 +1189,9 @@ function init() {
   }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
-  if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askNotif, 500), { once: true }); }
-  else setTimeout(askNotif, 900);
+  // Le petit délai laisse à Chrome le temps d'envoyer « beforeinstallprompt » (bouton « ajouter » en un clic).
+  if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
+  else setTimeout(askOnOpen, 1200);
 }
 
 init();

@@ -364,3 +364,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .su-msg { font-size: .88rem; max-width: 15rem; }
 .streak-up.milestone .pop-body { box-shadow: 0 0 5rem rgba(255, 255, 255, .25); }
 @media (prefers-reduced-motion: reduce) { .go .su-flame svg, .su-roll b, .go .su-plus { animation: none; transition: none; } }
+
+/* Invitation « ajoute bearing à ton écran d'accueil » */
+.pop-body .ico-big { width: 1.9rem; height: 1.9rem; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.steps { margin: .5rem 0 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: .55rem; text-align: left; width: 100%; font-size: .9rem; color: var(--soft); }
+.steps li { counter-increment: s; display: block; padding-left: 1.9rem; position: relative; line-height: 1.45; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: .72rem; color: #fff; }
+.steps b { color: #fff; font-weight: 500; }
+.ico-inline { display: inline-block; vertical-align: -.18rem; margin: 0 .1rem; width: 1.05rem; height: 1.05rem; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
