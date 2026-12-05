@@ -372,3 +372,16 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: .72rem; color: #fff; }
 .steps b { color: #fff; font-weight: 500; }
 .ico-inline { display: inline-block; vertical-align: -.18rem; margin: 0 .1rem; width: 1.05rem; height: 1.05rem; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Recadrage photo / bannière */
+.crop-frame { position: relative; overflow: hidden; width: 100%; flex: none; border-radius: 1rem; background: #111; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.crop-frame:active { cursor: grabbing; }
+.crop-frame.crop-avatar { width: min(100%, 17rem); align-self: center; border-radius: 1rem; }
+.crop-frame.crop-avatar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .6); border: 1px solid rgba(255, 255, 255, .5); pointer-events: none; }
+.crop-frame.crop-banner::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(255, 255, 255, .25); pointer-events: none; }
+.crop-frame img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
+.crop-hint { text-align: center; font-size: .8rem; margin-top: -.4rem; }
+.crop-zoom { display: flex; align-items: center; gap: .7rem; }
+.crop-zoom svg { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
+.crop-zoom input { flex: 1; min-width: 0; accent-color: #fff; height: 1.6rem; }
+.crop-actions { display: flex; align-items: center; gap: .8rem; }

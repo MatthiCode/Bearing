@@ -142,6 +142,24 @@
   </form>
 </dialog>
 
+<!-- Recadrage photo / bannière -->
+<dialog id="dlgCrop" class="sheet">
+  <div class="sheet-body crop-body">
+    <h2 id="cropTitle">recadre ton image</h2>
+    <div class="crop-frame" id="cropFrame"><img id="cropImg" alt="" draggable="false"></div>
+    <p class="note crop-hint">glisse pour déplacer · pince ou utilise le curseur pour zoomer</p>
+    <div class="crop-zoom">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M8.5 11h5M20 20l-4.5-4.5"/></svg>
+      <input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1" aria-label="Zoom">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M8.5 11h5M11 8.5v5M20 20l-4.5-4.5"/></svg>
+    </div>
+    <div class="row-end">
+      <button type="button" class="ghost" id="cropOther">autre image</button>
+      <span class="crop-actions"><button type="button" class="ghost" id="cropCancel">annuler</button><button type="button" class="primary" id="cropOk">valider</button></span>
+    </div>
+  </div>
+</dialog>
+
 <!-- Édition d'une tâche -->
 <dialog id="dlgTask" class="sheet"><div class="sheet-body" id="taskBody"></div></dialog>
 

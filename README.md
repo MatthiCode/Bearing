@@ -8,6 +8,7 @@ L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, 
 
 - **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite permet de consulter un autre jour.
 - **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
+- **Photo et bannière** : après le choix d'une image, un écran de recadrage s'ouvre : glisser pour déplacer, pincer (ou curseur, molette, double-tap) pour zoomer. Toucher une image déjà en place permet de la recadrer ; « autre image » pour la changer.
 - **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
 - **Expérience** : tâche terminée +20 XP, étape +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée. L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
 - **Succès** : 38 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, rangs). Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
