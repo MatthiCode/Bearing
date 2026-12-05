@@ -322,8 +322,69 @@ function taskHTML(t, ds, isToday, nowHM) {
 
 function renderDate() {
   $('#dateLabel').textContent = parse(view).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#dateInput').value = view;
   $('#backToday').hidden = view === today();
+}
+
+/* ---- Calendrier : un point sous chaque jour qui a des tâches ---- */
+let calMonth = null;                          // 1er du mois affiché (AAAA-MM-01)
+const monthStart = ds => ds.slice(0, 8) + '01';
+const shiftMonth = (ms, n) => { const d = parse(ms); return ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
+
+function openCal() {
+  calMonth = monthStart(view);
+  renderCal();
+  $('#dlgCal').showModal();
+}
+
+function renderCal(dir = 0) {
+  const first = parse(calMonth), td = today();
+  const lead = (first.getDay() + 6) % 7;                         // lundi en premier
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const title = first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const ds = calMonth.slice(0, 8) + pad(d), items = S.tasks.filter(t => occursOn(t, ds));
+    const done = items.length && items.every(t => t.done[ds]);
+    const cls = [ds === td && 'today', ds === view && 'sel', ds < td && 'past', S.log[ds] > 0 && 'lit'].filter(Boolean).join(' ');
+    const label = `${fmtFull(ds)}${items.length ? ` · ${items.length} ${plural(items.length, 'tâche', 'tâches')}` : ''}`;
+    cells += `<button class="${cls}" data-day="${ds}" aria-label="${esc(label)}"${ds === view ? ' aria-current="date"' : ''}>
+      <b>${d}</b>${items.length ? `<i class="dot ${done ? 'done' : ''}"></i>` : ''}</button>`;
+  }
+  $('#calBody').innerHTML = `
+    <div class="cal-head">
+      <button class="cal-nav" data-nav="-1" aria-label="Mois précédent"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <h2>${title}</h2>
+      <button class="cal-nav" data-nav="1" aria-label="Mois suivant"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="cal-week">${DAY_ORDER.map(d => `<span>${DAY_INITIAL[d]}</span>`).join('')}</div>
+    <div class="cal-grid ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}">${cells}</div>
+    <div class="cal-foot">
+      <span class="cal-legend"><i class="dot"></i>tâches<i class="dot done"></i>tout fait</span>
+      ${calMonth === monthStart(td) && view === td ? '' : '<button class="btn" data-today>aujourd\'hui</button>'}
+    </div>`;
+}
+
+function bindCal() {
+  $('#dateBtn').onclick = () => { haptic('tick'); openCal(); };
+  const body = $('#calBody'), dlg = $('#dlgCal');
+  wireDialog(dlg);
+  const go = n => { calMonth = shiftMonth(calMonth, n); haptic('tick'); renderCal(n); };
+  body.addEventListener('click', e => {
+    const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-day]');
+    if (nav) go(+nav.dataset.nav);
+    else if (day) { view = day.dataset.day; haptic('light'); closeRows(); renderList(); dlg.close(); }
+    else if (e.target.closest('[data-today]')) { view = today(); closeRows(); renderList(); dlg.close(); }
+  });
+  // Glisser à gauche / à droite pour changer de mois.
+  let sx = null, sy = 0;
+  body.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  body.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  dlg.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); });
 }
 
 function renderList() {
@@ -1214,7 +1275,7 @@ function bindComposer() {
 }
 
 function bindNav() {
-  $('#dateInput').addEventListener('change', e => { view = e.target.value || today(); closeRows(); renderList(); });
+  bindCal();
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = openAchv;

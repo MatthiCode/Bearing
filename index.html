@@ -32,11 +32,10 @@
 
     <div class="date-row">
       <button class="back-today" id="backToday" hidden>aujourd'hui</button>
-      <label class="date">
+      <button class="date" id="dateBtn" aria-label="Choisir le jour" aria-haspopup="dialog">
         <span id="dateLabel"></span>
         <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
-        <input type="date" id="dateInput" aria-label="Choisir le jour">
-      </label>
+      </button>
     </div>
 
     <section class="composer" id="composer">
@@ -141,6 +140,9 @@
     <input type="file" id="fileBanner" accept="image/*" hidden>
   </form>
 </dialog>
+
+<!-- Calendrier -->
+<dialog id="dlgCal" class="sheet"><div class="sheet-body cal" id="calBody"></div></dialog>
 
 <!-- Recadrage photo / bannière -->
 <dialog id="dlgCrop" class="sheet">

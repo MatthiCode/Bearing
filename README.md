@@ -6,7 +6,7 @@ Une app de productivité minimaliste pour garder le cap. Pas de compte, pas de s
 
 L'écran principal ne montre que l'essentiel : le titre, ton objectif, la date, la zone d'écriture et tes tâches. Le reste est derrière les deux boutons ronds en bas à droite (flamme = progression, cloche = rappels).
 
-- **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite permet de consulter un autre jour.
+- **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite ouvre le calendrier pour consulter un autre jour : un point sous chaque jour qui a des tâches (point creux = tout est fait), flèches ou glisser pour changer de mois.
 - **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
 - **Photo et bannière** : après le choix d'une image, un écran de recadrage s'ouvre : glisser pour déplacer, pincer (ou curseur, molette, double-tap) pour zoomer. Toucher une image déjà en place permet de la recadrer ; « autre image » pour la changer.
 - **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
