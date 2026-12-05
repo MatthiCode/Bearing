@@ -344,7 +344,7 @@ function renderCal(dir = 0) {
   let cells = '';
   for (let i = 0; i < lead; i++) cells += '<span></span>';
   for (let d = 1; d <= days; d++) {
-    const ds = calMonth.slice(0, 8) + pad(d), items = S.tasks.filter(t => occursOn(t, ds));
+    const ds = calMonth.slice(0, 8) + pad(d), items = S.tasks.filter(t => t.freq === 'once' && t.date === ds);   // tâches ponctuelles seulement
     const done = items.length && items.every(t => t.done[ds]);
     const cls = [ds === td && 'today', ds === view && 'sel', ds < td && 'past', S.log[ds] > 0 && 'lit'].filter(Boolean).join(' ');
     const label = `${fmtFull(ds)}${items.length ? ` · ${items.length} ${plural(items.length, 'tâche', 'tâches')}` : ''}`;
