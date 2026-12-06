@@ -257,6 +257,9 @@ function renderProfile() {
   $('#avatar').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#avatarInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
   $('#banner').style.backgroundImage = p.banner ? `url("${p.banner}")` : '';
+  $('#me').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
+  $('#meInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
+  renderHello();
   $('#goalText').textContent = p.goal || 'définis ton cap';
   $('#goal').classList.toggle('set', !!p.goal);
   $('#rankRoman').textContent = ROMAN[i];
@@ -264,6 +267,13 @@ function renderProfile() {
   $('#xpFill').style.width = (next ? (S.xp - cur.xp) / (next.xp - cur.xp) * 100 : 100) + '%';
   $('#xpNow').textContent = `${S.xp} xp`;
   $('#xpNext').textContent = next ? `${next.xp - S.xp} xp avant ${next.name.toLowerCase()}` : 'rang maximum';
+}
+
+// « bonjour Matt » sur l'écran principal, selon l'heure.
+function renderHello() {
+  const h = new Date().getHours(), n = S.profile.name && S.profile.name !== 'Voyageur' ? S.profile.name : '';
+  const word = h >= 5 && h < 18 ? 'bonjour' : h >= 18 ? 'bonsoir' : 'bonne nuit';
+  $('#hello').innerHTML = n ? `${word} <b>${esc(n)}</b>` : word;
 }
 
 function renderStats() {
@@ -881,7 +891,7 @@ function bindProfile() {
   $('#dlgProfile').addEventListener('close', () => {
     if (!S.profile.name) { S.profile.name = 'Voyageur'; save(); render(); }
   });
-  $('#avatar').onclick = $('#name').onclick = () => openProfile();
+  $('#avatar').onclick = $('#name').onclick = $('#me').onclick = () => openProfile();
   $('#goal').onclick = () => openProfile(false, '#fGoal');
 }
 
@@ -1290,6 +1300,7 @@ function bindNav() {
 }
 
 function checkNewDay() {
+  renderHello();
   const td = today();
   if (td === curDay) return;
   if (view === curDay) view = td;
