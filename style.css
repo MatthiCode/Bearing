@@ -421,3 +421,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .cal-legend .dot { margin-left: .5rem; }
 .cal-legend .dot:first-child { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .cal-grid.from-right, .cal-grid.from-left { animation: none; } }
+
+/* Suggestions d'étapes */
+.sugg { display: flex; flex-direction: column; gap: .55rem; }
+.sugg-head { display: flex; align-items: center; justify-content: space-between; }
+.sugg-all { font-size: .8rem; color: var(--soft); }
+.sugg-list { display: flex; flex-wrap: wrap; gap: .45rem; }
+.sugg-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .8rem .45rem .6rem; border-radius: 999px; border: 1px dashed #3a3a3a; color: var(--soft); font-size: .88rem; transition: all .2s; }
+.sugg-chip svg { width: .85rem; height: .85rem; }
+.sugg-chip:hover, .sugg-chip:active { border-style: solid; border-color: #fff; color: #fff; }

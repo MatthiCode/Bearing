@@ -40,35 +40,63 @@ const ACH = [
   { g: 'débuts', id: 'ritual',    name: 'rituel',             desc: 'crée une tâche récurrente',                 goal: 1,   val: c => c.recurring },
   { g: 'débuts', id: 'timed',     name: "à l'heure",          desc: 'donne une heure à une tâche',               goal: 1,   val: c => c.timed },
   { g: 'débuts', id: 'sentinel',  name: 'sentinelle',         desc: 'active les rappels',                        goal: 1,   val: c => c.notif },
+  { g: 'débuts', id: 'full',      name: 'carte d’identité',   desc: 'pseudo, objectif, photo et bannière',       goal: 1,   val: c => c.full },
+  { g: 'débuts', id: 'weekly',    name: 'hebdo',              desc: 'crée une tâche hebdomadaire',               goal: 1,   val: c => c.weekly },
+  { g: 'débuts', id: 'monthly',   name: 'au mois',            desc: 'crée une tâche mensuelle',                  goal: 1,   val: c => c.monthly },
+  { g: 'débuts', id: 'ahead',     name: 'prévoyant',          desc: 'planifie une tâche pour un autre jour',     goal: 1,   val: c => c.ahead },
+  { g: 'débuts', id: 'suggest',   name: 'bien conseillé',     desc: 'ajoute une étape suggérée',                 goal: 1,   val: c => c.sugg },
 
+  { g: 'tâches', id: 'done5',     name: 'mousse',             desc: 'termine 5 tâches',                          goal: 5,   val: c => c.done },
   { g: 'tâches', id: 'done10',    name: 'équipage',           desc: 'termine 10 tâches',                         goal: 10,  val: c => c.done },
+  { g: 'tâches', id: 'done25',    name: 'matelot',            desc: 'termine 25 tâches',                         goal: 25,  val: c => c.done },
   { g: 'tâches', id: 'done50',    name: 'vent en poupe',      desc: 'termine 50 tâches',                         goal: 50,  val: c => c.done },
   { g: 'tâches', id: 'done100',   name: 'centurion',          desc: 'termine 100 tâches',                        goal: 100, val: c => c.done },
   { g: 'tâches', id: 'done250',   name: 'traversée',          desc: 'termine 250 tâches',                        goal: 250, val: c => c.done },
   { g: 'tâches', id: 'done500',   name: 'grand large',        desc: 'termine 500 tâches',                        goal: 500, val: c => c.done },
   { g: 'tâches', id: 'done1000',  name: 'mille milles',       desc: 'termine 1 000 tâches',                      goal: 1000, val: c => c.done },
+  { g: 'tâches', id: 'done2000',  name: 'odyssée',            desc: 'termine 2 000 tâches',                      goal: 2000, val: c => c.done },
+  { g: 'tâches', id: 'subs10',    name: 'méthodique',         desc: 'termine 10 étapes',                         goal: 10,  val: c => c.subs },
   { g: 'tâches', id: 'subs25',    name: 'pas à pas',          desc: 'termine 25 étapes',                         goal: 25,  val: c => c.subs },
   { g: 'tâches', id: 'subs100',   name: 'orfèvre',            desc: 'termine 100 étapes',                        goal: 100, val: c => c.subs },
+  { g: 'tâches', id: 'subs250',   name: 'horloger',           desc: 'termine 250 étapes',                        goal: 250, val: c => c.subs },
+  { g: 'tâches', id: 'subs500',   name: 'mécanique de précision', desc: 'termine 500 étapes',                    goal: 500, val: c => c.subs },
+  { g: 'tâches', id: 'split5',    name: 'architecte',         desc: 'compartimente 5 tâches',                    goal: 5,   val: c => c.splitN },
+  { g: 'tâches', id: 'recur5',    name: 'routine',            desc: 'aie 5 tâches récurrentes',                  goal: 5,   val: c => c.recurN },
 
   { g: 'constance', id: 'streak3',   name: 'premier sillage',  desc: '3 jours de série',                        goal: 3,   val: c => c.best },
   { g: 'constance', id: 'streak7',   name: 'semaine pleine',   desc: '7 jours de série',                        goal: 7,   val: c => c.best },
   { g: 'constance', id: 'streak14',  name: 'quinzaine',        desc: '14 jours de série',                       goal: 14,  val: c => c.best },
+  { g: 'constance', id: 'streak21',  name: 'habitude',         desc: '21 jours de série',                       goal: 21,  val: c => c.best },
   { g: 'constance', id: 'streak30',  name: 'mois de cap',      desc: '30 jours de série',                       goal: 30,  val: c => c.best },
   { g: 'constance', id: 'streak60',  name: 'inébranlable',     desc: '60 jours de série',                       goal: 60,  val: c => c.best },
   { g: 'constance', id: 'streak100', name: 'centenaire',       desc: '100 jours de série',                      goal: 100, val: c => c.best },
+  { g: 'constance', id: 'streak200', name: 'phare',            desc: '200 jours de série',                      goal: 200, val: c => c.best },
   { g: 'constance', id: 'streak365', name: 'tour du monde',    desc: '365 jours de série',                      goal: 365, val: c => c.best },
+  { g: 'constance', id: 'active7',   name: 'première semaine', desc: '7 jours actifs, série ou pas',            goal: 7,   val: c => c.active },
   { g: 'constance', id: 'active30',  name: 'habitué',          desc: '30 jours actifs, série ou pas',           goal: 30,  val: c => c.active },
   { g: 'constance', id: 'active100', name: 'fidèle au poste',  desc: '100 jours actifs, série ou pas',          goal: 100, val: c => c.active },
+  { g: 'constance', id: 'active50',  name: 'cinquantaine',     desc: '50 jours actifs, série ou pas',           goal: 50,  val: c => c.active },
+  { g: 'constance', id: 'active200', name: 'loup de mer',      desc: '200 jours actifs, série ou pas',          goal: 200, val: c => c.active },
+  { g: 'constance', id: 'active365', name: 'une année à bord', desc: '365 jours actifs, série ou pas',          goal: 365, val: c => c.active },
+  { g: 'constance', id: 'month20',   name: 'mois rempli',      desc: '20 jours actifs dans un même mois',       goal: 20,  val: c => c.monthMax },
+  { g: 'constance', id: 'weekend4',  name: 'week-ends au cap', desc: 'agis 4 week-ends entiers (samedi et dimanche)', goal: 4, val: c => c.weekends },
   { g: 'constance', id: 'weekend',   name: 'même le week-end', desc: 'agis un samedi et le dimanche suivant',   goal: 1,   val: c => c.weekend },
 
   { g: 'intensité', id: 'busy5',     name: 'journée chargée',  desc: '5 actions en un jour',                    goal: 5,   val: c => c.maxDay },
   { g: 'intensité', id: 'busy10',    name: 'tempête',          desc: '10 actions en un jour',                   goal: 10,  val: c => c.maxDay },
   { g: 'intensité', id: 'busy20',    name: 'ouragan',          desc: '20 actions en un jour',                   goal: 20,  val: c => c.maxDay },
+  { g: 'intensité', id: 'busy30',    name: 'déluge',           desc: '30 actions en un jour',                   goal: 30,  val: c => c.maxDay },
   { g: 'intensité', id: 'perfect',   name: 'sans faute',       desc: 'termine toutes les tâches du jour (3 minimum)', goal: 1, val: c => c.perfect },
+  { g: 'intensité', id: 'perfect5',  name: 'précision',        desc: '5 journées sans faute (3 tâches minimum)', goal: 5,  val: c => c.perfectDays },
+  { g: 'intensité', id: 'perfect20', name: 'impeccable',       desc: '20 journées sans faute (3 tâches minimum)', goal: 20, val: c => c.perfectDays },
   { g: 'intensité', id: 'dawn',      name: 'aube',             desc: 'coche quelque chose entre 4 h et 7 h',    goal: 1,   val: c => c.early },
   { g: 'intensité', id: 'night',     name: 'veilleur',         desc: 'coche quelque chose entre 23 h et 4 h',   goal: 1,   val: c => c.night },
+  { g: 'intensité', id: 'noon',      name: 'pause active',     desc: 'coche quelque chose entre 12 h et 14 h',  goal: 1,   val: c => c.noon },
 
   ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: 'rang ' + RANKS[i].name.toLowerCase(), desc: `atteins le rang ${RANKS[i].name.toLowerCase()} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
+
+  // Collection : compte les succès déjà débloqués (lu en direct pendant la vérification).
+  ...[[10, 'collectionneur'], [25, 'chasseur de succès'], [50, 'légende vivante']].map(([n, name]) => ({ g: 'collection', id: 'achv' + n, name, desc: `débloque ${n} succès`, goal: n, val: () => Object.keys(S.achv).length })),
 ];
 
 /* ============================== Utilitaires ============================== */
@@ -93,7 +121,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, pop: '' },
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, pop: '' },
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -130,8 +158,8 @@ function sanitize(o) {
   // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
   const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
   s.stats = os
-    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, pop: isDate(os.pop) ? os.pop : '' }
-    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0 };
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, pop: isDate(os.pop) ? os.pop : '' }
+    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0 };
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
   s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
@@ -576,6 +604,8 @@ function addTask(title) {
   if (!occursOn(t, view)) {
     let d2 = td, k = 0; while (!occursOn(t, d2) && k++ < 400) d2 = addDays(d2, 1);
     toast(`ajoutée pour le ${fmtDay(d2)}`, 'voir', () => { view = d2; renderList(); });
+  } else if (self.BearingSteps && BearingSteps.known(title)) {
+    toast('découper en étapes ?', 'voir', () => openTask(t.id), 5000);    // suggestion automatique
   }
   draft = newDraft(); renderOpts();
 }
@@ -910,8 +940,22 @@ function renderTaskDlg(focusSub) {
       ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}
     </div>
     <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
+    ${suggHtml(t)}
     <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   if (focusSub) $('#subInput').focus();
+}
+
+// Suggestions automatiques d'étapes (steps.js), d'après le titre de la tâche.
+function suggHtml(t) {
+  const list = self.BearingSteps ? BearingSteps.suggest(t.title, t.subs.map(s => s.title)) : [];
+  if (!list.length || t.subs.length >= 12) return '';
+  return `<div class="sugg"><div class="sugg-head"><span class="sec">suggestions</span>${list.length > 1 ? '<button class="sugg-all" id="suggAll">tout ajouter</button>' : ''}</div>
+    <div class="sugg-list">${list.map(s => `<button class="sugg-chip" data-sugg="${esc(s)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${esc(s)}</button>`).join('')}</div></div>`;
+}
+function addSubs(t, titles) {
+  titles.forEach(title => t.subs.push({ id: uid(), title: title.slice(0, 100) }));
+  S.stats.sugg = 1;
+  haptic('tick'); save(); render(); renderTaskDlg(); achv();
 }
 
 function bindTaskDlg() {
@@ -926,12 +970,16 @@ function bindTaskDlg() {
   body.addEventListener('change', e => {
     if (e.target.id !== 'tTitle') return;
     const t = task(editing), v = e.target.value.trim();
-    if (t && v) { t.title = v; save(); render(); } else if (t) e.target.value = t.title;
+    if (t && v) { t.title = v; save(); render(); const sg = $('.sugg', body), html = suggHtml(t); if (sg) sg.outerHTML = html || ''; else if (html) $('#subForm').insertAdjacentHTML('afterend', html); }
+    else if (t) e.target.value = t.title;
   });
   body.addEventListener('click', e => {
     const t = task(editing); if (!t) return;
     const rm = e.target.closest('[data-rm]');
+    const sg = e.target.closest('[data-sugg]');
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
+    else if (sg) addSubs(t, [sg.dataset.sugg]);
+    else if (e.target.closest('#suggAll')) addSubs(t, [...body.querySelectorAll('[data-sugg]')].map(b => b.dataset.sugg));
     else if (e.target.closest('#tOk')) dlg.close();
     else if (e.target.closest('#tDelete')) { dlg.close(); deleteTask(editing); }
   });
@@ -994,12 +1042,24 @@ function showStreakUp(prev, n) {
 // Heure de la dernière action : « aube » et « veilleur » en dépendent.
 function stampHour() {
   const h = new Date().getHours();
-  if (h >= 4 && h < 7) S.stats.early = 1; else if (h >= 23 || h < 4) S.stats.night = 1;
+  if (h >= 4 && h < 7) S.stats.early = 1; else if (h >= 23 || h < 4) S.stats.night = 1; else if (h >= 12 && h < 14) S.stats.noon = 1;
 }
 
 function achCtx() {
   const td = today(), days = Object.keys(S.log).sort(), items = S.tasks.filter(t => occursOn(t, td));
+  const perMonth = {};
+  days.forEach(d => { perMonth[d.slice(0, 7)] = (perMonth[d.slice(0, 7)] || 0) + 1; });
+  // Journées sans faute : au moins 3 tâches prévues ce jour-là, toutes faites.
+  const perfectDays = days.filter(d => { const it = S.tasks.filter(t => occursOn(t, d)); return it.length >= 3 && it.every(t => t.done[d]); }).length;
+  const p = S.profile;
   return {
+    full: p.name && p.name !== 'Voyageur' && p.goal && p.avatar && p.banner ? 1 : 0,
+    weekly: S.tasks.some(t => t.freq === 'weekly') ? 1 : 0, monthly: S.tasks.some(t => t.freq === 'monthly') ? 1 : 0,
+    ahead: S.tasks.some(t => t.freq === 'once' && t.date > ymd(new Date(t.created))) ? 1 : 0,
+    sugg: S.stats.sugg, noon: S.stats.noon,
+    splitN: S.tasks.filter(t => t.subs.length).length, recurN: S.tasks.filter(t => t.freq !== 'once').length,
+    monthMax: Math.max(0, ...Object.values(perMonth)), perfectDays,
+    weekends: days.filter(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0).length,
     done: S.stats.done, subs: S.stats.subs, early: S.stats.early, night: S.stats.night,
     best: bestStreak(), active: days.length, maxDay: days.reduce((m, d) => Math.max(m, S.log[d]), 0),
     weekend: days.some(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0) ? 1 : 0,
