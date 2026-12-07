@@ -1486,7 +1486,7 @@ function askInstall() {
 }
 
 /* ---- Tuto de première ouverture : des écrans qu'on fait glisser, le premier pour installer l'app ---- */
-let tutoI = 0, tutoInstalled = false, tutoStart = false;
+let tutoI = 0, tutoInstalled = false, tutoStart = false, tutoReview = false;
 function tutoSlides() {
   const inst = installed() || tutoInstalled, ios = isIOS();
   const install = inst
@@ -1496,11 +1496,41 @@ function tutoSlides() {
        <p>elle s'ouvrira comme une vraie app, en plein écran${ios ? ', et les rappels deviendront possibles' : ''}.</p>
        ${installEvt ? `<button class="primary tuto-act" id="tutoInstall">${ico('Download')}ajouter à l'écran d'accueil</button>` : installSteps()}
        ${ios ? `<p class="tuto-note">sur iPhone, l'app installée repart de zéro : ouvre-la depuis l'icône pour continuer le tuto.</p>` : ''}`;
+  const review = tutoReviewSlides(install, ios);
+  if (review) return review;
   return [
     install,
     `<div class="tuto-art on">${ico('Sparkles')}</div><h2>fais le tour de bearing</h2>
      <p>on fait le tour de bearing ensemble, sur le vrai écran : tes tâches et leurs étapes, le calendrier, ton profil, tes progrès, les rubriques et les rappels.</p>
      <p class="tuto-go"><i></i>touche simplement ce qui s'allume en vert</p>`,
+  ];
+}
+// Première forme du tuto (diapos d'explication) : c'est elle qu'on revoit depuis les réglages.
+function tutoReviewSlides(install, ios) {
+  const nOk = notifOn(), nCan = canNotify() && Notification.permission !== 'denied' && (!ios || installed());
+  const notif = `<div class="tuto-art ${nOk ? 'on' : ''}">${ico('Bell')}</div><h2>les rappels</h2>
+    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans l'onglet rappels.</p>
+    ${nOk ? `<p class="tuto-ok">${ico('Check', 'ico-inline')}rappels activés</p>`
+      : nCan ? `<button class="primary tuto-act" id="tutoNotif">${ico('Bell')}activer les rappels</button>`
+      : `<p class="tuto-note">${ios && !installed() ? 'possible une fois bearing ouvert depuis ton écran d’accueil.' : 'tu pourras les activer plus tard.'}</p>`}`;
+  if (!tutoReview) return null;
+  return [
+    install,
+    `<div class="tuto-art">${ico('Tasks')}</div><h2>tes tâches</h2>
+     <p>écris une tâche et valide : elle s'ajoute à aujourd'hui. le bouton à droite règle la répétition, l'heure et la catégorie.</p>
+     <ul class="tuto-gest">
+       <li><b>appui</b><span>c'est fait</span></li>
+       <li><b>appui long</b><span>découper en étapes</span></li>
+       <li><b>glisser à gauche</b><span>supprimer</span></li>
+     </ul>`,
+    `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
+     <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
+     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${ACH.length} succès</li></ul>`,
+    `<div class="tuto-art">${ico('Lightbulb')}</div><h2>les rubriques</h2>
+     <p>des fiches de conseils de productivité qui se lisent en deux minutes, un conseil du jour, et des idées de tâches à essayer en un appui.</p>`,
+    notif,
+    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>à toi de jouer</h2>
+     <p>ton pseudo et ton cap se changent en touchant ta photo. tout reste sur cet appareil, rien n'est envoyé nulle part.</p>`,
   ];
 }
 function renderTuto() {
@@ -1517,15 +1547,17 @@ function renderTuto() {
   const sync = () => {
     tutoI = clamp(Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)), 0, last);
     $('#tutoBody').querySelectorAll('.tuto-dots i').forEach((d, i) => d.classList.toggle('on', i === tutoI));
-    $('#tutoNext').textContent = tutoI === last ? 'c’est parti' : tutoI === 0 && !installed() && !tutoInstalled ? 'plus tard' : 'suivant';
+    $('#tutoNext').textContent = tutoI === last ? (tutoReview ? 'terminer' : 'c’est parti') : tutoI === 0 && !tutoReview && !installed() && !tutoInstalled ? 'plus tard' : 'suivant';
     $('#tutoSkip').hidden = tutoI === last;
   };
   tr.addEventListener('scroll', sync, { passive: true });
   sync();
 }
 const tutoGo = i => { const tr = $('#tutoTrack'); tr.scrollTo({ left: i * tr.clientWidth, behavior: 'smooth' }); };
-function openTuto() {
-  tutoI = 0; renderTuto();
+function openTuto(review = false) {
+  tutoReview = review; tutoI = 0;
+  if ($('#tutoTrack')) $('#tutoTrack').scrollLeft = 0;
+  renderTuto();
   $('#dlgTuto').showModal();
   if (document.activeElement) document.activeElement.blur();      // pas de contour de focus sur « passer » à l'ouverture
 }
@@ -1546,6 +1578,7 @@ function bindTuto() {
   addEventListener('resize', () => { if (dlg.open) tutoGo(tutoI); });
   // « c'est parti » lance le guidage ; « passer » saute tout le tuto.
   dlg.addEventListener('close', () => {
+    if (tutoReview) { tutoReview = false; return; }              // simple relecture : rien d'autre à faire
     if (tutoStart) { S.tuto = 2; S.coach = { i: 0, t0: Date.now() }; save(); coachRun(); }
     else { S.tuto = 1; save(); if (!S.profile.name) openProfile(true); }
     tutoStart = false;
@@ -1729,7 +1762,9 @@ function renderNotif() {
     <p class="note">${notifNote()}</p>
     <hr>
     <div class="switch"><span>vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
-    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic quand tu touches une tâche, la flamme, la cloche ou le bouton d'options.</p>`;
+    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic quand tu touches une tâche, la flamme, la cloche ou le bouton d'options.</p>
+    <hr>
+    <button class="btn replay-tuto" id="replayTuto">${ico('Sparkles')}revoir le tuto</button>`;
 }
 
 function bindNotif() {
@@ -1739,6 +1774,7 @@ function bindNotif() {
     const lv = e.target.closest('[data-level]');
     if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderNotif(); syncSwitches(); renderList(); haptic('success'); }
     else if (e.target.closest('#tglNotif')) setNotif(!notifOn());
+    else if (e.target.closest('#replayTuto')) { $('#dlgNotif').close(); setTimeout(() => openTuto(true), 250); }
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
     else if (e.target.closest('#testNotif')) {
       const msg = R.preview(buildMeta(), new Date());
