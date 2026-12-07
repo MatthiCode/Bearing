@@ -587,6 +587,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
   box-shadow: 0 0 .8rem rgba(48, 209, 88, .22); animation: coach-pulse 1.8s ease-in-out infinite;
 }
 @keyframes coach-pulse { 50% { opacity: .45; } }
+/* En « popover » (couche du dessus) pour passer aussi devant les fenêtres ouvertes */
+.coach-ring[popover], .coach-tip[popover] { inset: auto; margin: 0; overflow: visible; color: var(--text); }
+.coach-ring[popover] { padding: 0; background: transparent; }
 .coach-tip {
   position: fixed; z-index: 46; width: min(19rem, calc(100vw - 2rem)); padding: .85rem 1rem .7rem; border-radius: 1.1rem;
   background: #0d0d0d; border: 1px solid #2e2e2e; box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .75); display: flex; flex-direction: column; gap: .2rem;

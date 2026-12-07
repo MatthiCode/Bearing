@@ -176,6 +176,7 @@ const fresh = () => ({
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
+  coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -218,7 +219,8 @@ function sanitize(o) {
   // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
   if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
   else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
-  s.tuto = o.tuto === 1 || o.tuto === 2 ? o.tuto : (o.profile && str(o.profile.name, 1) ? 1 : 0);   // ancien utilisateur (déjà un pseudo) : pas de tuto
+  s.tuto = o.tuto === 1 || o.tuto === 2 ? o.tuto : (o.profile && str(o.profile.name, 1) ? 1 : 0);
+  if (o.coach && typeof o.coach === 'object') s.coach = { i: Math.max(0, Math.round(Number(o.coach.i)) || 0), t0: Number(o.coach.t0) || 0 };   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
@@ -1496,8 +1498,8 @@ function tutoSlides() {
        ${ios ? `<p class="tuto-note">sur iPhone, l'app installée repart de zéro : ouvre-la depuis l'icône pour continuer le tuto.</p>` : ''}`;
   return [
     install,
-    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>crée ta première tâche</h2>
-     <p>on le fait ensemble, en moins d'une minute : écrire une tâche, la cocher, récolter ton xp.</p>
+    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>fais le tour de bearing</h2>
+     <p>on fait le tour de bearing ensemble, sur le vrai écran : tes tâches et leurs étapes, le calendrier, ton profil, tes progrès, les rubriques et les rappels.</p>
      <p class="tuto-go"><i></i>touche simplement ce qui s'allume en vert</p>`,
   ];
 }
@@ -1544,67 +1546,135 @@ function bindTuto() {
   addEventListener('resize', () => { if (dlg.open) tutoGo(tutoI); });
   // « c'est parti » lance le guidage ; « passer » saute tout le tuto.
   dlg.addEventListener('close', () => {
-    if (tutoStart) { S.tuto = 2; save(); coachRun(); }
+    if (tutoStart) { S.tuto = 2; S.coach = { i: 0, t0: Date.now() }; save(); coachRun(); }
     else { S.tuto = 1; save(); if (!S.profile.name) openProfile(true); }
     tutoStart = false;
   });
 }
 
-/* ---- Tuto actif : on guide la création de la première tâche. L'élément à toucher s'entoure de vert, une bulle
-   explique quoi faire. L'étape se déduit de l'état de l'app (rien à mémoriser, et ça reprend après un rechargement). ---- */
-const COACH = {
-  write:   { n: 1, sel: () => '#addForm',  t: 'écris ta première tâche ici', s: 'par exemple : boire un grand verre d’eau' },
-  send:    { n: 1, sel: () => '#addGo',    t: `touche ${ico('Check', 'ico-inline')} pour l’ajouter`, s: 'ou la touche entrée de ton clavier' },
-  check:   { n: 2, sel: () => `.task[data-id="${CSS.escape(coachTask().id)}"] .main-row`, t: 'c’est fait ? touche ta tâche pour la cocher', s: 'ta flamme va s’allumer' },
-  harvest: { n: 3, sel: () => '#harvest .harvest', t: 'maintiens appuyé pour récolter ton xp', s: 'garde le doigt dessus jusqu’au bout' },
-  profile: { n: 4, sel: () => '#me',       t: 'dernière étape : touche ici pour créer ton profil', s: 'ton pseudo et ton objectif' },
-  end:     { n: 5, sel: () => '#tabbar',   t: 'bravo, tu as compris l’essentiel', s: 'ta progression, les rubriques de conseils et les rappels sont ici.', done: true },
-};
-let coachRaf = 0, coachLast = '', coachEl = null;
-const coachTask = () => S.tasks.filter(t => occursOn(t, today())).slice(-1)[0] || null;
-function coachStep() {
-  const t = coachTask();
-  if (!t) return $('#addInput').value.trim() ? 'send' : 'write';
-  if (!t.done[today()]) return 'check';
-  if (S.rewards.some(r => !r.claimed)) return 'harvest';
-  if (!S.profile.name) return 'profile';
-  return 'end';
+/* ---- Tuto actif : un tour guidé de toute l'app, sur le vrai écran. L'élément à toucher est entouré de vert, une bulle
+   dit quoi faire ; l'étape avance toute seule quand l'action est faite. L'étape en cours est mémorisée (S.coach). ---- */
+const tutoTask = () => S.tasks.filter(t => t.created >= S.coach.t0 && occursOn(t, today())).slice(-1)[0] || null;
+const tutoRow = () => { const t = tutoTask(); return t ? `.task[data-id="${CSS.escape(t.id)}"]` : null; };
+const isOpen = id => $('#' + id).open;
+const inputTyped = () => !!$('#addInput').value.trim();
+const STEPS = [
+  // pg : page où se trouve l'élément (home, panel, tips) ; '*' = la barre du bas. dlg : fenêtre où il se trouve.
+  { ch: 'tâches', pg: 'home', sel: () => '#addForm', t: 'écris ta première tâche ici', s: 'par exemple : réviser les maths, courir 20 minutes…',
+    done: () => inputTyped() || !!tutoTask() },
+  { ch: 'tâches', pg: 'home', sel: () => '#optBtn', t: 'touche ici pour régler ta tâche', s: 'répétition, heure, jour et catégorie',
+    done: () => $('#composer').classList.contains('open') || !!tutoTask(), back: () => !inputTyped() && !tutoTask() },
+  { ch: 'tâches', pg: 'home', sel: () => '#addGo', up: true, t: `règle-la, puis touche ${ico('Check', 'ico-inline')}`, s: 'répétition, heure, catégorie… garde-la pour aujourd’hui pour la suite',
+    done: () => !!tutoTask(), back: () => !inputTyped() && !tutoTask() },
+  { ch: 'étapes', pg: 'home', task: 1, sel: () => tutoRow() + ' .main-row', t: 'maintiens ta tâche appuyée', s: 'pour la découper en petites étapes',
+    done: () => isOpen('dlgTask') },
+  { ch: 'étapes', dlg: 'dlgTask', task: 1, sel: () => $('#taskBody .sugg-chip') ? '#taskBody .sugg-chip' : '#subInput', t: 'ajoute une étape', s: 'touche une suggestion, ou écris-la et valide',
+    done: () => tutoTask().subs.length > 0 || !isOpen('dlgTask') },
+  { ch: 'étapes', dlg: 'dlgTask', task: 1, sel: () => '#tOk', up: true, t: 'touche ok quand c’est bon', s: 'chaque étape cochée rapporte de l’xp',
+    done: () => !isOpen('dlgTask') },
+  { ch: 'tâches', pg: 'home', task: 1, sel: () => tutoRow() + ' .main-row', t: 'c’est fait ? touche ta tâche pour la cocher', s: 'ses étapes se cochent avec. tu peux aussi cocher une étape seule',
+    done: () => !!tutoTask().done[today()] },
+  { ch: 'xp', pg: 'home', sel: () => '#harvest .harvest', t: 'maintiens appuyé pour récolter ton xp', s: 'garde le doigt dessus jusqu’au bout',
+    done: () => !S.rewards.some(r => !r.claimed) },
+  { ch: 'calendrier', pg: 'home', sel: () => '#dateBtn', t: 'touche la date pour ouvrir le calendrier', s: 'un point marque chaque jour où une tâche est prévue',
+    done: () => isOpen('dlgCal') },
+  { ch: 'calendrier', dlg: 'dlgCal', sel: () => '#calBody .cal-grid', up: true, t: 'touche un jour pour y aller', s: 'demain par exemple, pour préparer tes tâches à l’avance',
+    done: () => !isOpen('dlgCal') },
+  { ch: 'calendrier', pg: 'home', sel: () => '#backToday', t: 'reviens à aujourd’hui', s: 'ce bouton apparaît dès que tu regardes un autre jour',
+    skip: () => view === today(), done: () => view === today() },
+  { ch: 'profil', pg: 'home', sel: () => '#me', t: 'touche ici pour créer ton profil', s: 'pseudo, objectif, photo et bannière',
+    done: () => isOpen('dlgProfile') },
+  { ch: 'profil', dlg: 'dlgProfile', sel: () => '#fName', t: 'choisis ton pseudo', s: 'bearing te dira bonjour avec',
+    done: () => !isOpen('dlgProfile') || ($('#fName').value.trim() && document.activeElement !== $('#fName')) },
+  { ch: 'profil', dlg: 'dlgProfile', sel: () => '#fGoal', t: 'écris ton cap', s: 'ce vers quoi tu avances. tu peux aussi ajouter une photo et une bannière au-dessus',
+    done: () => !isOpen('dlgProfile') || ($('#fGoal').value.trim() && document.activeElement !== $('#fGoal')) },
+  { ch: 'profil', dlg: 'dlgProfile', sel: () => '#saveProfile', up: true, t: 'enregistre', s: '',
+    done: () => !isOpen('dlgProfile') },
+  { ch: 'progrès', pg: '*', sel: () => '#fabStats', t: 'ouvre tes progrès', s: 'le chiffre, c’est ta série en cours',
+    skip: () => wide.matches, done: () => tab === 'panel' },
+  { ch: 'progrès', pg: 'panel', sel: () => '#statStreak', t: 'ta série : touche-la', s: 'chaque jour avec au moins une tâche cochée l’allonge',
+    done: () => isOpen('dlgStreak') },
+  { ch: 'progrès', pg: 'panel', sel: () => '#rank', t: 'ton rang : touche-le', s: 'l’xp que tu récoltes te fait monter de rang',
+    done: () => isOpen('dlgRanks') },
+  { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${ACH.length} à débloquer, touche pour les voir`,
+    done: () => isOpen('dlgAchv') },
+  { ch: 'progrès', pg: 'panel', sel: () => '#heatScroll', up: true, t: 'ton activité sur l’année', s: 'touche un carré pour voir le détail du jour',
+    enter: c => { c.heat = $('#heatInfo').textContent; }, done: c => $('#heatInfo').textContent !== c.heat },
+  { ch: 'rubriques', pg: '*', sel: () => '.tab[data-tab="tips"]', t: 'ouvre les rubriques', s: 'des conseils de productivité',
+    done: () => tab === 'tips' },
+  { ch: 'rubriques', pg: 'tips', sel: () => '.tip-day', t: 'lis le conseil du jour', s: 'il change chaque jour',
+    done: () => isOpen('dlgTip') },
+  { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
+    done: () => tipsView !== null },
+  { ch: 'rappels', pg: '*', sel: () => '#fabBell', t: 'les rappels', s: 'pour ne pas oublier tes tâches ni perdre ta série',
+    done: () => isOpen('dlgNotif') },
+  { ch: 'rappels', dlg: 'dlgNotif', sel: () => '#tglNotif', t: 'active-les ici', s: 'et choisis leur rythme. tu peux aussi les laisser éteints et fermer',
+    done: () => notifOn() || !isOpen('dlgNotif') },
+  { ch: 'gestes', pg: '*', sel: () => '.tab[data-tab="home"]', t: 'reviens à tes tâches', s: '',
+    done: () => tab === 'home' },
+  { ch: 'gestes', pg: 'home', task: 1, sel: () => tutoRow(), t: 'dernier geste : glisse ta tâche vers la gauche', s: 'ça sert à supprimer. pas d’inquiétude, elle reste là tant que tu ne touches pas la corbeille',
+    done: () => !!$(tutoRow() + '.open') },
+  { ch: 'fin', pg: '*', end: true, sel: () => '#tabbar', t: 'tu connais tout bearing', s: 'bonne route ! tes tâches, ta progression, les rubriques et les rappels t’attendent ici.' },
+];
+let coachRaf = 0, coachIn = -1, coachEl = null, coachLayer = null, cx = {};
+const POP = typeof HTMLElement.prototype.showPopover === 'function';
+function layer(el, on, raise) {
+  if (!POP) { el.hidden = !on; return; }
+  if (el.hidden) el.hidden = false;                           // le popover gère lui-même l'affichage
+  const open = el.matches(':popover-open');
+  if (open && (!on || raise)) el.hidePopover();
+  if (on && (!open || raise)) el.showPopover();
 }
 function coachRun() { if (!coachRaf && S.tuto === 2) coachRaf = requestAnimationFrame(coachTick); }
 function coachStop(finish) {
-  cancelAnimationFrame(coachRaf); coachRaf = 0; coachLast = '';
+  cancelAnimationFrame(coachRaf); coachRaf = 0; coachIn = -1; coachLayer = null;
   if (coachEl) coachEl.classList.remove('coach-on'); coachEl = null;
-  $('#coachRing').hidden = $('#coachTip').hidden = true;
+  layer($('#coachRing'), false); layer($('#coachTip'), false);
   document.body.classList.remove('coaching');
-  if (finish) { S.tuto = 1; save(); }
+  if (finish) { S.tuto = 1; save(); closeRows(); }
 }
 function coachTick() {
   coachRaf = 0;
   if (S.tuto !== 2) return coachStop();
-  const st = coachStep(), c = COACH[st];
   document.body.classList.add('coaching');                    // messages en haut : la bulle reste lisible
-  if (st === 'check' && view !== today()) { view = today(); renderList(); }
-  if (st !== coachLast) {
-    coachLast = st;
-    $('#coachTip').innerHTML = `<i class="coach-arrow"></i>
-      <span class="coach-k">${c.done ? 'tuto terminé' : `étape ${c.n} sur 4`}</span>
-      <b>${c.t}</b><small>${c.s}</small>
-      <div class="coach-foot">${c.done ? '<button class="coach-ok" id="coachOk">terminer</button>' : '<button class="coach-skip" id="coachSkip">passer le tuto</button>'}</div>`;
-    if (st !== 'write' && st !== 'send' && st !== 'end') setTimeout(() => { const el = $(c.sel()); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 200);
+  // Avance (ou recule) tant que les conditions sont remplies.
+  for (let k = 0; k < 60; k++) {
+    const i = S.coach.i, st = STEPS[i];
+    if (i !== coachIn) { coachIn = i; cx = {}; if (st.enter) st.enter(cx); }
+    if (st.end) break;
+    if (st.task && !tutoTask()) { S.coach.i = 0; save(); continue; }
+    if (st.task && view !== today()) { view = today(); renderList(); }
+    if (st.skip && st.skip()) { S.coach.i++; continue; }
+    if (st.back && st.back()) { S.coach.i--; continue; }
+    if (st.done(cx)) { S.coach.i++; save(); if (k === 0) haptic('tick'); continue; }
+    break;
   }
-  const el = $(c.sel()), r = el && el.getBoundingClientRect();
-  const show = el && r.width && tab === 'home' && !document.querySelector('dialog[open]');
+  const i = S.coach.i, st = STEPS[i], tip = $('#coachTip'), ring = $('#coachRing');
+  if (tip.dataset.i !== String(i)) {
+    tip.dataset.i = i;
+    tip.innerHTML = `<i class="coach-arrow"></i>
+      <span class="coach-k">${st.end ? 'tuto terminé' : `${st.ch} · ${i + 1}/${STEPS.length - 1}`}</span>
+      <b>${st.t}</b>${st.s ? `<small>${st.s}</small>` : ''}
+      <div class="coach-foot">${st.end ? '<button class="coach-ok" id="coachOk">terminer</button>' : '<button class="coach-skip" id="coachSkip">passer le tuto</button>'}</div>`;
+    if (st.pg !== '*' && i > 2) setTimeout(() => { const el = $(st.sel() || 'x'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250);
+  }
+  const sel = st.sel(), el = sel && $(sel), r = el && el.getBoundingClientRect();
+  const pg = st.pg === 'panel' && wide.matches ? 'home' : st.pg;
+  const dialogs = document.querySelectorAll('dialog[open]').length;
+  let show = !!(el && r.width) && (st.dlg ? isOpen(st.dlg) : !dialogs && (pg === '*' || pg === tab));
   if (coachEl !== el) { if (coachEl) coachEl.classList.remove('coach-on'); coachEl = el; if (el) el.classList.add('coach-on'); }
-  const ring = $('#coachRing'), tip = $('#coachTip');
-  ring.hidden = tip.hidden = !show;
+  const key = show ? (st.dlg || '') : null, raise = show && key !== coachLayer;   // au-dessus de la fenêtre ouverte
+  coachLayer = key;
+  layer(ring, show, raise); layer(tip, show, raise);
   if (show) {
-    const pad = st === 'write' ? 8 : 6, rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    const pad = 6, rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
     Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px', borderRadius: rad + pad + 'px' });
     const vw = innerWidth, vh = (visualViewport && visualViewport.height) || innerHeight, w = tip.offsetWidth, h = tip.offsetHeight;
-    const below = r.bottom + pad + 14 + h < vh - 8 && st !== 'end';
+    const fitsBelow = r.bottom + pad + 14 + h < vh - 8, fitsAbove = r.top - pad - 14 - h > 8;
+    const below = st.up ? !fitsAbove && fitsBelow : fitsBelow || !fitsAbove;
     const x = clamp(r.left + r.width / 2 - w / 2, 16, vw - w - 16);
     tip.style.left = x + 'px';
-    tip.style.top = (below ? r.bottom + pad + 14 : r.top - pad - 14 - h) + 'px';
+    tip.style.top = clamp(below ? r.bottom + pad + 14 : r.top - pad - 14 - h, 8, vh - h - 8) + 'px';
     tip.classList.toggle('up', !below);
     tip.style.setProperty('--ax', clamp(r.left + r.width / 2 - x, 22, w - 22) + 'px');
   }
