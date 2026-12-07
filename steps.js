@@ -82,5 +82,30 @@
     return !!t && (RULES.some(r => r.k.some(k => has(t, norm(k)))) || VERBS.some(r => r.v.includes(t.split(' ')[0])));
   }
 
-  root.BearingSteps = { suggest, known, norm };
+  /* ---- Catégorie devinée d'après le titre (la plus citée l'emporte ; à égalité, l'ordre ci-dessous) ---- */
+  const CAT_KEYS = {
+    sport: ['sport', 'muscu', 'musculation', 'seance', 'entrainement', 'salle de sport', 'gym', 'courir', 'course a pied', 'footing', 'running', 'jogging', 'velo', 'natation', 'nager', 'piscine', 'yoga', 'pilates', 'foot', 'basket', 'tennis', 'rugby', 'handball', 'boxe', 'escalade', 'danse', 'randonnee', 'rando', 'abdos', 'pompes', 'squat', 'cardio', 'crossfit', 'stretching', 'etirement', 'etire*', 'workout', 'match', 'km', 'marathon', 'trail', 'ski', 'surf', 'skate', 'badminton', 'volley', 'judo', 'karate', 'velotaf'],
+    sante: ['sante', 'medecin', 'dentiste', 'docteur', 'medicament', 'vitamine', 'dormir', 'sommeil', 'se coucher', 'boire de l eau', 'hydrat*', 'mediter', 'meditation', 'respiration', 'kine', 'osteo', 'psy', 'therapie', 'manger sain', 'legumes', 'fruits', 'ordonnance', 'pharmacie', 'check-up', 'prise de sang', 'ophtalmo', 'soin', 'skin*', 'skincare', 'detox'],
+    finances: ['budget', 'comptes', 'depenses', 'banque', 'epargne', 'impots', 'facture', 'loyer', 'payer', 'virement', 'rembours*', 'assurance', 'abonnement', 'mutuelle', 'argent', 'finances', 'invest*', 'bourse'],
+    etudes: ['reviser', 'revision', 'examen', 'partiel', 'controle', 'interro', 'bac', 'brevet', 'devoir', 'exercice', 'dm', 'cours', 'lecon', 'expose', 'dissertation', 'memoire', 'these', 'fiche', 'maths', 'physique', 'chimie', 'histoire', 'geo', 'philo', 'francais', 'anglais', 'espagnol', 'allemand', 'svt', 'ses', 'prof', 'fac', 'ecole', 'lycee', 'college', 'universite', 'etudier', 'apprendre', 'vocabulaire', 'flashcards', 'td', 'tp'],
+    travail: ['travail', 'boulot', 'taf', 'reunion', 'meeting', 'call', 'visio', 'client', 'rapport', 'projet', 'mail', 'email', 'presentation', 'deadline', 'bureau', 'collegue', 'manager', 'cv', 'candidature', 'postuler', 'entretien', 'stage', 'alternance', 'coder', 'code', 'bug', 'devis', 'livrable', 'linkedin'],
+    maison: ['menage', 'nettoyer', 'ranger', 'rangement', 'lessive', 'linge', 'vaisselle', 'courses', 'cuisiner', 'cuisine', 'repas', 'aspirateur', 'poubelle', 'bricol*', 'reparer', 'jardin', 'plantes', 'demenag*', 'faire le lit', 'salle de bain', 'frigo', 'repassage', 'serpill*'],
+    social: ['appeler', 'telephoner', 'anniversaire', 'fete', 'soiree', 'amis', 'ami', 'famille', 'maman', 'papa', 'mamie', 'papi', 'grand-mere', 'grand-pere', 'frere', 'soeur', 'copain', 'copine', 'diner avec', 'dejeuner avec', 'cafe avec', 'rdv avec', 'voir', 'message', 'cadeau', 'invit*'],
+    perso: ['lire', 'lecture', 'livre', 'journal', 'musique', 'guitare', 'piano', 'chanter', 'dessin', 'dessiner', 'peindre', 'photo', 'film', 'serie', 'jeu', 'hobby', 'tricot', 'podcast', 'blog', 'ecrire', 'puzzle', 'loisir'],
+  };
+  // Mot ou expression entière (pluriel en s/x accepté) ; « racine* » = début de mot.
+  const esc = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasWord = (t, k) => k.endsWith('*') ? (' ' + t).includes(' ' + k.slice(0, -1)) : new RegExp('(^| )' + esc(k) + '[sx]?( |$)').test(t);
+  function category(title) {
+    const t = norm(title).replace(/[^a-z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    let best = '', score = 0;
+    for (const [cat, keys] of Object.entries(CAT_KEYS)) {
+      const n = keys.filter(k => hasWord(t, norm(k))).length;
+      if (n > score) { best = cat; score = n; }
+    }
+    return best;
+  }
+
+  root.BearingSteps = { suggest, known, category, norm };
 })(typeof self !== 'undefined' ? self : this);

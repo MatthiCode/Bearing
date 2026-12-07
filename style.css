@@ -433,3 +433,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .sugg-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .8rem .45rem .6rem; border-radius: 999px; border: 1px dashed #3a3a3a; color: var(--soft); font-size: .88rem; transition: all .2s; }
 .sugg-chip svg { width: .85rem; height: .85rem; }
 .sugg-chip:hover, .sugg-chip:active { border-style: solid; border-color: #fff; color: #fff; }
+
+/* Catégories */
+.cats { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; padding: .1rem 0; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 1.5rem; }
+.cats::-webkit-scrollbar { display: none; }
+.cats button { display: inline-flex; align-items: center; gap: .35rem; flex: none; padding: .42rem .75rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: .88rem; white-space: nowrap; transition: all .2s; }
+.cats button svg { width: .95rem; height: .95rem; }
+.cats button.on { background: #fff; border-color: #fff; color: #000; }
+.field .cats { flex: none; }
+.cat-tag { display: inline-flex; align-items: center; gap: .25rem; color: var(--soft); }
+.cat-tag svg { width: .8rem; height: .8rem; }

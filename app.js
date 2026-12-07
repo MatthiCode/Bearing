@@ -28,6 +28,19 @@ const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // lundi → dimanche (
 const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const FREQS = [['once', 'une fois'], ['daily', 'jour'], ['weekly', 'semaine'], ['monthly', 'mois']];
+// Catégories de tâches (icônes Papicons). La catégorie est devinée d'après le titre (steps.js) et modifiable.
+const CATS = [
+  { id: 'sport',    name: 'sport',    ico: 'Walk' },
+  { id: 'sante',    name: 'santé',    ico: 'Heart' },
+  { id: 'etudes',   name: 'études',   ico: 'GraduationHat' },
+  { id: 'travail',  name: 'travail',  ico: 'Bolt' },
+  { id: 'maison',   name: 'maison',   ico: 'Home' },
+  { id: 'social',   name: 'social',   ico: 'Users' },
+  { id: 'finances', name: 'finances', ico: 'PiggyBank' },
+  { id: 'perso',    name: 'perso',    ico: 'Star' },
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+const catCount = (c, id) => c.cats[id] || 0;
 
 /* Succès : `val(c)` lit le contexte calculé par achCtx() ; le succès tombe dès que val(c) >= goal.
    Les succès à objectif unique (goal 1) n'ont pas de barre de progression. */
@@ -94,6 +107,35 @@ const ACH = [
   { g: 'intensité', id: 'night',     name: 'veilleur',         desc: 'coche quelque chose entre 23 h et 4 h',   goal: 1,   val: c => c.night },
   { g: 'intensité', id: 'noon',      name: 'pause active',     desc: 'coche quelque chose entre 12 h et 14 h',  goal: 1,   val: c => c.noon },
 
+  // Sport : « tac, tac, tac », on enchaîne.
+  { g: 'sport', id: 'sport1',     name: 'échauffement',       desc: 'termine ta première tâche sport',           goal: 1,   val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sport5',     name: 'en jambes',          desc: 'termine 5 tâches sport',                    goal: 5,   val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sportTac',   name: 'tac, tac, tac',      desc: '3 tâches sport le même jour',               goal: 3,   val: c => c.sportMaxDay },
+  { g: 'sport', id: 'sport10',    name: 'sportif',            desc: 'termine 10 tâches sport',                   goal: 10,  val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sportWeek3', name: 'rythme',             desc: 'du sport 3 jours dans la même semaine',     goal: 3,   val: c => c.sportWeek },
+  { g: 'sport', id: 'sportDawn',  name: 'lève-tôt sportif',   desc: 'une tâche sport cochée avant 8 h',           goal: 1,   val: c => c.sportEarly },
+  { g: 'sport', id: 'sport25',    name: 'athlète',            desc: 'termine 25 tâches sport',                   goal: 25,  val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sportWeek5', name: 'semaine d’athlète',  desc: 'du sport 5 jours dans la même semaine',     goal: 5,   val: c => c.sportWeek },
+  { g: 'sport', id: 'sportRun7',  name: 'discipline de fer',  desc: 'du sport 7 jours d’affilée',                goal: 7,   val: c => c.sportRun },
+  { g: 'sport', id: 'sport50',    name: 'marathonien',        desc: 'termine 50 tâches sport',                   goal: 50,  val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sport100',   name: 'triathlète',         desc: 'termine 100 tâches sport',                  goal: 100, val: c => catCount(c, 'sport') },
+  { g: 'sport', id: 'sportRun30', name: 'machine',            desc: 'du sport 30 jours d’affilée',               goal: 30,  val: c => c.sportRun },
+  { g: 'sport', id: 'sport250',   name: 'olympien',           desc: 'termine 250 tâches sport',                  goal: 250, val: c => catCount(c, 'sport') },
+
+  { g: 'catégories', id: 'tagged20',  name: 'bien rangé',          desc: '20 tâches avec une catégorie',          goal: 20, val: c => c.tagged },
+  { g: 'catégories', id: 'allround',  name: 'touche-à-tout',       desc: 'termine des tâches dans 5 catégories',  goal: 5,  val: c => CATS.filter(k => catCount(c, k.id)).length },
+  { g: 'catégories', id: 'sante10',   name: 'prends soin de toi',  desc: 'termine 10 tâches santé',               goal: 10, val: c => catCount(c, 'sante') },
+  { g: 'catégories', id: 'sante50',   name: 'pleine forme',        desc: 'termine 50 tâches santé',               goal: 50, val: c => catCount(c, 'sante') },
+  { g: 'catégories', id: 'etudes10',  name: 'studieux',            desc: 'termine 10 tâches études',              goal: 10, val: c => catCount(c, 'etudes') },
+  { g: 'catégories', id: 'etudes50',  name: 'tête bien faite',     desc: 'termine 50 tâches études',              goal: 50, val: c => catCount(c, 'etudes') },
+  { g: 'catégories', id: 'travail10', name: 'au charbon',          desc: 'termine 10 tâches travail',             goal: 10, val: c => catCount(c, 'travail') },
+  { g: 'catégories', id: 'travail50', name: 'bourreau de travail', desc: 'termine 50 tâches travail',             goal: 50, val: c => catCount(c, 'travail') },
+  { g: 'catégories', id: 'maison10',  name: 'fée du logis',        desc: 'termine 10 tâches maison',              goal: 10, val: c => catCount(c, 'maison') },
+  { g: 'catégories', id: 'maison50',  name: 'maison nickel',       desc: 'termine 50 tâches maison',              goal: 50, val: c => catCount(c, 'maison') },
+  { g: 'catégories', id: 'social10',  name: 'bien entouré',        desc: 'termine 10 tâches social',              goal: 10, val: c => catCount(c, 'social') },
+  { g: 'catégories', id: 'finances10', name: 'gestionnaire',       desc: 'termine 10 tâches finances',            goal: 10, val: c => catCount(c, 'finances') },
+  { g: 'catégories', id: 'perso10',   name: 'temps pour soi',      desc: 'termine 10 tâches perso',               goal: 10, val: c => catCount(c, 'perso') },
+
   ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: 'rang ' + RANKS[i].name.toLowerCase(), desc: `atteins le rang ${RANKS[i].name.toLowerCase()} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
 
   // Collection : compte les succès déjà débloqués (lu en direct pendant la vérification).
@@ -122,7 +164,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, pop: '' },
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '' },
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -135,6 +177,7 @@ function cleanTask(t) {
     date: isDate(t.date) ? t.date : today(),
     days: Array.isArray(t.days) ? [...new Set(t.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [],
     subs: [], done: {}, subDone: {}, created: Number(t.created) || Date.now(),
+    cat: CAT[t.cat] ? t.cat : '',
   };
   if (o.freq === 'weekly' && !o.days.length) o.days = [parse(o.date).getDay()];
   (Array.isArray(t.subs) ? t.subs : []).forEach(s => { if (s && str(s.title, 1)) o.subs.push({ id: str(s.id, 32) || uid(), title: str(s.title, 100) }); });
@@ -159,8 +202,11 @@ function sanitize(o) {
   // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
   const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
   s.stats = os
-    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, pop: isDate(os.pop) ? os.pop : '' }
-    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0 };
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, sportEarly: os.sportEarly ? 1 : 0, cats: {}, pop: isDate(os.pop) ? os.pop : '' }
+    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {} };
+  // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
+  if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
+  else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
   s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
@@ -247,8 +293,19 @@ function setMain(t, ds, on) {
   const key = `${t.id}|${ds}|m`;
   if (on) { t.done[ds] = 1; addReward(key, t.id, XP_TASK, t.title, ds); bump(ds, 1); S.stats.done++; }
   else { delete t.done[ds]; removeReward(key); bump(ds, -1); S.stats.done = Math.max(0, S.stats.done - 1); }
+  if (t.cat) S.stats.cats[t.cat] = Math.max(0, (S.stats.cats[t.cat] || 0) + (on ? 1 : -1));
+  if (on && t.cat === 'sport' && new Date().getHours() < 8) S.stats.sportEarly = 1;
   return true;
 }
+// Change la catégorie d'une tâche ; ses jours déjà faits passent dans la nouvelle catégorie.
+function setCat(t, cat) {
+  if (t.cat === cat) return;
+  const n = Object.keys(t.done).length;
+  if (t.cat) S.stats.cats[t.cat] = Math.max(0, (S.stats.cats[t.cat] || 0) - n);
+  if (cat) S.stats.cats[cat] = (S.stats.cats[cat] || 0) + n;
+  t.cat = cat;
+}
+
 function setSub(t, sid, ds, on) {
   const arr = t.subDone[ds] || (t.subDone[ds] = []);
   const has = arr.includes(sid), key = `${t.id}|${ds}|s${sid}`;
@@ -343,6 +400,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const meta = [];
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
+  if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
@@ -564,7 +622,7 @@ function deleteTask(id) {
 }
 
 /* ============================== Composer ============================== */
-const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [] });
+const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null });   // cat null = devinée d'après le titre
 let draft = newDraft();
 
 function renderOpts() {
@@ -577,9 +635,20 @@ function renderOpts() {
   $('#addOpts').innerHTML = `<div class="opts-inner">
     <div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="opt-row"><label class="lbl" for="optTime">heure</label><input type="time" id="optTime" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
-    <div class="opt-row"><span class="lbl">quand</span>${when}</div></div>`;
-  $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today());
+    <div class="opt-row"><span class="lbl">quand</span>${when}</div>
+    <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
+  $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today() || d.cat !== null);
+  showCat($('#addOpts'));
 }
+
+// Sélecteur de catégorie (création : « auto » en plus ; édition : « aucune »).
+function catPicker(cur, withAuto) {
+  const opts = [...(withAuto ? [{ id: 'auto', name: 'auto', ico: 'Sparkles' }] : []), ...CATS, ...(withAuto ? [] : [{ id: '', name: 'aucune', ico: '' }])];
+  return `<div class="cats">${opts.map(c => `<button type="button" data-cat="${c.id}" class="${cur === c.id ? 'on' : ''}" aria-pressed="${cur === c.id}">${c.ico ? ico(c.ico) : ''}${c.name}</button>`).join('')}</div>`;
+}
+// Fait défiler chaque sélecteur jusqu'à la catégorie choisie.
+const showCat = root => root.querySelectorAll('.cats').forEach(el => { const on = el.querySelector('.on'); if (on) el.scrollLeft = on.offsetLeft - el.offsetLeft - 24; });
+const catTag = t => t.cat ? `<span class="cat-tag">${ico(CAT[t.cat].ico)}${CAT[t.cat].name}</span>` : '';
 
 function setOpen(on) {
   $('#composer').classList.toggle('open', on);
@@ -594,6 +663,7 @@ function addTask(title) {
     id: uid(), title, freq: d.freq, time: d.time, date,
     days: d.freq === 'weekly' ? (d.days.length ? [...d.days].sort() : [parse(td).getDay()]) : [],
     subs: [], done: {}, subDone: {}, created: Date.now(),
+    cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
   };
   S.tasks.push(t); save();
   achv();
@@ -937,12 +1007,14 @@ function renderTaskDlg(focusSub) {
     <h2>compartimenter</h2>
     <p class="sub">découpe la tâche en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <div class="field"><span>catégorie</span>${catPicker(t.cat, false)}</div>
     <div class="sub-edit"><span class="sec">étapes</span>
       ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}
     </div>
     <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
     ${suggHtml(t)}
     <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
+  showCat($('#taskBody'));
   if (focusSub) $('#subInput').focus();
 }
 
@@ -977,7 +1049,8 @@ function bindTaskDlg() {
   body.addEventListener('click', e => {
     const t = task(editing); if (!t) return;
     const rm = e.target.closest('[data-rm]');
-    const sg = e.target.closest('[data-sugg]');
+    const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
+    if (cb) { setCat(t, cb.dataset.cat); haptic('tick'); save(); render(); renderTaskDlg(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (sg) addSubs(t, [sg.dataset.sugg]);
     else if (e.target.closest('#suggAll')) addSubs(t, [...body.querySelectorAll('[data-sugg]')].map(b => b.dataset.sugg));
@@ -1046,6 +1119,17 @@ function stampHour() {
   if (h >= 4 && h < 7) S.stats.early = 1; else if (h >= 23 || h < 4) S.stats.night = 1; else if (h >= 12 && h < 14) S.stats.noon = 1;
 }
 
+// Sport : jours avec au moins une tâche sport faite (tâches actuelles) → max par jour, par semaine, et série.
+function sportCtx() {
+  const perDay = {};
+  S.tasks.forEach(t => { if (t.cat === 'sport') for (const d in t.done) perDay[d] = (perDay[d] || 0) + 1; });
+  const days = Object.keys(perDay).sort(), perWeek = {};
+  days.forEach(d => { const w = addDays(d, -((parse(d).getDay() + 6) % 7)); perWeek[w] = (perWeek[w] || 0) + 1; });   // semaine du lundi
+  let run = 0, best = 0, prev = null;
+  days.forEach(d => { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; });
+  return { sportMaxDay: Math.max(0, ...Object.values(perDay)), sportWeek: Math.max(0, ...Object.values(perWeek)), sportRun: best };
+}
+
 function achCtx() {
   const td = today(), days = Object.keys(S.log).sort(), items = S.tasks.filter(t => occursOn(t, td));
   const perMonth = {};
@@ -1058,6 +1142,7 @@ function achCtx() {
     weekly: S.tasks.some(t => t.freq === 'weekly') ? 1 : 0, monthly: S.tasks.some(t => t.freq === 'monthly') ? 1 : 0,
     ahead: S.tasks.some(t => t.freq === 'once' && t.date > ymd(new Date(t.created))) ? 1 : 0,
     sugg: S.stats.sugg, noon: S.stats.noon,
+    cats: S.stats.cats, sportEarly: S.stats.sportEarly, tagged: S.tasks.filter(t => t.cat).length, ...sportCtx(),
     splitN: S.tasks.filter(t => t.subs.length).length, recurN: S.tasks.filter(t => t.freq !== 'once').length,
     monthMax: Math.max(0, ...Object.values(perMonth)), perfectDays,
     weekends: days.filter(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0).length,
@@ -1326,8 +1411,9 @@ function bindComposer() {
     input.value = ''; input.blur(); setOpen(false);
   });
   $('#addOpts').addEventListener('click', e => {
-    const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]');
-    if (f || d) haptic('tick');
+    const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]'), c = e.target.closest('[data-cat]');
+    if (f || d || c) haptic('tick');
+    if (c) { draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; renderOpts(); return; }
     if (f) {
       draft.freq = f.dataset.freq;
       if (draft.freq === 'weekly' && !draft.days.length) draft.days = [new Date().getDay()];
