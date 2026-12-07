@@ -11,6 +11,7 @@
   --accent: #fff;
   --on-accent: #000;
   --danger: #ff453a;
+  --go: #30d158;                                     /* vert du tuto : ce qu'il faut toucher */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --cell: .7rem;
   --gap: .2rem;
@@ -570,7 +571,46 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .tuto-chips svg { width: .95rem; height: .95rem; color: #fff; }
 .tuto-foot { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; padding: 1rem clamp(1.5rem, 7vw, 3rem) 0; }
 .tuto-foot .primary { width: 100%; max-width: 24rem; }
+.tuto-in > .tuto-go { margin: .4rem 0 0; display: inline-flex; align-items: center; gap: .55rem; font-size: .9rem; color: var(--go); }
+.tuto-go i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--go); box-shadow: 0 0 .7rem var(--go); animation: pulse-o 1.6s infinite; }
 .tuto-dots { display: flex; gap: .45rem; }
 .tuto-dots i { width: .45rem; height: .45rem; border-radius: 999px; background: #333; cursor: pointer; transition: width .35s var(--ease), background .35s; }
 .tuto-dots i.on { width: 1.5rem; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .tuto[open] { animation: none; } }
+
+/* ---------- Tuto actif (guidage) ---------- */
+.add-go { width: 2.6rem; height: 2.6rem; border-radius: .85rem; background: #fff; color: #000; display: grid; place-items: center; flex: none; transition: background .25s, color .25s, transform .2s var(--ease); }
+.add-go:active { transform: scale(.92); }
+.add-go svg { width: 1.15rem; height: 1.15rem; }
+.coach-ring {
+  position: fixed; z-index: 45; pointer-events: none; border: 2px solid var(--go);
+  box-shadow: 0 0 0 4px rgba(48, 209, 88, .16), 0 0 1.6rem rgba(48, 209, 88, .35); animation: coach-pulse 1.6s ease-in-out infinite;
+}
+@keyframes coach-pulse { 50% { box-shadow: 0 0 0 9px rgba(48, 209, 88, .06), 0 0 2.4rem rgba(48, 209, 88, .5); } }
+.coach-tip {
+  position: fixed; z-index: 46; width: min(19rem, calc(100vw - 2rem)); padding: .85rem 1rem .7rem; border-radius: 1.1rem;
+  background: #0d0d0d; border: 1px solid var(--go); box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .75); display: flex; flex-direction: column; gap: .2rem;
+  animation: coach-in .35s var(--ease);
+}
+@keyframes coach-in { from { opacity: 0; transform: translateY(.4rem); } }
+.coach-arrow { position: absolute; left: calc(var(--ax, 50%) - 6px); top: -7px; width: 12px; height: 12px; background: #0d0d0d; border: 1px solid var(--go); border-right: 0; border-bottom: 0; transform: rotate(45deg); }
+.coach-tip.up .coach-arrow { top: auto; bottom: -7px; transform: rotate(225deg); }
+.coach-k { font-size: .72rem; color: var(--go); letter-spacing: .02em; }
+.coach-tip b { font-weight: 400; font-size: 1.02rem; line-height: 1.35; }
+.coach-tip small { color: var(--soft); font-size: .82rem; line-height: 1.4; }
+.coach-foot { display: flex; justify-content: flex-end; margin-top: .35rem; }
+.coach-skip { color: var(--muted); font-size: .8rem; padding: .3rem 0; }
+.coach-ok { background: var(--go); color: #000; font-weight: 500; font-size: .9rem; padding: .55rem 1.2rem; border-radius: 999px; }
+/* L'élément à toucher passe en vert */
+#addForm.coach-on { border-color: var(--go); }
+#addForm.coach-on input { caret-color: var(--go); }
+#addForm.coach-on input::placeholder { color: var(--go); opacity: .75; }
+#addGo.coach-on { background: var(--go); }
+.main-row.coach-on .title { color: var(--go); }
+.harvest.coach-on { border-color: var(--go); color: var(--go); }
+.harvest.coach-on::before { background: var(--go); }
+.harvest.coach-on.holding { color: #000; }
+#me.coach-on { color: var(--go); box-shadow: 0 0 0 1px var(--go); }
+body.coaching .toast { top: calc(max(env(safe-area-inset-top), .8rem) + .2rem); bottom: auto; transform: translate(-50%, -1.5rem); }
+body.coaching .toast.show { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .coach-ring, .coach-tip { animation: none; } }

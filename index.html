@@ -45,6 +45,9 @@
     <section class="composer" id="composer">
       <form class="add-row" id="addForm" autocomplete="off">
         <input id="addInput" type="text" maxlength="120" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="écrivez votre tâche ici">
+        <button class="add-go" id="addGo" type="submit" aria-label="Ajouter la tâche" hidden>
+          <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759"/></svg>
+        </button>
         <button class="opt-btn" id="optBtn" type="button" aria-label="Fréquence, heure et jour" aria-expanded="false">
           <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.125C3 4.399 4.4 3 6.125 3h11.75C19.601 3 21 4.4 21 6.125 21 7.161 20.16 8 19.125 8H4.875A1.875 1.875 0 0 1 3 6.125M18.174 10.005a3 3 0 0 1 2.821 2.821c.003.048.002.101.002.174H17a4 4 0 0 0-4 4v3.99c-.373.009-.804.01-1.313.01h-2.4c-2.133 0-3.2 0-4.022-.396a4 4 0 0 1-1.869-1.869C3 17.913 3 16.846 3 14.714c0-1.6 0-2.399.297-3.016a3 3 0 0 1 1.401-1.401C5.315 10 6.115 10 7.714 10h10.065c.205 0 .308 0 .395.005"/><path d="M17 15h3.64c-.181.397-.426.766-.73 1.089-.04.042-.083.084-.168.169l-2.4 2.4c-1.087 1.087-1.665 1.66-2.342 1.978V17a2 2 0 0 1 1.796-1.99z"/></svg>
         </button>
@@ -127,6 +130,10 @@
     <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.538 0 4.816 1.606 5.348 4.087.153.714.296 1.483.409 2.275.192 1.348 1.113 2.461 2.025 3.472C21.057 14.245 19.458 16 17.556 16H6.444c-1.902 0-3.502-1.755-2.227-3.166.913-1.01 1.833-2.124 2.025-3.471.113-.792.256-1.56.41-2.275C7.182 4.607 9.461 3 12 3M12.97 17.753c.926-.001 1.388-.002 1.662.56.275.564.083.808-.3 1.296a2.97 2.97 0 0 1-2.341 1.141c-.952 0-1.8-.445-2.348-1.14-.382-.483-.573-.725-.3-1.288s.733-.565 1.655-.566z"/></svg><span>rappels</span>
   </button>
 </nav>
+
+<!-- Tuto actif : contour vert sur l'élément à toucher + bulle d'explication -->
+<div class="coach-ring" id="coachRing" hidden></div>
+<div class="coach-tip" id="coachTip" hidden role="status" aria-live="polite"></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="fx"></div>

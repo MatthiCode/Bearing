@@ -175,7 +175,7 @@ const fresh = () => ({
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
-  tuto: 0,                                          // tuto de première ouverture terminé
+  tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -218,7 +218,7 @@ function sanitize(o) {
   // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
   if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
   else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
-  s.tuto = o.tuto ? 1 : (o.profile && str(o.profile.name, 1) ? 1 : 0);   // ancien utilisateur (déjà un pseudo) : pas de tuto
+  s.tuto = o.tuto === 1 || o.tuto === 2 ? o.tuto : (o.profile && str(o.profile.name, 1) ? 1 : 0);   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
@@ -1156,7 +1156,7 @@ function bindProfile() {
   $('#dlgProfile').addEventListener('close', () => {
     if (!S.profile.name) { S.profile.name = 'Voyageur'; save(); render(); }
   });
-  $('#avatar').onclick = $('#name').onclick = $('#me').onclick = () => openProfile();
+  $('#avatar').onclick = $('#name').onclick = $('#me').onclick = () => openProfile(!S.profile.name);
   $('#goal').onclick = () => openProfile(false, '#fGoal');
 }
 
@@ -1484,7 +1484,7 @@ function askInstall() {
 }
 
 /* ---- Tuto de première ouverture : des écrans qu'on fait glisser, le premier pour installer l'app ---- */
-let tutoI = 0, tutoInstalled = false;
+let tutoI = 0, tutoInstalled = false, tutoStart = false;
 function tutoSlides() {
   const inst = installed() || tutoInstalled, ios = isIOS();
   const install = inst
@@ -1494,29 +1494,11 @@ function tutoSlides() {
        <p>elle s'ouvrira comme une vraie app, en plein écran${ios ? ', et les rappels deviendront possibles' : ''}.</p>
        ${installEvt ? `<button class="primary tuto-act" id="tutoInstall">${ico('Download')}ajouter à l'écran d'accueil</button>` : installSteps()}
        ${ios ? `<p class="tuto-note">sur iPhone, l'app installée repart de zéro : ouvre-la depuis l'icône pour continuer le tuto.</p>` : ''}`;
-  const nOk = notifOn(), nCan = canNotify() && Notification.permission !== 'denied' && (!ios || installed());
-  const notif = `<div class="tuto-art ${nOk ? 'on' : ''}">${ico('Bell')}</div><h2>les rappels</h2>
-    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans l'onglet rappels.</p>
-    ${nOk ? `<p class="tuto-ok">${ico('Check', 'ico-inline')}rappels activés</p>`
-      : nCan ? `<button class="primary tuto-act" id="tutoNotif">${ico('Bell')}activer les rappels</button>`
-      : `<p class="tuto-note">${ios && !installed() ? 'possible une fois bearing ouvert depuis ton écran d’accueil.' : 'tu pourras les activer plus tard.'}</p>`}`;
   return [
     install,
-    `<div class="tuto-art">${ico('Tasks')}</div><h2>tes tâches</h2>
-     <p>écris une tâche et valide : elle s'ajoute à aujourd'hui. le bouton à droite règle la répétition, l'heure et la catégorie.</p>
-     <ul class="tuto-gest">
-       <li><b>appui</b><span>c'est fait</span></li>
-       <li><b>appui long</b><span>découper en étapes</span></li>
-       <li><b>glisser à gauche</b><span>supprimer</span></li>
-     </ul>`,
-    `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
-     <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
-     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${ACH.length} succès</li></ul>`,
-    `<div class="tuto-art">${ico('Lightbulb')}</div><h2>les rubriques</h2>
-     <p>des fiches de conseils de productivité qui se lisent en deux minutes, un conseil du jour, et des idées de tâches à essayer en un appui.</p>`,
-    notif,
-    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>à toi de jouer</h2>
-     <p>choisis ton pseudo et ton cap. tout reste sur cet appareil, rien n'est envoyé nulle part.</p>`,
+    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>crée ta première tâche</h2>
+     <p>on le fait ensemble, en moins d'une minute : écrire une tâche, la cocher, récolter ton xp.</p>
+     <p class="tuto-go"><i></i>touche simplement ce qui s'allume en vert</p>`,
   ];
 }
 function renderTuto() {
@@ -1533,7 +1515,7 @@ function renderTuto() {
   const sync = () => {
     tutoI = clamp(Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)), 0, last);
     $('#tutoBody').querySelectorAll('.tuto-dots i').forEach((d, i) => d.classList.toggle('on', i === tutoI));
-    $('#tutoNext').textContent = tutoI === last ? 'créer mon profil' : tutoI === 0 && !installed() && !tutoInstalled ? 'plus tard' : 'suivant';
+    $('#tutoNext').textContent = tutoI === last ? 'c’est parti' : tutoI === 0 && !installed() && !tutoInstalled ? 'plus tard' : 'suivant';
     $('#tutoSkip').hidden = tutoI === last;
   };
   tr.addEventListener('scroll', sync, { passive: true });
@@ -1551,7 +1533,7 @@ function bindTuto() {
     const go = e.target.closest('[data-go]');
     if (go) tutoGo(+go.dataset.go);
     else if (e.target.closest('#tutoSkip')) dlg.close();
-    else if (e.target.closest('#tutoNext')) { if (tutoI >= tutoSlides().length - 1) dlg.close(); else tutoGo(tutoI + 1); haptic('tick'); }
+    else if (e.target.closest('#tutoNext')) { if (tutoI >= tutoSlides().length - 1) { tutoStart = true; dlg.close(); } else tutoGo(tutoI + 1); haptic('tick'); }
     else if (e.target.closest('#tutoInstall')) {
       const ev = installEvt; if (!ev) return;
       ev.prompt();
@@ -1560,10 +1542,83 @@ function bindTuto() {
     else if (e.target.closest('#tutoNotif')) { await setNotif(true, { loud: true }); renderTuto(); if (notifOn()) haptic('success'); }
   });
   addEventListener('resize', () => { if (dlg.open) tutoGo(tutoI); });
+  // « c'est parti » lance le guidage ; « passer » saute tout le tuto.
   dlg.addEventListener('close', () => {
-    S.tuto = 1; save();
-    if (!S.profile.name) openProfile(true);
+    if (tutoStart) { S.tuto = 2; save(); coachRun(); }
+    else { S.tuto = 1; save(); if (!S.profile.name) openProfile(true); }
+    tutoStart = false;
   });
+}
+
+/* ---- Tuto actif : on guide la création de la première tâche. L'élément à toucher s'entoure de vert, une bulle
+   explique quoi faire. L'étape se déduit de l'état de l'app (rien à mémoriser, et ça reprend après un rechargement). ---- */
+const COACH = {
+  write:   { n: 1, sel: () => '#addForm',  t: 'écris ta première tâche ici', s: 'par exemple : boire un grand verre d’eau' },
+  send:    { n: 1, sel: () => '#addGo',    t: `touche ${ico('Check', 'ico-inline')} pour l’ajouter`, s: 'ou la touche entrée de ton clavier' },
+  check:   { n: 2, sel: () => `.task[data-id="${CSS.escape(coachTask().id)}"] .main-row`, t: 'c’est fait ? touche ta tâche pour la cocher', s: 'ta flamme va s’allumer' },
+  harvest: { n: 3, sel: () => '#harvest .harvest', t: 'maintiens appuyé pour récolter ton xp', s: 'garde le doigt dessus jusqu’au bout' },
+  profile: { n: 4, sel: () => '#me',       t: 'dernière étape : touche ici pour créer ton profil', s: 'ton pseudo et ton objectif' },
+  end:     { n: 5, sel: () => '#tabbar',   t: 'bravo, tu as compris l’essentiel', s: 'ta progression, les rubriques de conseils et les rappels sont ici.', done: true },
+};
+let coachRaf = 0, coachLast = '', coachEl = null;
+const coachTask = () => S.tasks.filter(t => occursOn(t, today())).slice(-1)[0] || null;
+function coachStep() {
+  const t = coachTask();
+  if (!t) return $('#addInput').value.trim() ? 'send' : 'write';
+  if (!t.done[today()]) return 'check';
+  if (S.rewards.some(r => !r.claimed)) return 'harvest';
+  if (!S.profile.name) return 'profile';
+  return 'end';
+}
+function coachRun() { if (!coachRaf && S.tuto === 2) coachRaf = requestAnimationFrame(coachTick); }
+function coachStop(finish) {
+  cancelAnimationFrame(coachRaf); coachRaf = 0; coachLast = '';
+  if (coachEl) coachEl.classList.remove('coach-on'); coachEl = null;
+  $('#coachRing').hidden = $('#coachTip').hidden = true;
+  document.body.classList.remove('coaching');
+  if (finish) { S.tuto = 1; save(); }
+}
+function coachTick() {
+  coachRaf = 0;
+  if (S.tuto !== 2) return coachStop();
+  const st = coachStep(), c = COACH[st];
+  document.body.classList.add('coaching');                    // messages en haut : la bulle reste lisible
+  if (st === 'check' && view !== today()) { view = today(); renderList(); }
+  if (st !== coachLast) {
+    coachLast = st;
+    $('#coachTip').innerHTML = `<i class="coach-arrow"></i>
+      <span class="coach-k">${c.done ? 'tuto terminé' : `étape ${c.n} sur 4`}</span>
+      <b>${c.t}</b><small>${c.s}</small>
+      <div class="coach-foot">${c.done ? '<button class="coach-ok" id="coachOk">terminer</button>' : '<button class="coach-skip" id="coachSkip">passer le tuto</button>'}</div>`;
+    if (st !== 'write' && st !== 'send' && st !== 'end') setTimeout(() => { const el = $(c.sel()); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 200);
+  }
+  const el = $(c.sel()), r = el && el.getBoundingClientRect();
+  const show = el && r.width && tab === 'home' && !document.querySelector('dialog[open]');
+  if (coachEl !== el) { if (coachEl) coachEl.classList.remove('coach-on'); coachEl = el; if (el) el.classList.add('coach-on'); }
+  const ring = $('#coachRing'), tip = $('#coachTip');
+  ring.hidden = tip.hidden = !show;
+  if (show) {
+    const pad = st === 'write' ? 8 : 6, rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px', borderRadius: rad + pad + 'px' });
+    const vw = innerWidth, vh = (visualViewport && visualViewport.height) || innerHeight, w = tip.offsetWidth, h = tip.offsetHeight;
+    const below = r.bottom + pad + 14 + h < vh - 8 && st !== 'end';
+    const x = clamp(r.left + r.width / 2 - w / 2, 16, vw - w - 16);
+    tip.style.left = x + 'px';
+    tip.style.top = (below ? r.bottom + pad + 14 : r.top - pad - 14 - h) + 'px';
+    tip.classList.toggle('up', !below);
+    tip.style.setProperty('--ax', clamp(r.left + r.width / 2 - x, 22, w - 22) + 'px');
+  }
+  coachRaf = requestAnimationFrame(coachTick);
+}
+function bindCoach() {
+  $('#coachTip').addEventListener('click', e => {
+    if (e.target.closest('#coachOk')) { coachStop(true); haptic('success'); setTimeout(askOnOpen, 600); }
+    else if (e.target.closest('#coachSkip')) { coachStop(true); if (!S.profile.name) openProfile(true); }
+  });
+  const input = $('#addInput'), go = $('#addGo');
+  const sync = () => { go.hidden = !input.value.trim(); };
+  input.addEventListener('input', sync);
+  $('#addForm').addEventListener('submit', () => setTimeout(sync));
 }
 
 // À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
@@ -1746,7 +1801,7 @@ function init() {
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
-  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto();
+  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 
@@ -1771,6 +1826,7 @@ function init() {
   // Première ouverture : le tuto (installation, puis découverte), et le profil à la fin. Il couvre déjà l'installation
   // et les rappels : pas de proposition en plus cette fois-ci.
   if (!S.tuto) openTuto();
+  else if (S.tuto === 2) coachRun();
   else if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
   else setTimeout(askOnOpen, 1200);
 }
