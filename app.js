@@ -626,7 +626,7 @@ const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: 
 let draft = newDraft();
 
 function renderOpts() {
-  const d = draft;
+  const d = draft, prevCat = catScroll($('#addOpts'));
   let when;
   if (d.freq === 'once') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour">`;
   else if (d.freq === 'monthly') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour"><span class="opt-note">chaque ${parse(d.date).getDate()} du mois</span>`;
@@ -638,7 +638,7 @@ function renderOpts() {
     <div class="opt-row"><span class="lbl">quand</span>${when}</div>
     <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
   $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today() || d.cat !== null);
-  showCat($('#addOpts'));
+  placeCat($('#addOpts'), prevCat);
 }
 
 // Sélecteur de catégorie (création : « auto » en plus ; édition : « aucune »).
@@ -646,8 +646,22 @@ function catPicker(cur, withAuto) {
   const opts = [...(withAuto ? [{ id: 'auto', name: 'auto', ico: 'Sparkles' }] : []), ...CATS, ...(withAuto ? [] : [{ id: '', name: 'aucune', ico: '' }])];
   return `<div class="cats">${opts.map(c => `<button type="button" data-cat="${c.id}" class="${cur === c.id ? 'on' : ''}" aria-pressed="${cur === c.id}">${c.ico ? ico(c.ico) : ''}${c.name}</button>`).join('')}</div>`;
 }
-// Fait défiler chaque sélecteur jusqu'à la catégorie choisie.
-const showCat = root => root.querySelectorAll('.cats').forEach(el => { const on = el.querySelector('.on'); if (on) el.scrollLeft = on.offsetLeft - el.offsetLeft - 24; });
+// Défilement du sélecteur : on garde la position d'avant le rendu tant que la catégorie choisie reste visible ;
+// sinon (première ouverture), on l'amène à l'écran. Un clic, lui, ne fait jamais bouger la liste (markCat).
+const catScroll = root => { const el = root.querySelector('.cats'); return el ? el.scrollLeft : null; };
+function placeCat(root, prev) {
+  const el = root.querySelector('.cats'), on = el && el.querySelector('.on');
+  if (!el) return;
+  if (prev !== null) el.scrollLeft = prev;
+  if (!on) return;
+  const l = on.offsetLeft - el.offsetLeft, visible = l >= el.scrollLeft && l + on.offsetWidth <= el.scrollLeft + el.clientWidth;
+  if (prev === null || !visible) el.scrollLeft = l - 24;
+}
+// Toucher un bouton du sélecteur ne doit pas lui donner le focus : sinon le navigateur fait défiler pour le montrer en entier.
+document.addEventListener('mousedown', e => { if (e.target.closest('.cats button')) e.preventDefault(); });
+function markCat(btn) {
+  btn.closest('.cats').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
+}
 const catTag = t => t.cat ? `<span class="cat-tag">${ico(CAT[t.cat].ico)}${CAT[t.cat].name}</span>` : '';
 
 function setOpen(on) {
@@ -998,11 +1012,18 @@ function bindProfile() {
 
 // ---- Édition / compartimentation d'une tâche
 let editing = null;
-function openTask(id) { editing = id; renderTaskDlg(); const d = $('#dlgTask'); if (!d.open) d.showModal(); }
+function openTask(id) {
+  const d = $('#dlgTask');
+  if (editing !== id) $('#taskBody').innerHTML = '';     // nouvelle tâche : le sélecteur repart de sa catégorie
+  editing = id;
+  if (!d.open) d.showModal();
+  renderTaskDlg();                                        // après l'ouverture : les positions sont mesurables
+}
 
 function renderTaskDlg(focusSub) {
   const t = task(editing);
   if (!t) { $('#dlgTask').close(); return; }
+  const prevCat = catScroll($('#taskBody'));
   $('#taskBody').innerHTML = `
     <h2>compartimenter</h2>
     <p class="sub">découpe la tâche en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
@@ -1014,7 +1035,7 @@ function renderTaskDlg(focusSub) {
     <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
     ${suggHtml(t)}
     <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
-  showCat($('#taskBody'));
+  placeCat($('#taskBody'), prevCat);
   if (focusSub) $('#subInput').focus();
 }
 
@@ -1050,7 +1071,7 @@ function bindTaskDlg() {
     const t = task(editing); if (!t) return;
     const rm = e.target.closest('[data-rm]');
     const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
-    if (cb) { setCat(t, cb.dataset.cat); haptic('tick'); save(); render(); renderTaskDlg(); achv(); return; }
+    if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (sg) addSubs(t, [sg.dataset.sugg]);
     else if (e.target.closest('#suggAll')) addSubs(t, [...body.querySelectorAll('[data-sugg]')].map(b => b.dataset.sugg));
@@ -1413,7 +1434,11 @@ function bindComposer() {
   $('#addOpts').addEventListener('click', e => {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]'), c = e.target.closest('[data-cat]');
     if (f || d || c) haptic('tick');
-    if (c) { draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; renderOpts(); return; }
+    if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas
+      draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; markCat(c);
+      $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null);
+      return;
+    }
     if (f) {
       draft.freq = f.dataset.freq;
       if (draft.freq === 'weekly' && !draft.days.length) draft.days = [new Date().getDay()];
