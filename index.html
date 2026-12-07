@@ -59,9 +59,6 @@
 
   <!-- Progression : plein écran sur téléphone, colonne fixe sur grand écran -->
   <aside class="panel" id="panel" aria-label="Progression">
-    <button class="panel-close" id="panelClose" aria-label="Fermer">
-      <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.958 3.958c.53 0 1.059.23 1.456.628.397.397.628.926.628 1.456s-.23 1.02-.628 1.372l-.317.282L14.253 12l4.844 4.304.317.282c.397.353.628.841.628 1.372 0 .53-.23 1.059-.628 1.456-.397.397-.926.628-1.456.628s-1.02-.23-1.372-.628l-.282-.317L12 14.253l-4.304 4.844-.282.317a1.82 1.82 0 0 1-1.372.628c-.53 0-1.059-.23-1.456-.628-.398-.397-.628-.926-.628-1.456s.23-1.02.628-1.372l.317-.282L9.746 12 4.903 7.696l-.317-.282a1.82 1.82 0 0 1-.628-1.372c0-.53.23-1.059.628-1.456.397-.398.926-.628 1.456-.628s1.02.23 1.372.628l.282.317L12 9.746l4.304-4.843.282-.317a1.82 1.82 0 0 1 1.372-.628"/></svg>
-    </button>
     <div class="panel-inner">
       <div class="p-banner" id="banner"></div>
       <div class="p-id">
@@ -111,14 +108,23 @@
   </aside>
 </div>
 
-<!-- Boutons flottants -->
-<nav class="fabs">
-  <button class="fab" id="fabStats" aria-label="Progression">
-    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
-    <b id="fabNum">0</b>
+<!-- Rubriques : conseils de productivité (page plein écran, comme le panneau sur téléphone) -->
+<section class="page" id="tips" aria-label="Rubriques"><div class="page-inner" id="tipsBody"></div></section>
+
+<!-- Barre de navigation flottante -->
+<nav class="tabbar" id="tabbar" aria-label="Navigation">
+  <span class="tab-pill" id="tabPill" aria-hidden="true"></span>
+  <button class="tab on" data-tab="home" aria-label="Aujourd’hui" aria-current="page">
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m5.63 4.223a1 1 0 0 0-1.407.148l-5.773 7.136-2.213-2.214-.077-.068a1 1 0 0 0-1.338 1.482l2.214 2.214a2 2 0 0 0 2.97-.156l5.772-7.136a1 1 0 0 0-.149-1.406" fill-rule="evenodd" clip-rule="evenodd"/></svg><span>tâches</span>
   </button>
-  <button class="fab" id="fabBell" aria-label="Rappels">
-    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.538 0 4.816 1.606 5.348 4.087.153.714.296 1.483.409 2.275.192 1.348 1.113 2.461 2.025 3.472C21.057 14.245 19.458 16 17.556 16H6.444c-1.902 0-3.502-1.755-2.227-3.166.913-1.01 1.833-2.124 2.025-3.471.113-.792.256-1.56.41-2.275C7.182 4.607 9.461 3 12 3M12.97 17.753c.926-.001 1.388-.002 1.662.56.275.564.083.808-.3 1.296a2.97 2.97 0 0 1-2.341 1.141c-.952 0-1.8-.445-2.348-1.14-.382-.483-.573-.725-.3-1.288s.733-.565 1.655-.566z"/></svg>
+  <button class="tab" data-tab="tips" aria-label="Rubriques">
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.188 12.143c.507.855 1.028 3.112 1.842 3.563.602.333 1.805.151 2.49.151.778 0 2.828.21 3.45-.151.668-.388 1.151-2.022 1.461-2.726.294-.668.702-1.276.975-1.951a5.88 5.88 0 0 0-.647-5.567c-2.64-3.725-8.42-3.07-10.156 1.156-.777 1.89-.429 3.814.585 5.525m3.138 5.568c-1.386.184-1.772 2.172-.664 2.955.807.571 2.905.354 3.87.272 1.432-.122 1.964-2.019.864-2.924-.743-.611-3.14-.426-4.07-.303"/></svg><span>rubriques</span>
+  </button>
+  <button class="tab" data-tab="panel" id="fabStats" aria-label="Progression">
+    <i class="tab-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg><b id="fabNum">0</b></i><span>progrès</span>
+  </button>
+  <button class="tab" id="fabBell" aria-label="Rappels">
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.538 0 4.816 1.606 5.348 4.087.153.714.296 1.483.409 2.275.192 1.348 1.113 2.461 2.025 3.472C21.057 14.245 19.458 16 17.556 16H6.444c-1.902 0-3.502-1.755-2.227-3.166.913-1.01 1.833-2.124 2.025-3.471.113-.792.256-1.56.41-2.275C7.182 4.607 9.461 3 12 3M12.97 17.753c.926-.001 1.388-.002 1.662.56.275.564.083.808-.3 1.296a2.97 2.97 0 0 1-2.341 1.141c-.952 0-1.8-.445-2.348-1.14-.382-.483-.573-.725-.3-1.288s.733-.565 1.655-.566z"/></svg><span>rappels</span>
   </button>
 </nav>
 
@@ -178,6 +184,9 @@
 <!-- Succès -->
 <dialog id="dlgAchv" class="sheet"><div class="sheet-body" id="achvBody"></div></dialog>
 
+<!-- Fiche conseil -->
+<dialog id="dlgTip" class="sheet"><div class="sheet-body tip" id="tipBody"></div></dialog>
+
 <!-- Nouveau rang -->
 <dialog id="dlgAsk" class="pop"><div class="pop-body" id="askBody"></div></dialog>
 <dialog id="dlgRankUp" class="pop"><div class="pop-body" id="rankUpBody"></div></dialog>
@@ -188,6 +197,7 @@
 <script src="icons.js"></script>
 <script src="reminders.js"></script>
 <script src="steps.js"></script>
+<script src="tips.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

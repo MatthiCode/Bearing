@@ -138,6 +138,15 @@ const ACH = [
 
   ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: 'rang ' + RANKS[i].name.toLowerCase(), desc: `atteins le rang ${RANKS[i].name.toLowerCase()} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
 
+  // Rubriques : lire les fiches de conseils et les mettre en pratique.
+  { g: 'rubriques', id: 'read1',    name: 'curieux',            desc: 'lis ta première fiche conseil',             goal: 1,   val: c => c.read },
+  { g: 'rubriques', id: 'read5',    name: 'apprenti',           desc: 'lis 5 fiches conseils',                     goal: 5,   val: c => c.read },
+  { g: 'rubriques', id: 'read12',   name: 'studieux',           desc: 'lis 12 fiches conseils',                    goal: 12,  val: c => c.read },
+  { g: 'rubriques', id: 'rubric',   name: 'spécialiste',        desc: 'lis toutes les fiches d’une rubrique',      goal: 1,   val: c => c.rubFull },
+  { g: 'rubriques', id: 'readAll',  name: 'encyclopédie',       desc: 'lis toutes les fiches conseils',            goal: self.BearingTips ? BearingTips.ALL.length : 24, val: c => c.read },
+  { g: 'rubriques', id: 'tried1',   name: 'mise en pratique',   desc: 'ajoute une tâche depuis une fiche',         goal: 1,   val: c => c.tried },
+  { g: 'rubriques', id: 'tried5',   name: 'cobaye',             desc: 'essaie 5 conseils des rubriques',           goal: 5,   val: c => c.tried },
+
   // Collection : compte les succès déjà débloqués (lu en direct pendant la vérification).
   ...[[10, 'collectionneur'], [25, 'chasseur de succès'], [50, 'légende vivante']].map(([n, name]) => ({ g: 'collection', id: 'achv' + n, name, desc: `débloque ${n} succès`, goal: n, val: () => Object.keys(S.achv).length })),
 ];
@@ -164,7 +173,8 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '' },
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
+  read: {},                                         // fiches de conseils lues : id → date
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -202,11 +212,12 @@ function sanitize(o) {
   // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
   const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
   s.stats = os
-    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, sportEarly: os.sportEarly ? 1 : 0, cats: {}, pop: isDate(os.pop) ? os.pop : '' }
-    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {} };
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, sportEarly: os.sportEarly ? 1 : 0, cats: {}, pop: isDate(os.pop) ? os.pop : '', tried: cnt(os.tried) }
+    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, tried: 0 };
   // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
   if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
   else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
+  if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
   s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
@@ -236,8 +247,8 @@ const haptic = kind => {
 };
 // Interrupteurs invisibles des boutons statiques (flamme, cloche, options).
 function syncSwitches() {
-  ['#fabStats', '#fabBell', '#optBtn', '#achvBtn'].forEach(sel => {
-    const b = $(sel), has = b.querySelector('.hx');
+  ['.tab', '#optBtn', '#achvBtn'].flatMap(sel => [...document.querySelectorAll(sel)]).forEach(b => {
+    const has = b.querySelector('.hx');
     if (useSwitch() && !has) b.insertAdjacentHTML('beforeend', hx());
     else if (!useSwitch() && has) has.remove();
   });
@@ -853,13 +864,137 @@ function claim(scope, el) {
   achv(after > before ? 1800 : 1200);
 }
 
-/* ============================== Panneau de progression ============================== */
+/* ============================== Navigation : barre flottante ============================== */
+// Onglets : « home » (l'écran principal), « tips » (rubriques), « panel » (progression, plein écran sur téléphone ;
+// sur grand écran il est toujours affiché à droite, l'onglet disparaît).
 const wide = matchMedia('(min-width: 980px)');
-function openPanel() {
-  $('#panel').classList.add('open'); document.body.classList.add('panel-open');
-  requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
+let tab = 'home';
+function setTab(name, fromHistory) {
+  if (name === 'panel' && wide.matches) name = 'home';
+  if (name === tab) { if (fromHistory) return; if (name !== 'home') $(name === 'tips' ? '#tips' : '#panel').scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const prev = tab; tab = name;
+  $('#panel').classList.toggle('open', name === 'panel');
+  $('#tips').classList.toggle('open', name === 'tips');
+  document.body.classList.toggle('panel-open', name !== 'home');
+  if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
+  if (name === 'tips') { tipsView = null; renderTips(); $('#tips').scrollTop = 0; }
+  if (name === 'panel') $('#panel').scrollTop = 0;
+  // Bouton « retour » d'Android : revient à l'écran principal au lieu de quitter l'app.
+  if (!fromHistory) { if (prev === 'home') history.pushState({ tab: name }, ''); else if (name === 'home') history.back(); else history.replaceState({ tab: name }, ''); }
+  placePill();
 }
-function closePanel() { $('#panel').classList.remove('open'); document.body.classList.remove('panel-open'); }
+function placePill() {
+  const btn = document.querySelector(`.tab[data-tab="${tab}"]`), pill = $('#tabPill');
+  document.querySelectorAll('.tab[data-tab]').forEach(b => { const on = b === btn; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  if (!btn || !btn.offsetWidth) return;
+  pill.style.width = btn.offsetWidth + 'px';
+  pill.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+
+/* ============================== Rubriques (conseils) ============================== */
+let tipsView = null;            // null = accueil des rubriques, sinon id de la rubrique ouverte
+let tipOpen = null;             // fiche affichée dans la feuille
+const T = self.BearingTips;
+const readIn = r => r.tips.filter(t => S.read[t.id]).length;
+
+function renderTips() {
+  const body = $('#tipsBody');
+  if (!T) { body.innerHTML = ''; return; }
+  const total = T.ALL.length, read = T.ALL.filter(t => S.read[t.id]).length;
+  if (tipsView) {
+    const r = T.RUBRIQUES.find(x => x.id === tipsView);
+    body.innerHTML = `
+      <button class="tips-back" id="tipsBack">${ico('ChevronLeft')}rubriques</button>
+      <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1><p>${esc(r.desc)}</p></div></header>
+      <p class="tips-count">${readIn(r)}/${r.tips.length} ${plural(readIn(r), 'fiche lue', 'fiches lues')}</p>
+      <ul class="tip-list">${r.tips.map(t => tipRow(t)).join('')}</ul>`;
+    return;
+  }
+  const day = T.ofDay(today()), dr = T.RUBRIQUES.find(x => x.id === day.r);
+  body.innerHTML = `
+    <header class="top"><h1 class="word"><span>rubriques</span></h1></header>
+    <p class="hello">des conseils pour garder ton cap</p>
+    <div class="tips-progress"><div class="xp-track"><div class="xp-fill" style="width:${read / total * 100}%"></div></div>
+      <small>${read}/${total} ${plural(read, 'fiche lue', 'fiches lues')}</small></div>
+    <button class="tip-day ${S.read[day.id] ? 'read' : ''}" data-tip="${day.id}">
+      <span class="tip-day-k">${ico('Lightbulb')}conseil du jour</span>
+      <b>${esc(day.t)}</b>
+      <small>${esc(dr.name)} · ${day.min} min de lecture${S.read[day.id] ? ' · lu' : ''}</small>
+    </button>
+    <div class="rub-grid">${T.RUBRIQUES.map(r => {
+      const n = readIn(r), done = n === r.tips.length;
+      return `<button class="rub ${done ? 'done' : ''}" data-rub="${r.id}">
+        <span class="rub-ico">${ico(r.ico)}</span>
+        <b>${esc(r.name)}</b><small>${esc(r.desc)}</small>
+        <span class="rub-foot"><span class="rub-bar"><i style="width:${n / r.tips.length * 100}%"></i></span><em>${n}/${r.tips.length}</em></span>
+      </button>`;
+    }).join('')}</div>`;
+}
+
+function tipRow(t) {
+  const on = S.read[t.id];
+  return `<li><button class="tip-row ${on ? 'read' : ''}" data-tip="${t.id}">
+    <span class="tip-check">${ico('Check')}</span>
+    <span class="tip-txt"><b>${esc(t.t)}</b><small>${t.min} min de lecture${t.task ? ' · à essayer' : ''}</small></span>
+    ${ico('ChevronRight')}</button></li>`;
+}
+
+function openTip(id) {
+  const t = T.byId(id); if (!t) return;
+  tipOpen = id;
+  const first = !S.read[id];
+  if (first) { S.read[id] = today(); save(); }
+  renderTip();
+  const dlg = $('#dlgTip');
+  if (!dlg.open) dlg.showModal();
+  $('#tipBody').scrollTop = 0;
+  renderTips();
+  if (first) achv(900);
+}
+
+function renderTip() {
+  const t = T.byId(tipOpen), r = T.RUBRIQUES.find(x => x.id === t.r);
+  const i = r.tips.indexOf(t), next = r.tips[i + 1] || null;
+  const has = t.task && S.tasks.some(x => x.title.toLowerCase() === t.task.title.toLowerCase());
+  const freq = t.task ? { once: 'une fois', daily: 'chaque jour', weekly: 'chaque semaine', monthly: 'chaque mois' }[t.task.freq || 'once'] : '';
+  $('#tipBody').innerHTML = `
+    <span class="tip-k">${ico(r.ico)}${esc(r.name)} · ${t.min} min</span>
+    <h2>${esc(t.t)}</h2>
+    ${t.p.map(x => `<p class="tip-p">${esc(x)}</p>`).join('')}
+    <div class="tip-try"><span>${ico('Sparkles')}à essayer</span><p>${esc(t.try)}</p>
+      ${t.task ? `<div class="tip-task"><small>« ${esc(t.task.title)} » · ${freq}</small>
+        <button class="btn tip-add" id="tipAdd" ${has ? 'disabled' : ''}>${ico(has ? 'Check' : 'Add')}${has ? 'déjà dans tes tâches' : 'ajouter à mes tâches'}</button></div>` : ''}
+    </div>
+    <div class="row-end">
+      <button class="ghost" id="tipClose">fermer</button>
+      ${next ? `<button class="primary" id="tipNext" data-tip="${next.id}">fiche suivante</button>` : ''}
+    </div>`;
+}
+
+function tryTip() {
+  const t = T.byId(tipOpen); if (!t || !t.task) return;
+  if (S.tasks.some(x => x.title.toLowerCase() === t.task.title.toLowerCase())) return;
+  S.stats.tried++;
+  draft = { ...newDraft(), freq: t.task.freq || 'once', cat: t.task.cat || null };
+  $('#dlgTip').close();
+  setTab('home');
+  addTask(t.task.title);
+  haptic('success');
+}
+
+function bindTips() {
+  $('#tipsBody').addEventListener('click', e => {
+    const tip = e.target.closest('[data-tip]'), rub = e.target.closest('[data-rub]');
+    if (tip) openTip(tip.dataset.tip);
+    else if (rub) { tipsView = rub.dataset.rub; renderTips(); $('#tips').scrollTop = 0; }
+    else if (e.target.closest('#tipsBack')) { tipsView = null; renderTips(); }
+  });
+  $('#tipBody').addEventListener('click', e => {
+    if (e.target.closest('#tipClose')) $('#dlgTip').close();
+    else if (e.target.closest('#tipNext')) openTip(e.target.closest('#tipNext').dataset.tip);
+    else if (e.target.closest('#tipAdd')) tryTip();
+  });
+}
 
 /* ============================== Dialogues ============================== */
 // Toucher le fond ferme la fenêtre… sauf juste après son ouverture : sur téléphone, le « clic » du toucher qui
@@ -1167,7 +1302,8 @@ function achCtx() {
     full: p.name && p.name !== 'Voyageur' && p.goal && p.avatar && p.banner ? 1 : 0,
     weekly: S.tasks.some(t => t.freq === 'weekly') ? 1 : 0, monthly: S.tasks.some(t => t.freq === 'monthly') ? 1 : 0,
     ahead: S.tasks.some(t => t.freq === 'once' && t.date > ymd(new Date(t.created))) ? 1 : 0,
-    sugg: S.stats.sugg, noon: S.stats.noon,
+    sugg: S.stats.sugg, noon: S.stats.noon, tried: S.stats.tried, read: Object.keys(S.read).length,
+    rubFull: self.BearingTips && BearingTips.RUBRIQUES.some(r => r.tips.every(t => S.read[t.id])) ? 1 : 0,
     cats: S.stats.cats, sportEarly: S.stats.sportEarly, tagged: S.tasks.filter(t => t.cat).length, ...sportCtx(),
     splitN: S.tasks.filter(t => t.subs.length).length, recurN: S.tasks.filter(t => t.freq !== 'once').length,
     monthMax: Math.max(0, ...Object.values(perMonth)), perfectDays,
@@ -1411,7 +1547,7 @@ function bindData() {
   $('#importBtn').onclick = () => $('#fileImport').click();
   $('#resetBtn').onclick = () => {
     if (!confirm('Effacer définitivement toutes tes données ?')) return;
-    localStorage.removeItem(KEY); S = fresh(); view = today(); save(); closePanel(); render(); openProfile(true);
+    localStorage.removeItem(KEY); S = fresh(); view = today(); save(); setTab('home'); render(); openProfile(true);
   };
   $('#fileImport').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
@@ -1474,10 +1610,13 @@ function bindNav() {
   };
   $('#statStreak').onclick = replayStreak;
   $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); replayStreak(); } };
-  $('#fabStats').onclick = openPanel;
-  $('#panelClose').onclick = closePanel;
-  wide.addEventListener('change', closePanel);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closePanel(); });
+  document.querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); haptic('tick'); }; });
+  wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(); });
+  addEventListener('resize', placePill);
+  addEventListener('popstate', e => setTab(e.state && e.state.tab || 'home', true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setTab('home'); });
+  requestAnimationFrame(placePill);
+  if (document.fonts) document.fonts.ready.then(placePill);
 
   const heat = $('#heat');
   heat.addEventListener('click', e => { const c = e.target.closest('[data-d]'); if (c) heatInfo(c); });
@@ -1494,7 +1633,7 @@ function checkNewDay() {
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgTip'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
@@ -1514,7 +1653,7 @@ function init() {
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
-  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav();
+  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 

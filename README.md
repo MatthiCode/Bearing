@@ -4,16 +4,17 @@ Une app de productivité minimaliste pour garder le cap. Pas de compte, pas de s
 
 ## Fonctionnement
 
-L'écran principal ne montre que l'essentiel : le titre et ta photo de profil (touche-la pour modifier ton profil), un « bonjour / bonsoir » avec ton prénom, ton objectif, la date, la zone d'écriture et tes tâches. Le reste est derrière les deux boutons ronds en bas à droite (flamme = progression, cloche = rappels).
+L'écran principal ne montre que l'essentiel : le titre et ta photo de profil (touche-la pour modifier ton profil), un « bonjour / bonsoir » avec ton prénom, ton objectif, la date, la zone d'écriture et tes tâches. Le reste passe par la **barre de navigation flottante** en bas : tâches, rubriques, progrès (la flamme, avec ta série) et rappels. Le bouton « retour » d'Android ramène à l'écran des tâches.
 
 - **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite ouvre le calendrier pour consulter un autre jour : un point sous chaque jour qui a des tâches ponctuelles (les tâches répétées ne comptent pas ; point creux = tout est fait), flèches ou glisser pour changer de mois.
 - **Gestes** : appui = fait · **appui long** = compartimenter en étapes · **glisser à gauche** = poubelle (avec « annuler »).
 - **Catégories** : sport, santé, études, travail, maison, social, finances, perso. La catégorie est devinée d'après le titre (« courir 5 km » → sport, « réviser les maths » → études) ; on peut la choisir à la création (bouton ⟲ → catégorie) ou la changer d'un appui long. Mots-clés dans `steps.js`.
 - **Suggestions d'étapes** : en compartimentant, l'app propose des étapes selon le titre (révisions, ménage, courses, sport, CV, mail, voyage…) ; un appui les ajoute, « tout ajouter » les prend toutes. Quand une nouvelle tâche est reconnue, un petit message propose de la découper. Tout est local : règles et mots-clés dans `steps.js`.
 - **Photo et bannière** : après le choix d'une image, un écran de recadrage s'ouvre : glisser pour déplacer, pincer (ou curseur, molette, double-tap) pour zoomer. Toucher une image déjà en place permet de la recadrer ; « autre image » pour la changer.
-- **Progression** (bouton flamme) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
+- **Rubriques** : 24 fiches de conseils de productivité, rangées en 6 rubriques (passer à l'action, concentration, organisation, habitudes, énergie, état d'esprit), avec un conseil du jour. Chaque fiche se lit en 1 à 2 minutes et se termine par un « à essayer » ; certaines proposent d'ajouter directement la tâche correspondante (« marcher 10 minutes » chaque jour, « faire ma revue de la semaine »…). Les fiches lues sont cochées. Contenu dans `tips.js`.
+- **Progression** (onglet progrès) : profil (pseudo, photo, bannière), rang, série et record, grille d'activité sur un an façon GitHub.
 - **Expérience** : tâche terminée +20 XP, étape +5 XP, bonus de série (+5 × nombre de jours, plafonné à 50) dès le 2ᵉ jour d'affilée. L'XP se **récolte en maintenant l'appui 1,5 s** sur le bouton qui pulse.
-- **Succès** : 92 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, sport, catégories, rangs, collection). Le thème sport s'enchaîne : première tâche sport, 5, 10, 25… jusqu'à 250, « tac, tac, tac » (3 tâches sport le même jour), 3 puis 5 jours de sport dans la semaine, 7 puis 30 jours d'affilée. Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
+- **Succès** : 99 succès à débloquer, rangés par thème (débuts, tâches, constance, intensité, sport, catégories, rangs, rubriques, collection). Le thème sport s'enchaîne : première tâche sport, 5, 10, 25… jusqu'à 250, « tac, tac, tac » (3 tâches sport le même jour), 3 puis 5 jours de sport dans la semaine, 7 puis 30 jours d'affilée. Bouton « succès » dans le panneau de progression : chaque succès affiche sa description, sa progression ou sa date de déblocage. Un petit message apparaît à chaque déblocage. Catalogue et conditions : tableau `ACH` en haut de `app.js`. Les succès déjà mérités par une ancienne sauvegarde sont débloqués au chargement.
 - **Série +1** : à la première tâche cochée de la journée, une popup s'ouvre : la flamme s'allume et le compteur passe de n à n + 1. Elle revient chaque fois que la journée s'allume (même après avoir décoché puis recoché), et toucher le compteur de série dans le panneau la rejoue.
 - **Rangs** : 10 rangs, d'Égaré (0 XP) à Cap Nord (12 000 XP). Seuils et gains : constantes en haut de `app.js`.
 - **Écran d'accueil** : ouverte dans le navigateur, l'app propose à chaque ouverture de s'ajouter à l'écran d'accueil (bouton « ajouter » en un clic sur Chrome / Android, sinon les étapes à suivre, avec celles de Safari sur iPhone et iPad). Ouverte depuis l'icône, elle propose les rappels à la place.
@@ -21,7 +22,7 @@ L'écran principal ne montre que l'essentiel : le titre et ta photo de profil (t
 
 ## Rappels façon Duolingo
 
-Réglages dans le bouton cloche : **rythme** doux (2 par jour), régulier (3) ou insistant (5), à partir de l'heure choisie.
+Réglages dans l'onglet rappels : **rythme** doux (2 par jour), régulier (3) ou insistant (5), à partir de l'heure choisie.
 
 - Le ton dépend de ta situation : message du matin, relance avec le nom de ta prochaine tâche, **série en danger** le soir (plus pressant après 21 h), XP à récolter, puis un ton de plus en plus inquiet si tu disparais plusieurs jours. Après 14 jours d'absence, plus aucun rappel.
 - Dès que tu as coché quelque chose dans la journée, les rappels s'arrêtent.
