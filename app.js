@@ -563,8 +563,7 @@ function fx(el, text) {
 // Première action du jour : la série prend +1 → popup animée (une fois par jour).
 // Sinon, petit mot d'encouragement si la journée est entièrement terminée.
 function cheerAfter(litBefore, ds) {
-  if (!litBefore && S.log[ds] > 0 && S.stats.pop !== ds) {
-    S.stats.pop = ds; save();
+  if (!litBefore && S.log[ds] > 0) {                   // à chaque fois que la journée s'allume (plus de limite par jour)
     showStreakUp(streakAt(addDays(ds, -1)), streakAt(ds));
     return true;
   }
@@ -1467,6 +1466,14 @@ function bindNav() {
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = openAchv;
+  // Toucher le compteur de série rejoue l'animation « série +1 ».
+  const replayStreak = () => {
+    const cur = currentStreak();
+    if (!(S.log[today()] > 0)) { toast(cur ? 'coche une tâche aujourd’hui pour faire grimper ta série' : 'coche une tâche pour allumer la flamme'); return; }
+    showStreakUp(cur - 1, cur);
+  };
+  $('#statStreak').onclick = replayStreak;
+  $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); replayStreak(); } };
   $('#fabStats').onclick = openPanel;
   $('#panelClose').onclick = closePanel;
   wide.addEventListener('change', closePanel);

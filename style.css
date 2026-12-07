@@ -178,6 +178,8 @@ small { color: var(--muted); }
 .xp-meta { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-top: .5rem; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 2.2rem; text-align: center; }
 .stat { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+#statStreak { cursor: pointer; transition: transform .2s var(--ease); }
+#statStreak:active { transform: scale(.95); }
 .stat b { font-size: 2.3rem; font-weight: 200; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat span { font-size: .8rem; color: var(--muted); }
 .stat .num { display: flex; align-items: center; gap: .4rem; }
