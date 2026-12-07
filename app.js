@@ -863,7 +863,13 @@ function openPanel() {
 function closePanel() { $('#panel').classList.remove('open'); document.body.classList.remove('panel-open'); }
 
 /* ============================== Dialogues ============================== */
-function wireDialog(dlg) { dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); }
+// Toucher le fond ferme la fenêtre… sauf juste après son ouverture : sur téléphone, le « clic » du toucher qui
+// l'a ouverte (cocher une tâche, par ex.) arrive après coup et tomberait sur le fond (popup série refermée aussitôt).
+function wireDialog(dlg) {
+  let openedAt = 0;
+  new MutationObserver(() => { if (dlg.open) openedAt = performance.now(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  dlg.addEventListener('click', e => { if (e.target === dlg && performance.now() - openedAt > 600) dlg.close(); });
+}
 
 // ---- Profil
 let pd = { avatar: '', banner: '' };
