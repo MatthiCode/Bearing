@@ -175,6 +175,7 @@ const fresh = () => ({
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
+  tuto: 0,                                          // tuto de première ouverture terminé
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
@@ -217,6 +218,7 @@ function sanitize(o) {
   // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
   if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
   else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
+  s.tuto = o.tuto ? 1 : (o.profile && str(o.profile.name, 1) ? 1 : 0);   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
@@ -1454,7 +1456,7 @@ const installed = () => matchMedia('(display-mode: standalone), (display-mode: f
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let installEvt = null;                         // Chrome / Edge / Android : invite d'installation native
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-window.addEventListener('appinstalled', () => { installEvt = null; if ($('#dlgAsk').open) $('#dlgAsk').close(); toast('bearing est sur ton écran d\'accueil'); });
+window.addEventListener('appinstalled', () => { installEvt = null; if ($('#dlgAsk').open) $('#dlgAsk').close(); if ($('#dlgTuto').open) renderTuto(); else toast('bearing est sur ton écran d\'accueil'); });
 
 const SHARE_ICO = ico('Upload', 'ico-inline');
 const PLUS_ICO = ico('Plus', 'ico-inline');
@@ -1479,6 +1481,89 @@ function askInstall() {
     ${installEvt ? '<button class="primary" id="installYes">ajouter</button>' : '<button class="primary" id="installOk">compris</button>'}
     <button class="ghost" id="askNo">plus tard</button>`;
   $('#dlgAsk').showModal();
+}
+
+/* ---- Tuto de première ouverture : des écrans qu'on fait glisser, le premier pour installer l'app ---- */
+let tutoI = 0, tutoInstalled = false;
+function tutoSlides() {
+  const inst = installed() || tutoInstalled, ios = isIOS();
+  const install = inst
+    ? `<div class="tuto-art on">${ico('Check')}</div><h2>bearing est installé</h2>
+       <p>tu l'ouvres depuis ton écran d'accueil, comme une vraie app, en plein écran.</p>`
+    : `<div class="tuto-art">${ico('Download')}</div><h2>ajoute bearing à ton écran d'accueil</h2>
+       <p>elle s'ouvrira comme une vraie app, en plein écran${ios ? ', et les rappels deviendront possibles' : ''}.</p>
+       ${installEvt ? `<button class="primary tuto-act" id="tutoInstall">${ico('Download')}ajouter à l'écran d'accueil</button>` : installSteps()}
+       ${ios ? `<p class="tuto-note">sur iPhone, l'app installée repart de zéro : ouvre-la depuis l'icône pour continuer le tuto.</p>` : ''}`;
+  const nOk = notifOn(), nCan = canNotify() && Notification.permission !== 'denied' && (!ios || installed());
+  const notif = `<div class="tuto-art ${nOk ? 'on' : ''}">${ico('Bell')}</div><h2>les rappels</h2>
+    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans l'onglet rappels.</p>
+    ${nOk ? `<p class="tuto-ok">${ico('Check', 'ico-inline')}rappels activés</p>`
+      : nCan ? `<button class="primary tuto-act" id="tutoNotif">${ico('Bell')}activer les rappels</button>`
+      : `<p class="tuto-note">${ios && !installed() ? 'possible une fois bearing ouvert depuis ton écran d’accueil.' : 'tu pourras les activer plus tard.'}</p>`}`;
+  return [
+    install,
+    `<div class="tuto-art">${ico('Tasks')}</div><h2>tes tâches</h2>
+     <p>écris une tâche et valide : elle s'ajoute à aujourd'hui. le bouton à droite règle la répétition, l'heure et la catégorie.</p>
+     <ul class="tuto-gest">
+       <li><b>appui</b><span>c'est fait</span></li>
+       <li><b>appui long</b><span>découper en étapes</span></li>
+       <li><b>glisser à gauche</b><span>supprimer</span></li>
+     </ul>`,
+    `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
+     <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
+     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${ACH.length} succès</li></ul>`,
+    `<div class="tuto-art">${ico('Lightbulb')}</div><h2>les rubriques</h2>
+     <p>des fiches de conseils de productivité qui se lisent en deux minutes, un conseil du jour, et des idées de tâches à essayer en un appui.</p>`,
+    notif,
+    `<div class="tuto-art on">${ico('Sparkles')}</div><h2>à toi de jouer</h2>
+     <p>choisis ton pseudo et ton cap. tout reste sur cet appareil, rien n'est envoyé nulle part.</p>`,
+  ];
+}
+function renderTuto() {
+  const sl = tutoSlides(), last = sl.length - 1, keep = $('#tutoTrack') ? $('#tutoTrack').scrollLeft : 0;
+  $('#tutoBody').innerHTML = `
+    <button class="tuto-skip" id="tutoSkip">passer</button>
+    <div class="tuto-track" id="tutoTrack">${sl.map((h, i) => `<section class="tuto-slide" aria-label="${i + 1} sur ${sl.length}"><div class="tuto-in">${h}</div></section>`).join('')}</div>
+    <div class="tuto-foot">
+      <div class="tuto-dots">${sl.map((_, i) => `<i data-go="${i}"></i>`).join('')}</div>
+      <button class="primary" id="tutoNext"></button>
+    </div>`;
+  const tr = $('#tutoTrack');
+  tr.scrollLeft = keep;
+  const sync = () => {
+    tutoI = clamp(Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)), 0, last);
+    $('#tutoBody').querySelectorAll('.tuto-dots i').forEach((d, i) => d.classList.toggle('on', i === tutoI));
+    $('#tutoNext').textContent = tutoI === last ? 'créer mon profil' : tutoI === 0 && !installed() && !tutoInstalled ? 'plus tard' : 'suivant';
+    $('#tutoSkip').hidden = tutoI === last;
+  };
+  tr.addEventListener('scroll', sync, { passive: true });
+  sync();
+}
+const tutoGo = i => { const tr = $('#tutoTrack'); tr.scrollTo({ left: i * tr.clientWidth, behavior: 'smooth' }); };
+function openTuto() {
+  tutoI = 0; renderTuto();
+  $('#dlgTuto').showModal();
+  if (document.activeElement) document.activeElement.blur();      // pas de contour de focus sur « passer » à l'ouverture
+}
+function bindTuto() {
+  const dlg = $('#dlgTuto');
+  $('#tutoBody').addEventListener('click', async e => {
+    const go = e.target.closest('[data-go]');
+    if (go) tutoGo(+go.dataset.go);
+    else if (e.target.closest('#tutoSkip')) dlg.close();
+    else if (e.target.closest('#tutoNext')) { if (tutoI >= tutoSlides().length - 1) dlg.close(); else tutoGo(tutoI + 1); haptic('tick'); }
+    else if (e.target.closest('#tutoInstall')) {
+      const ev = installEvt; if (!ev) return;
+      ev.prompt();
+      try { const r = await ev.userChoice; if (r && r.outcome === 'accepted') { installEvt = null; tutoInstalled = true; renderTuto(); haptic('success'); } } catch {}
+    }
+    else if (e.target.closest('#tutoNotif')) { await setNotif(true, { loud: true }); renderTuto(); if (notifOn()) haptic('success'); }
+  });
+  addEventListener('resize', () => { if (dlg.open) tutoGo(tutoI); });
+  dlg.addEventListener('close', () => {
+    S.tuto = 1; save();
+    if (!S.profile.name) openProfile(true);
+  });
 }
 
 // À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
@@ -1555,7 +1640,7 @@ function bindData() {
   $('#importBtn').onclick = () => $('#fileImport').click();
   $('#resetBtn').onclick = () => {
     if (!confirm('Effacer définitivement toutes tes données ?')) return;
-    localStorage.removeItem(KEY); S = fresh(); view = today(); save(); setTab('home'); render(); openProfile(true);
+    localStorage.removeItem(KEY); S = fresh(); S.tuto = 1; view = today(); save(); setTab('home'); render(); openProfile(true);
   };
   $('#fileImport').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
@@ -1661,7 +1746,7 @@ function init() {
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
-  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips();
+  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 
@@ -1683,7 +1768,10 @@ function init() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
   // Le petit délai laisse à Chrome le temps d'envoyer « beforeinstallprompt » (bouton « ajouter » en un clic).
-  if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
+  // Première ouverture : le tuto (installation, puis découverte), et le profil à la fin. Il couvre déjà l'installation
+  // et les rappels : pas de proposition en plus cette fois-ci.
+  if (!S.tuto) openTuto();
+  else if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
   else setTimeout(askOnOpen, 1200);
 }
 
