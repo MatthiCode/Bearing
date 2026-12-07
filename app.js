@@ -242,7 +242,7 @@ const useSwitch = () => IOS && !CAN_VIBRATE && S.settings.haptics;
 const hx = () => useSwitch() ? '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">' : '';
 const haptic = kind => {
   if (!CAN_VIBRATE || !S.settings.haptics) return;
-  const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40] };
+  const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40], nope: [30, 60, 30] };
   try { navigator.vibrate(P[kind] || P.tick); } catch {}
 };
 // Interrupteurs invisibles des boutons statiques (flamme, cloche, options).
@@ -259,7 +259,7 @@ function save() {
   S.rewards = S.rewards.filter(r => !r.claimed || r.date === today());   // l'historique réclamé n'a plus besoin d'être gardé
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch {
-    if (!warnedStorage) { warnedStorage = true; toast('stockage plein : exporte tes données'); }
+    if (!warnedStorage) { warnedStorage = true; nope('stockage plein : exporte tes données'); }
   }
   syncMetaSoon();
 }
@@ -542,13 +542,21 @@ function render() { renderProfile(); renderStats(); renderHarvest(); renderList(
 
 /* ============================== Toast & effets ============================== */
 let toastT;
-function toast(msg, label, fn, ms = 3600) {
+function toast(msg, label, fn, ms = 3600, no = false) {
   const t = $('#toast');
-  t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  t.classList.toggle('no', no);
+  t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
   t.classList.add('show');
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// Action impossible : seule touche de couleur de l'app, un peu de rouge (croix dans le message, élément qui secoue).
+function nope(msg, el) {
+  toast(msg, null, null, 3600, true);
+  haptic('nope');
+  if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 700); }
 }
 
 function burst(x, y, n = 10) {
@@ -584,14 +592,14 @@ function cheerAfter(litBefore, ds) {
 }
 
 /* ============================== Actions sur les tâches ============================== */
-function guardToday() {
+function guardToday(el) {
   if (view === today()) return true;
-  toast('tu peux cocher uniquement le jour même');
+  nope('tu peux cocher uniquement le jour même', el);
   return false;
 }
 
 function toggleTask(id) {
-  const t = task(id); if (!t || !guardToday()) return;
+  const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] .main-row`))) return;
   const ds = today(), lit = S.log[ds] > 0, target = $(`.task[data-id="${CSS.escape(id)}"] .title`);
   const completing = !t.done[ds];
   if (completing) {
@@ -606,7 +614,7 @@ function toggleTask(id) {
 }
 
 function toggleSub(id, sid) {
-  const t = task(id); if (!t || !guardToday()) return;
+  const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] li.sub[data-sub="${CSS.escape(sid)}"]`))) return;
   const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
@@ -1049,7 +1057,7 @@ function loadImg(url) {
 
 async function openCrop(key, url) {
   let img;
-  try { img = await loadImg(url); } catch { toast('image illisible, essaie un autre fichier'); return; }
+  try { img = await loadImg(url); } catch { nope('image illisible, essaie un autre fichier'); return; }
   const [W, H] = IMG_OUT[key];
   crop = { key, url, img, W, H, z: 1, x: 0, y: 0 };
   $('#cropTitle').textContent = key === 'avatar' ? 'recadre ta photo' : 'recadre ta bannière';
@@ -1133,7 +1141,7 @@ function bindProfile() {
     const f = input.files[0]; input.value = '';
     if (!f) return;
     // On garde une copie réduite (2 000 px max) de l'original pour pouvoir recadrer à nouveau sans perte.
-    try { openCrop(key, await shrink(f, 2000)); } catch { toast('image illisible, essaie un autre fichier'); }
+    try { openCrop(key, await shrink(f, 2000)); } catch { nope('image illisible, essaie un autre fichier'); }
   });
   pick($('#fileAvatar'), 'avatar');
   pick($('#fileBanner'), 'banner');
@@ -1430,10 +1438,10 @@ function scheduleReminders() {
 
 async function setNotif(on, opts = {}) {
   if (on) {
-    if (!canNotify()) { toast('notifications indisponibles sur cet appareil'); return; }
+    if (!canNotify()) { nope('notifications indisponibles sur cet appareil'); return; }
     let p = Notification.permission;
     if (p === 'default') p = await Notification.requestPermission();
-    if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); toast('notifications refusées'); return; }
+    if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); nope('notifications refusées'); return; }
     S.settings.notif = true; registerPeriodic(true);
     if (opts.loud) S.settings.level = 'loud';
   } else { S.settings.notif = false; registerPeriodic(false); }
@@ -1524,7 +1532,7 @@ function bindNotif() {
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
     else if (e.target.closest('#testNotif')) {
       const msg = R.preview(buildMeta(), new Date());
-      try { await showNotif(msg); toast('notification envoyée'); } catch { toast("impossible d'afficher la notification"); }
+      try { await showNotif(msg); toast('notification envoyée'); } catch { nope("impossible d'afficher la notification"); }
     }
   });
   body.addEventListener('change', e => {
@@ -1557,7 +1565,7 @@ function bindData() {
       if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
       S = data; checkAchv(); save(); view = today(); render(); scheduleReminders();
       toast('sauvegarde importée');
-    } catch { toast('fichier invalide'); }
+    } catch { nope('fichier invalide'); }
   });
 }
 
@@ -1605,7 +1613,7 @@ function bindNav() {
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   const replayStreak = () => {
     const cur = currentStreak();
-    if (!(S.log[today()] > 0)) { toast(cur ? 'coche une tâche aujourd’hui pour faire grimper ta série' : 'coche une tâche pour allumer la flamme'); return; }
+    if (!(S.log[today()] > 0)) { nope(cur ? 'coche une tâche aujourd’hui pour faire grimper ta série' : 'coche une tâche pour allumer la flamme', $('#statStreak')); return; }
     showStreakUp(cur - 1, cur);
   };
   $('#statStreak').onclick = replayStreak;
