@@ -4,6 +4,7 @@
 
 /* ============================== Constantes ============================== */
 const R = self.BearingReminders;
+const ico = self.ico;              // icônes Papicons (icons.js)
 const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour compartimenter une tâche
@@ -349,7 +350,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
       <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
-    <button class="trash" data-del aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
+    <button class="trash" data-del aria-label="Supprimer">${ico('Trash')}</button>
     <div class="card ${done ? 'done' : ''}">
       <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
         <div class="txt"><div class="title">${esc(t.title)}</div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
@@ -391,9 +392,9 @@ function renderCal(dir = 0) {
   }
   $('#calBody').innerHTML = `
     <div class="cal-head">
-      <button class="cal-nav" data-nav="-1" aria-label="Mois précédent"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="cal-nav" data-nav="-1" aria-label="Mois précédent">${ico('ChevronLeft')}</button>
       <h2>${title}</h2>
-      <button class="cal-nav" data-nav="1" aria-label="Mois suivant"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="cal-nav" data-nav="1" aria-label="Mois suivant">${ico('ChevronRight')}</button>
     </div>
     <div class="cal-week">${DAY_ORDER.map(d => `<span>${DAY_INITIAL[d]}</span>`).join('')}</div>
     <div class="cal-grid ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}">${cells}</div>
@@ -937,7 +938,7 @@ function renderTaskDlg(focusSub) {
     <p class="sub">découpe la tâche en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
     <div class="sub-edit"><span class="sec">étapes</span>
-      ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}
+      ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}
     </div>
     <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
     ${suggHtml(t)}
@@ -950,7 +951,7 @@ function suggHtml(t) {
   const list = self.BearingSteps ? BearingSteps.suggest(t.title, t.subs.map(s => s.title)) : [];
   if (!list.length || t.subs.length >= 12) return '';
   return `<div class="sugg"><div class="sugg-head"><span class="sec">suggestions</span>${list.length > 1 ? '<button class="sugg-all" id="suggAll">tout ajouter</button>' : ''}</div>
-    <div class="sugg-list">${list.map(s => `<button class="sugg-chip" data-sugg="${esc(s)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${esc(s)}</button>`).join('')}</div></div>`;
+    <div class="sugg-list">${list.map(s => `<button class="sugg-chip" data-sugg="${esc(s)}">${ico('Add')}${esc(s)}</button>`).join('')}</div></div>`;
 }
 function addSubs(t, titles) {
   titles.forEach(title => t.subs.push({ id: uid(), title: title.slice(0, 100) }));
@@ -1019,7 +1020,7 @@ function showStreakUp(prev, n) {
     : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
   const body = $('#streakBody');
   body.innerHTML = `
-    <div class="su-flame"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg></div>
+    <div class="su-flame">${ico('Flame')}</div>
     <div class="su-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span><i class="su-plus">+1</i></div>
     <p class="su-label">${plural(n, 'jour de série', 'jours de série')}</p>
     <p class="su-msg">${esc(msg)}</p>
@@ -1110,7 +1111,7 @@ function openAchv() {
       const bar = !on && a.goal > 1 && cur > 0 ? `<div class="a-bar"><i style="width:${cur / a.goal * 100}%"></i></div>` : '';
       const meta = on ? fmtDay(on) : a.goal > 1 ? `${cur.toLocaleString('fr-FR')}/${a.goal.toLocaleString('fr-FR')}` : '';
       return `<div class="achv ${on ? 'on' : ''}">
-        <span class="a-ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="a-ico">${ico('Check')}</span>
         <div class="a-txt"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${bar}</div>
         <span class="a-meta">${meta}</span></div>`;
     }).join('') + '</div>';
@@ -1200,8 +1201,8 @@ let installEvt = null;                         // Chrome / Edge / Android : invi
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 window.addEventListener('appinstalled', () => { installEvt = null; if ($('#dlgAsk').open) $('#dlgAsk').close(); toast('bearing est sur ton écran d\'accueil'); });
 
-const SHARE_ICO = '<svg class="ico-inline" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 00-1 1v8a1 1 0 001 1h14a1 1 0 001-1v-8a1 1 0 00-1-1h-1"/></svg>';
-const PLUS_ICO = '<svg class="ico-inline" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const SHARE_ICO = ico('Upload', 'ico-inline');
+const PLUS_ICO = ico('Plus', 'ico-inline');
 
 function installSteps() {
   if (isIOS()) return `<ol class="steps">
@@ -1216,7 +1217,7 @@ function installSteps() {
 function askInstall() {
   if (document.querySelector('dialog[open]')) return;
   $('#askBody').innerHTML = `
-    <div class="big"><svg class="ico-big" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></div>
+    <div class="big">${ico('Download', 'ico-big')}</div>
     <h3>ajoute bearing</h3>
     <p>sur ton écran d'accueil : elle s'ouvre comme une vraie app, en plein écran${isIOS() ? ', et les rappels deviennent possibles' : ''}.</p>
     ${installEvt ? '' : installSteps()}
@@ -1235,7 +1236,7 @@ function askNotif() {
   if (!canNotify() || notifOn() || Notification.permission === 'denied') return;
   if (document.querySelector('dialog[open]')) return;
   $('#askBody').innerHTML = `
-    <div class="big">!</div><h3>on te rappelle ?</h3>
+    <div class="big">${ico('Bell', 'ico-big')}</div><h3>on te rappelle ?</h3>
     <p>${S.profile.name && S.profile.name !== 'Voyageur' ? esc(S.profile.name) + ', des' : 'Des'} rappels pour garder ton cap et ta série. Un seul clic : tout est réglé au maximum.</p>
     <button class="primary" id="askYes">activer</button>
     <button class="ghost" id="askNo">pas maintenant</button>`;

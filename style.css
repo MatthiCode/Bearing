@@ -26,6 +26,8 @@ body.panel-open { overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* Icônes Papicons (icons.js) : pleines, couleur du texte. */
+svg.pi { fill: currentColor; stroke: none; }
 small { color: var(--muted); }
 :focus-visible { outline: 1px solid #888; outline-offset: 3px; border-radius: 4px; }
 [hidden] { display: none !important; }
@@ -180,7 +182,7 @@ small { color: var(--muted); }
 .stat span { font-size: .8rem; color: var(--muted); }
 .stat .num { display: flex; align-items: center; gap: .4rem; }
 .stat .flame { width: 1.3rem; height: 1.3rem; color: var(--muted); transition: all .3s; }
-.stat.lit .flame { color: #fff; fill: rgba(255, 255, 255, .18); filter: drop-shadow(0 0 .35rem rgba(255, 255, 255, .45)); }
+.stat.lit .flame { color: #fff; filter: drop-shadow(0 0 .35rem rgba(255, 255, 255, .45)); }
 .tracker { margin-top: 2.4rem; }
 .tracker-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .9rem; }
 .tracker-head b { font-weight: 300; font-size: 1.05rem; }
@@ -206,10 +208,11 @@ small { color: var(--muted); }
 
 /* Succès */
 .achv-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 2.4rem; padding: 1rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 1.05rem; }
-.achv-row b { font-weight: 300; }
+.achv-row b { font-weight: 300; display: inline-flex; align-items: center; gap: .55rem; }
+.achv-row b svg { width: 1.1rem; height: 1.1rem; color: var(--soft); }
 .achv-row span { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); }
 .achv-row small { font-variant-numeric: tabular-nums; }
-.achv-row svg { width: 1rem; height: 1rem; }
+.achv-row span svg { width: 1rem; height: 1rem; }
 .achv-row:hover span { color: var(--text); }
 #achvBody .xp-track { flex: none; }
 .achv-list { display: flex; flex-direction: column; margin-top: -.5rem; }
@@ -255,7 +258,7 @@ small { color: var(--muted); }
 .fab svg { width: 1.3rem; height: 1.3rem; }
 .fab b { font-size: .65rem; font-weight: 500; line-height: 1; margin-top: .1rem; font-variant-numeric: tabular-nums; }
 .fab.lit { color: #fff; }
-.fab.lit svg { fill: rgba(255, 255, 255, .18); }
+.fab.lit svg { filter: drop-shadow(0 0 .3rem rgba(255, 255, 255, .45)); }
 .fab.on { color: #fff; }
 
 /* ---------- Feuilles / dialogues ---------- */
@@ -354,8 +357,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 /* Popup « série +1 » : la flamme s'allume, le chiffre bascule de n-1 à n, un +1 s'envole. */
 .streak-up .pop-body { gap: .35rem; padding-top: 2.2rem; }
 .su-flame { width: 4.6rem; height: 4.6rem; display: grid; place-items: center; }
-.su-flame svg { width: 100%; height: 100%; fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; transition: all .5s var(--ease); }
-.go .su-flame svg { stroke: #fff; fill: rgba(255, 255, 255, .16); filter: drop-shadow(0 0 .9rem rgba(255, 255, 255, .55)); animation: su-flame 1.6s ease-in-out .2s infinite; transform-origin: 50% 90%; }
+.su-flame svg { width: 100%; height: 100%; color: #2c2c2e; transition: all .5s var(--ease); }
+.go .su-flame svg { color: #fff; filter: drop-shadow(0 0 .9rem rgba(255, 255, 255, .55)); animation: su-flame 1.6s ease-in-out .2s infinite; transform-origin: 50% 90%; }
 @keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.06, 1.1) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
 .su-count { position: relative; height: 4.2rem; line-height: 4.2rem; }
 .su-roll { display: block; height: 4.2rem; overflow: hidden; }
@@ -370,12 +373,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 @media (prefers-reduced-motion: reduce) { .go .su-flame svg, .su-roll b, .go .su-plus { animation: none; transition: none; } }
 
 /* Invitation « ajoute bearing à ton écran d'accueil » */
-.pop-body .ico-big { width: 1.9rem; height: 1.9rem; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.pop-body .ico-big { width: 1.8rem; height: 1.8rem; color: #fff; }
 .steps { margin: .5rem 0 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: .55rem; text-align: left; width: 100%; font-size: .9rem; color: var(--soft); }
 .steps li { counter-increment: s; display: block; padding-left: 1.9rem; position: relative; line-height: 1.45; }
 .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: .72rem; color: #fff; }
 .steps b { color: #fff; font-weight: 500; }
-.ico-inline { display: inline-block; vertical-align: -.18rem; margin: 0 .1rem; width: 1.05rem; height: 1.05rem; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ico-inline { display: inline-block; vertical-align: -.18rem; margin: 0 .1rem; width: 1.05rem; height: 1.05rem; color: #fff; }
 
 /* Recadrage photo / bannière */
 .crop-frame { position: relative; overflow: hidden; width: 100%; flex: none; border-radius: 1rem; background: #111; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -386,7 +389,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .crop-frame img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
 .crop-hint { text-align: center; font-size: .8rem; margin-top: -.4rem; }
 .crop-zoom { display: flex; align-items: center; gap: .7rem; }
-.crop-zoom svg { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
+.crop-zoom svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--muted); }
 .crop-zoom input { flex: 1; min-width: 0; accent-color: #fff; height: 1.6rem; }
 .crop-actions { display: flex; align-items: center; gap: .8rem; }
 
@@ -395,7 +398,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .cal-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .cal-head h2 { font-size: 1.35rem; text-transform: lowercase; }
 .cal-nav { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
-.cal-nav svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cal-nav svg { width: 1.1rem; height: 1.1rem; color: #fff; }
 .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
 .cal-week span { text-align: center; font-size: .75rem; color: var(--muted); padding-bottom: .2rem; }
 .cal-grid button { position: relative; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1rem; transition: background .2s; }

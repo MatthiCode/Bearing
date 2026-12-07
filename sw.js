@@ -2,10 +2,10 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v14';
+const VERSION = 'bearing-v15';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'reminders.js', 'steps.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -45,6 +45,10 @@ Pour des rappels à l'heure exacte partout, il faut un service de push côté se
 
 Pour l'essayer en local : `python3 -m http.server` puis http://localhost:8000.
 
+## Icônes
+
+Icônes [Papicons](https://icons.papillon.bzh) (paquet npm `@getpapillon/papicons`), dessinées par Tom Things pour Papillon, sous licence MIT © 2025 Association Papillon. Seules les icônes utilisées sont reprises, dans `icons.js` (avec la licence). La flamme de série est propre à Bearing : Papicons n'en a pas.
+
 ## Tes données
 
 Elles ne quittent jamais l'appareil. Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.

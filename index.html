@@ -30,7 +30,7 @@
     <p class="hello" id="hello"></p>
 
     <button class="goal-line" id="goal">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>
+      <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.418 0 8 3 8 8.389 0 4.159-4.765 8.219-6.94 9.855a1.75 1.75 0 0 1-2.12 0C8.765 19.608 4 15.548 4 11.39 4 5.999 7.582 3 12 3m0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6" fill-rule="evenodd" clip-rule="evenodd"/></svg>
       <span id="goalText">définis ton cap</span>
     </button>
 
@@ -38,7 +38,7 @@
       <button class="back-today" id="backToday" hidden>aujourd'hui</button>
       <button class="date" id="dateBtn" aria-label="Choisir le jour" aria-haspopup="dialog">
         <span id="dateLabel"></span>
-        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.56 10.196a1.5 1.5 0 0 0-2.12-2.12l-5.304 5.303-5.303-5.304a1.5 1.5 0 0 0-2.121 2.121l6.363 6.365a1.5 1.5 0 0 0 2.122 0z"/></svg>
       </button>
     </div>
 
@@ -46,7 +46,7 @@
       <form class="add-row" id="addForm" autocomplete="off">
         <input id="addInput" type="text" maxlength="120" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="écrivez votre tâche ici">
         <button class="opt-btn" id="optBtn" type="button" aria-label="Fréquence, heure et jour" aria-expanded="false">
-          <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg>
+          <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.125C3 4.399 4.4 3 6.125 3h11.75C19.601 3 21 4.4 21 6.125 21 7.161 20.16 8 19.125 8H4.875A1.875 1.875 0 0 1 3 6.125M18.174 10.005a3 3 0 0 1 2.821 2.821c.003.048.002.101.002.174H17a4 4 0 0 0-4 4v3.99c-.373.009-.804.01-1.313.01h-2.4c-2.133 0-3.2 0-4.022-.396a4 4 0 0 1-1.869-1.869C3 17.913 3 16.846 3 14.714c0-1.6 0-2.399.297-3.016a3 3 0 0 1 1.401-1.401C5.315 10 6.115 10 7.714 10h10.065c.205 0 .308 0 .395.005"/><path d="M17 15h3.64c-.181.397-.426.766-.73 1.089-.04.042-.083.084-.168.169l-2.4 2.4c-1.087 1.087-1.665 1.66-2.342 1.978V17a2 2 0 0 1 1.796-1.99z"/></svg>
         </button>
       </form>
       <div class="opts" id="addOpts"></div>
@@ -60,7 +60,7 @@
   <!-- Progression : plein écran sur téléphone, colonne fixe sur grand écran -->
   <aside class="panel" id="panel" aria-label="Progression">
     <button class="panel-close" id="panelClose" aria-label="Fermer">
-      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.958 3.958c.53 0 1.059.23 1.456.628.397.397.628.926.628 1.456s-.23 1.02-.628 1.372l-.317.282L14.253 12l4.844 4.304.317.282c.397.353.628.841.628 1.372 0 .53-.23 1.059-.628 1.456-.397.397-.926.628-1.456.628s-1.02-.23-1.372-.628l-.282-.317L12 14.253l-4.304 4.844-.282.317a1.82 1.82 0 0 1-1.372.628c-.53 0-1.059-.23-1.456-.628-.398-.397-.628-.926-.628-1.456s.23-1.02.628-1.372l.317-.282L9.746 12 4.903 7.696l-.317-.282a1.82 1.82 0 0 1-.628-1.372c0-.53.23-1.059.628-1.456.397-.398.926-.628 1.456-.628s1.02.23 1.372.628l.282.317L12 9.746l4.304-4.843.282-.317a1.82 1.82 0 0 1 1.372-.628"/></svg>
     </button>
     <div class="panel-inner">
       <div class="p-banner" id="banner"></div>
@@ -79,7 +79,7 @@
       <section class="stats" aria-label="Statistiques">
         <div class="stat" id="statStreak">
           <div class="num">
-            <svg class="flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+            <svg class="pi flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
             <b id="streakNow">0</b>
           </div>
           <span id="streakLabel">série</span>
@@ -89,8 +89,8 @@
       </section>
 
       <button class="achv-row" id="achvBtn" aria-label="Succès">
-        <b>succès</b>
-        <span><small id="achvCount">0/0</small><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+        <b><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.635 18.143c.754 0 1.365.61 1.365 1.364 0 .658-.469 1.218-1.122 1.3a49 49 0 0 1-5.878.336c-2.659 0-4.704-.19-5.879-.337-.652-.08-1.12-.64-1.12-1.299 0-.753.61-1.364 1.364-1.364zM11.126 3.717a1 1 0 0 1 1.748 0l3.335 6.002a1 1 0 0 0 1.702.075l1.551-2.295c.6-.888 1.987-.34 1.817.718l-1.008 6.245a2 2 0 0 1-1.974 1.681H5.703a2 2 0 0 1-1.974-1.681L2.722 8.217C2.552 7.16 3.938 6.611 4.537 7.5l1.551 2.295a1 1 0 0 0 1.703-.075l3.335-6.002z"/></svg>succès</b>
+        <span><small id="achvCount">0/0</small><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.56 4.44a1.5 1.5 0 1 0-2.12 2.12l5.303 5.304-5.304 5.303a1.5 1.5 0 0 0 2.121 2.121l6.365-6.363a1.5 1.5 0 0 0 0-2.122z"/></svg></span>
       </button>
 
       <section class="tracker">
@@ -114,11 +114,11 @@
 <!-- Boutons flottants -->
 <nav class="fabs">
   <button class="fab" id="fabStats" aria-label="Progression">
-    <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
     <b id="fabNum">0</b>
   </button>
   <button class="fab" id="fabBell" aria-label="Rappels">
-    <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg>
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.538 0 4.816 1.606 5.348 4.087.153.714.296 1.483.409 2.275.192 1.348 1.113 2.461 2.025 3.472C21.057 14.245 19.458 16 17.556 16H6.444c-1.902 0-3.502-1.755-2.227-3.166.913-1.01 1.833-2.124 2.025-3.471.113-.792.256-1.56.41-2.275C7.182 4.607 9.461 3 12 3M12.97 17.753c.926-.001 1.388-.002 1.662.56.275.564.083.808-.3 1.296a2.97 2.97 0 0 1-2.341 1.141c-.952 0-1.8-.445-2.348-1.14-.382-.483-.573-.725-.3-1.288s.733-.565 1.655-.566z"/></svg>
   </button>
 </nav>
 
@@ -155,9 +155,9 @@
     <div class="crop-frame" id="cropFrame"><img id="cropImg" alt="" draggable="false"></div>
     <p class="note crop-hint">glisse pour déplacer · pince ou utilise le curseur pour zoomer</p>
     <div class="crop-zoom">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M8.5 11h5M20 20l-4.5-4.5"/></svg>
+      <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m-4 8a1 1 0 1 0 0 2h7.965l.101-.004a1.001 1.001 0 0 0 0-1.99L15.965 11z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
       <input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1" aria-label="Zoom">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M8.5 11h5M11 8.5v5M20 20l-4.5-4.5"/></svg>
+      <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.414 10.515c.375.374.586.916.586 1.485s-.21 1.112-.585 1.486a1.8 1.8 0 0 1-1.415.515l-.35-.025-5.035-.36.36 5.035.026.349c.038.53-.14 1.04-.515 1.415-.374.375-.917.585-1.486.585s-1.111-.211-1.485-.586A1.79 1.79 0 0 1 10 19.001l.026-.35.36-5.036-5.037.36L5 14a1.79 1.79 0 0 1-1.413-.515C3.21 13.111 3 12.57 3 12s.21-1.112.585-1.486A1.8 1.8 0 0 1 5 10l.35.024 5.034.36L10 5c-.039-.53.138-1.04.514-1.415C10.888 3.21 11.431 3 12 3s1.111.211 1.485.586c.376.375.553.883.515 1.413l-.026.35-.359 5.036 5.036-.36L19 10a1.79 1.79 0 0 1 1.413.515"/></svg>
     </div>
     <div class="row-end">
       <button type="button" class="ghost" id="cropOther">autre image</button>
@@ -185,6 +185,7 @@
 
 <input type="file" id="fileImport" accept="application/json,.json" hidden>
 
+<script src="icons.js"></script>
 <script src="reminders.js"></script>
 <script src="steps.js"></script>
 <script src="app.js"></script>
