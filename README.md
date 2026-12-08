@@ -58,3 +58,7 @@ Icônes [Papicons](https://icons.papillon.bzh) (paquet npm `@getpapillon/papicon
 ## Tes données
 
 Elles ne quittent jamais l'appareil. Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.
+
+## Police
+
+L'app utilise **Collab Sans** (Yugal, d'après Inter de Rasmus Andersson — https://github.com/yugalone/collab-sans), sous licence SIL Open Font License 1.1 (`fonts/OFL.txt`). Les fichiers d'origine sont repris tels quels, pour les graisses utilisées (200 à 700), et gardés hors ligne par le service worker.

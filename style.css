@@ -17,10 +17,19 @@
   --gap: .2rem;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Police : Collab Sans (Yugal, d'après Inter de Rasmus Andersson), SIL Open Font License 1.1 — voir fonts/OFL.txt.
+   Fichiers d'origine, non modifiés ; seules les graisses utilisées par l'app sont reprises. */
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 200; font-display: swap; src: url('fonts/CollabSans-ExtraLight.woff2') format('woff2'); }
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 300; font-display: swap; src: url('fonts/CollabSans-Light.woff2') format('woff2'); }
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/CollabSans-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/CollabSans-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/CollabSans-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/CollabSans-Bold.woff2') format('woff2'); }
+
 html { background: var(--bg); font-size: clamp(16px, 11px + 1.1vw, 20px); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 300 1rem/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+  font: 300 1rem/1.4 "Collab Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
   -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
 }
 body.panel-open { overflow: hidden; }

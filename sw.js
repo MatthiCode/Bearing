@@ -2,11 +2,12 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v31';
+const VERSION = 'bearing-v32';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  ...['ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold'].map(w => `fonts/CollabSans-${w}.woff2`)];
 
 self.addEventListener('install', e => {
   // cache: 'reload' : on ne précharge jamais une version périmée gardée par le cache HTTP de GitHub Pages.
