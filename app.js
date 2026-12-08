@@ -7,7 +7,7 @@ const R = self.BearingReminders;
 const ico = self.ico;              // icônes Papicons (icons.js)
 const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
-const LONG_PRESS_MS = 520;     // durée d'appui pour compartimenter une tâche
+const LONG_PRESS_MS = 520;     // durée d'appui pour ouvrir la fiche d'une tâche
 const XP_TASK = 20, XP_SUB = 5;
 const streakBonus = n => Math.min(5 * n, 50);
 
@@ -552,6 +552,9 @@ function toast(msg, label, fn, ms = 3600, no = false) {
   t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
   t.classList.add('show');
+  if (POP && document.querySelector('dialog[open]')) {          // au-dessus d'une fiche ouverte (couche supérieure)
+    try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch {}
+  }
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('show'), ms);
 }
@@ -647,17 +650,23 @@ function deleteTask(id) {
 const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null });   // cat null = devinée d'après le titre
 let draft = newDraft();
 
-function renderOpts() {
-  const d = draft, prevCat = catScroll($('#addOpts'));
+// Lignes « répéter / heure / quand », partagées par la zone d'écriture et la fiche d'une tâche.
+// p : préfixe des identifiants (opt = création, tw = modification) ; min : première date proposée.
+function whenRows(d, p, min) {
+  const dateIn = `<input type="date" id="${p}Date" value="${d.date}" min="${min}" aria-label="Jour">`;
   let when;
-  if (d.freq === 'once') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour">`;
-  else if (d.freq === 'monthly') when = `<input type="date" id="optDate" value="${d.date}" min="${today()}" aria-label="Jour"><span class="opt-note">chaque ${parse(d.date).getDate()} du mois</span>`;
+  if (d.freq === 'once') when = dateIn;
+  else if (d.freq === 'monthly') when = `${dateIn}<span class="opt-note">chaque ${parse(d.date).getDate()} du mois</span>`;
   else if (d.freq === 'daily') when = '<span class="opt-note">tous les jours</span>';
   else when = `<div class="days">${DAY_ORDER.map(n => `<button type="button" data-day="${n}" class="${d.days.includes(n) ? 'on' : ''}" aria-pressed="${d.days.includes(n)}" aria-label="${DAY_SHORT[n]}">${DAY_INITIAL[n]}</button>`).join('')}</div>`;
-  $('#addOpts').innerHTML = `<div class="opts-inner">
-    <div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="opt-row"><label class="lbl" for="optTime">heure</label><input type="time" id="optTime" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
-    <div class="opt-row"><span class="lbl">quand</span>${when}</div>
+  return `<div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="opt-row"><label class="lbl" for="${p}Time">heure</label><input type="time" id="${p}Time" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
+    <div class="opt-row"><span class="lbl">quand</span>${when}</div>`;
+}
+
+function renderOpts() {
+  const d = draft, prevCat = catScroll($('#addOpts'));
+  $('#addOpts').innerHTML = `<div class="opts-inner">${whenRows(d, 'opt', today())}
     <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
   $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today() || d.cat !== null);
   placeCat($('#addOpts'), prevCat);
@@ -1162,7 +1171,7 @@ function bindProfile() {
   $('#goal').onclick = () => openProfile(false, '#fGoal');
 }
 
-// ---- Édition / compartimentation d'une tâche
+// ---- Modification d'une tâche : titre, répétition, jour, heure, catégorie, étapes
 let editing = null;
 function openTask(id) {
   const d = $('#dlgTask');
@@ -1177,9 +1186,10 @@ function renderTaskDlg(focusSub) {
   if (!t) { $('#dlgTask').close(); return; }
   const prevCat = catScroll($('#taskBody'));
   $('#taskBody').innerHTML = `
-    <h2>compartimenter</h2>
-    <p class="sub">découpe la tâche en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
+    <h2>modifier la tâche</h2>
+    <p class="sub">change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <div class="t-when" id="tWhen">${whenHtml(t)}</div>
     <div class="field"><span>catégorie</span>${catPicker(t.cat, false)}</div>
     <div class="sub-edit"><span class="sec">étapes</span>
       ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}
@@ -1189,6 +1199,40 @@ function renderTaskDlg(focusSub) {
     <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   placeCat($('#taskBody'), prevCat);
   if (focusSub) $('#subInput').focus();
+}
+
+// Répétition, jour et heure d'une tâche existante. Tout s'applique tout de suite, comme la catégorie.
+function nextOn(t) {
+  let d = today(), k = 0;
+  while (!occursOn(t, d) && k++ < 400) d = addDays(d, 1);
+  return k > 400 ? '' : d;
+}
+function whenHtml(t) {
+  const td = today(), nx = nextOn(t);
+  const lbl = !nx ? '' : nx === td ? 'aujourd’hui' : nx === addDays(td, 1) ? 'demain' : 'le ' + fmtDay(nx);
+  const note = t.freq === 'once' && t.date < td ? `prévue le ${fmtDay(t.date)}, déjà passée`
+    : lbl ? (t.freq === 'once' ? `prévue ${lbl}` : `prochaine fois : ${lbl}`) : '';
+  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}`;
+}
+function renderWhen() { const t = task(editing), el = $('#tWhen'); if (t && el) el.innerHTML = whenHtml(t); }
+
+function editWhen(t, patch, el) {
+  const td = today(), n = { freq: t.freq, time: t.time, date: t.date, days: [...t.days], ...patch };
+  if ('date' in patch) {
+    const no = msg => { nope(msg, el); if (el) el.value = t.date; };   // on remet l'ancienne date sans redessiner : l'élément secoue
+    if (!isDate(n.date) || n.date === t.date) { if (el) el.value = t.date; return; }
+    if (n.date < td) return no('impossible de prévoir dans le passé');
+    if (t.freq === 'once' && t.done[t.date]) return no('déjà faite, elle reste à sa date');
+  }
+  if (patch.freq && patch.freq !== t.freq) {
+    const keep = t.date <= td && (t.freq !== 'once' || t.done[t.date]);   // garder le début pour ne pas effacer l'historique
+    if (n.freq === 'daily' || n.freq === 'weekly') n.date = keep ? t.date : td;
+    else n.date = t.date >= td || (n.freq === 'monthly' && keep) ? t.date : td;
+    n.days = n.freq === 'weekly' ? (t.days.length ? t.days : [parse(td).getDay()]) : [];
+  }
+  if (n.freq === 'weekly' && !n.days.length) return nope('garde au moins un jour', el);
+  t.freq = n.freq; t.time = n.time; t.date = n.date; t.days = n.freq === 'weekly' ? [...n.days].sort() : [];
+  haptic('tick'); save(); render(); renderWhen(); achv();
 }
 
 // Suggestions automatiques d'étapes (steps.js), d'après le titre de la tâche.
@@ -1214,6 +1258,9 @@ function bindTaskDlg() {
     save(); render(); renderTaskDlg(true); achv();
   });
   body.addEventListener('change', e => {
+    const tw = task(editing);
+    if (tw && e.target.id === 'twTime') return editWhen(tw, { time: /^\d{2}:\d{2}$/.test(e.target.value) ? e.target.value : '' });
+    if (tw && e.target.id === 'twDate') return editWhen(tw, { date: e.target.value }, e.target);
     if (e.target.id !== 'tTitle') return;
     const t = task(editing), v = e.target.value.trim();
     if (t && v) { t.title = v; save(); render(); const sg = $('.sugg', body), html = suggHtml(t); if (sg) sg.outerHTML = html || ''; else if (html) $('#subForm').insertAdjacentHTML('afterend', html); }
@@ -1223,6 +1270,10 @@ function bindTaskDlg() {
     const t = task(editing); if (!t) return;
     const rm = e.target.closest('[data-rm]');
     const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
+    const fq = e.target.closest('#tWhen [data-freq]'), dy = e.target.closest('#tWhen [data-day]');
+    if (fq) { editWhen(t, { freq: fq.dataset.freq }, fq); return; }
+    if (dy) { const k = +dy.dataset.day; editWhen(t, { days: t.days.includes(k) ? t.days.filter(x => x !== k) : [...t.days, k] }, dy); return; }
+    if (e.target.closest('#tWhen [data-clear-time]')) { editWhen(t, { time: '' }); return; }
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (sg) addSubs(t, [sg.dataset.sugg]);
