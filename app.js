@@ -589,24 +589,13 @@ function nope(msg, el) {
   if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 700); }
 }
 
-function burst(x, y, n = 10) {
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement('i'), a = i / n * Math.PI * 2, d = 26 + Math.random() * 24;
-    s.className = 'spark';
-    s.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
-    $('#fx').append(s);
-    setTimeout(() => s.remove(), 800);
-  }
-}
+// « +xp » qui s'envole au-dessus d'un élément.
 function fx(el, text) {
-  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  if (text) {
-    const f = document.createElement('div');
-    f.className = 'float'; f.textContent = text; f.style.left = x + 'px'; f.style.top = (y - 12) + 'px';
-    $('#fx').append(f);
-    setTimeout(() => f.remove(), 1200);
-  }
-  burst(x, y, text ? 14 : 8);
+  if (!text) return;
+  const r = el.getBoundingClientRect(), f = document.createElement('div');
+  f.className = 'float'; f.textContent = text; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height / 2 - 12) + 'px';
+  $('#fx').append(f);
+  setTimeout(() => f.remove(), 1200);
 }
 
 // Première action du jour : la série prend +1 → popup animée (une fois par jour).
@@ -637,14 +626,17 @@ function toggleTask(id) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
     haptic('light'); stampHour();
-    if (target) fx(target);
   } else setMain(t, ds, false);
   justId = id;
   syncStreakReward(ds); save();
   // Le trait se dessine sur la tâche, à sa place, avant qu'elle ne descende en bas de la liste.
   const card = target && target.closest('.card');
-  if (completing && card && !calm.matches) { card.classList.add('done', 'striking'); setTimeout(() => { if (card.isConnected) render(); }, 520); }
-  else render();
+  // Décocher : le trait se retire de droite à gauche et le texte se rallume, puis la tâche reprend sa place.
+  if (card && !calm.matches) {
+    card.classList.remove('striking', 'unstriking'); void card.offsetWidth;
+    card.classList.toggle('done', completing); card.classList.add(completing ? 'striking' : 'unstriking');
+    setTimeout(() => { if (card.isConnected) render(); }, completing ? 520 : 440);
+  } else render();
   achv(completing && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
@@ -1473,7 +1465,6 @@ function showRankUp(i) {
     <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
   $('#dlgRankUp').showModal();
   haptic('rank');
-  burst(innerWidth / 2, innerHeight / 2, 24);
 }
 
 // ---- Série +1
@@ -1498,8 +1489,7 @@ function showStreakUp(prev, n) {
   streakT = setTimeout(() => {                      // le chiffre bascule, puis étincelles autour du compteur
     if (!dlg.open) return;
     body.classList.add('go');
-    const r = body.querySelector('.su-count').getBoundingClientRect();
-    setTimeout(() => { burst(r.left + r.width / 2, r.top + r.height / 2, milestone ? 28 : 16); haptic('rank'); }, 450);
+    setTimeout(() => haptic('rank'), 450);
   }, 650);
 }
 
