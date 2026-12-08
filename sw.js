@@ -2,7 +2,7 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v30';
+const VERSION = 'bearing-v31';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'manifest.webmanifest',

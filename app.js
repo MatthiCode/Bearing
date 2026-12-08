@@ -205,7 +205,9 @@ function cleanTask(t) {
     subs: [], done: {}, subDone: {}, created: Number(t.created) || Date.now(),
     cat: CAT[t.cat] ? t.cat : '',
     link: cleanLink(t.link) || '',
+    skip: {},                                      // jours sautés d'une tâche récurrente (repoussée au lendemain)
   };
+  if (t.skip && typeof t.skip === 'object') for (const k in t.skip) if (isDate(k)) o.skip[k] = 1;
   if (o.freq === 'weekly' && !o.days.length) o.days = [parse(o.date).getDay()];
   (Array.isArray(t.subs) ? t.subs : []).forEach(s => { if (s && str(s.title, 1)) o.subs.push({ id: str(s.id, 32) || uid(), title: str(s.title, 100) }); });
   if (t.done && typeof t.done === 'object') for (const k in t.done) if (isDate(k)) o.done[k] = 1;
@@ -291,7 +293,7 @@ const pendingFor = id => S.rewards.filter(r => !r.claimed && r.tid === id).reduc
 const timeCmp = (a, b) => (a.time || '99:99') < (b.time || '99:99') ? -1 : (a.time || '99:99') > (b.time || '99:99') ? 1 : 0;
 
 function occursOn(t, ds) {
-  if (ds < t.date) return false;
+  if (ds < t.date || (t.skip && t.skip[ds])) return false;
   switch (t.freq) {
     case 'once': return ds === t.date;
     case 'daily': return true;
@@ -426,8 +428,13 @@ function freqLabel(t) {
   return '';
 }
 
+// À partir de 21 h, une flèche repousse à demain ce qui n'est pas fait (sauf les tâches quotidiennes : elles reviennent demain de toute façon).
+const LATE_H = 21;
+const isLate = () => new Date().getHours() >= LATE_H;
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
+  const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
+    ? `<button class="later" data-later aria-label="Repousser à demain">${ico('ArrowRight')}</button>` : '';
   const meta = [];
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
   if (t.cat) meta.push(catTag(t));
@@ -443,7 +450,7 @@ function taskHTML(t, ds, isToday, nowHM) {
     <div class="card ${done ? 'done' : ''}">
       <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
         <div class="txt"><div class="title">${esc(t.title)}</div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
-        ${xp}${hx()}
+        ${later}${xp}${hx()}
       </div>${subs}
     </div></li>`;
 }
@@ -662,6 +669,33 @@ function deleteTask(id) {
   if (li) { li.classList.add('leaving'); setTimeout(finish, 220); } else finish();
 }
 
+// Repousser à demain : une tâche ponctuelle change de date ; une tâche hebdo / mensuelle saute aujourd'hui
+// et une copie ponctuelle est prévue demain (sauf si elle revient déjà demain).
+function postpone(id) {
+  const t = task(id), td = today(), tm = addDays(td, 1), li = $(`.task[data-id="${CSS.escape(id)}"]`);
+  if (!t) return;
+  if (t.done[td]) return nope('déjà faite aujourd’hui', li);
+  let copy = null;
+  if (t.freq === 'once') t.date = tm;
+  else {
+    t.skip[td] = 1;
+    if (!occursOn(t, tm)) {
+      copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, created: Date.now() });
+      S.tasks.push(copy);
+    }
+  }
+  haptic('tick'); save();
+  const finish = () => {
+    render();
+    toast('repoussée à demain', 'annuler', () => {
+      if (t.freq === 'once') t.date = td; else delete t.skip[td];
+      if (copy) S.tasks = S.tasks.filter(x => x !== copy);
+      save(); render();
+    }, 5000);
+  };
+  if (li) { li.classList.add('leaving', 'to-right'); setTimeout(finish, 220); } else finish();
+}
+
 /* ============================== Composer ============================== */
 const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null, link: '' });   // cat null = devinée d'après le titre
 let draft = newDraft();
@@ -768,7 +802,7 @@ function bindList() {
 
   list.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest('.xp, .trash, .t-link')) return;     // le lien s'ouvre sans cocher la tâche
+    if (e.target.closest('.xp, .trash, .t-link, .later')) return;     // le lien s'ouvre sans cocher la tâche
     const card = e.target.closest('.card'); if (!card) return;
     endGesture();
     const li = card.parentElement;
@@ -834,6 +868,8 @@ function bindList() {
   list.addEventListener('click', e => {
     const del = e.target.closest('[data-del]');
     if (del) return deleteTask(del.closest('.task').dataset.id);
+    const lat = e.target.closest('[data-later]');
+    if (lat) return postpone(lat.closest('.task').dataset.id);
     if (tapped && e.target.closest('.hx')) {
       const { id, sub } = tapped; tapped = null;
       // un cran plus tard : l'interrupteur doit finir son basculement (c'est lui qui déclenche le tic) avant le re-rendu
@@ -842,7 +878,7 @@ function bindList() {
   });
   list.addEventListener('keydown', e => {
     const row = e.target.closest('.main-row');
-    if (!row || e.target.closest('.t-link')) return;
+    if (!row || e.target.closest('.t-link, .later')) return;
     const id = row.closest('.task').dataset.id;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteTask(id); }
@@ -2061,8 +2097,10 @@ function bindNav() {
   heat.addEventListener('mouseover', e => { const c = e.target.closest('[data-d]'); if (c) heatInfo(c); });
 }
 
+let lateShown = isLate();
 function checkNewDay() {
   renderHello();
+  if (isLate() !== lateShown) { lateShown = isLate(); if (view === today()) renderList(); }   // 21 h : les flèches apparaissent
   const td = today();
   if (td === curDay) return;
   if (view === curDay) view = td;

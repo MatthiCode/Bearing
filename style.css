@@ -127,6 +127,15 @@ small { color: var(--muted); }
 .card.pressing { scale: .985; opacity: .7; }
 .task.open .card { transform: translateX(-5rem); }
 .task.leaving .card { transform: translateX(-110%); opacity: 0; }
+.task.leaving.to-right .card { transform: translateX(40%); }
+/* Le soir : flèche « demain » */
+.later {
+  position: relative; z-index: 1; flex: none; width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center;
+  color: var(--soft); border: 1px solid #2e2e2e; touch-action: manipulation; transition: background .2s, transform .2s var(--ease);
+}
+.later svg { width: 1.05rem; height: 1.05rem; }
+.later:active { background: var(--surface-2); transform: translateX(.15rem); }
+.main-row .later + .xp { margin-left: -.4rem; }
 .task.enter { animation: enter .4s var(--ease); }
 @keyframes enter { from { opacity: 0; transform: translateY(-.4rem); } }
 .hx { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 0; }
