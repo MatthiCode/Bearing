@@ -572,7 +572,9 @@ let toastT;
 function toast(msg, label, fn, ms = 3600, no = false) {
   const t = $('#toast');
   t.classList.toggle('no', no);
-  t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  // Un « annuler » montre le temps qui reste : une fine barre qui se vide.
+  const undo = label === 'annuler';
+  t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}${undo ? `<i class="t-left" style="animation-duration:${ms}ms"></i>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
   t.classList.add('show');
   if (POP && document.querySelector('dialog[open]')) {          // au-dessus d'une fiche ouverte (couche supérieure)
@@ -684,11 +686,12 @@ function postpone(id) {
   haptic('tick'); save();
   const finish = () => {
     render();
-    toast('repoussée à demain', 'annuler', () => {
+    toast('repoussée à demain', 'annuler', () => {                // 3 s pour revenir en arrière
       if (t.freq === 'once') t.date = td; else delete t.skip[td];
       if (copy) S.tasks = S.tasks.filter(x => x !== copy);
-      save(); render();
-    }, 5000);
+      haptic('tick'); save(); render();
+      const back = $(`.task[data-id="${CSS.escape(id)}"]`); if (back) back.classList.add('enter');
+    }, 3000);
   };
   if (li) { li.classList.add('leaving', 'to-right'); setTimeout(finish, 220); } else finish();
 }
