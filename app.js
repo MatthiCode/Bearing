@@ -637,7 +637,7 @@ function toggleTask(id) {
   if (card && !calm.matches) {
     card.classList.remove('striking', 'unstriking'); void card.offsetWidth;
     card.classList.toggle('done', completing); card.classList.add(completing ? 'striking' : 'unstriking');
-    setTimeout(() => { if (card.isConnected) render(); }, completing ? 520 : 440);
+    setTimeout(() => { if (card.isConnected) slideRender(id); }, completing ? 520 : 440);
   } else render();
   achv(completing && cheerAfter(lit, ds) ? 4500 : 700);
 }
@@ -648,7 +648,7 @@ function toggleSub(id, sid) {
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
   haptic('tick'); if (on) stampHour();
-  syncStreakReward(ds); save(); render();
+  syncStreakReward(ds); save(); slideRender(id);
   achv(on && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
@@ -694,6 +694,40 @@ function postpone(id) {
     }, 3000);
   };
   if (li) { li.classList.add('leaving', 'to-right'); setTimeout(finish, 220); } else finish();
+}
+
+// La tâche glisse jusqu'à sa nouvelle place (les autres remontent ou descendent pour lui laisser la place),
+// avec un tic à chaque tâche qu'elle dépasse. Technique « FLIP » : on mesure avant et après le rendu, puis on anime l'écart.
+function slideRender(id) {
+  const list = $('#list'), before = new Map(), l0 = list.getBoundingClientRect().top;
+  list.querySelectorAll('.task').forEach(li => before.set(li.dataset.id, li.getBoundingClientRect()));
+  render();
+  const lis = [...list.querySelectorAll('.task')], mover = lis.find(l => l.dataset.id === id), m0 = mover && before.get(id);
+  if (calm.matches || !mover || !m0 || !mover.animate) return;
+  // Rang dans la liste avant / après (la liste entière peut aussi glisser, ex. quand la récolte d'xp apparaît au-dessus).
+  const shift = list.getBoundingClientRect().top - l0, rel = li => li.getBoundingClientRect().top - shift;
+  const dir = Math.sign(m0.top - rel(mover));
+  if (!dir) return;
+  // tâches dépassées : celles qui bougent dans l'autre sens dans la liste
+  const passed = lis.filter(li => li !== mover && before.has(li.dataset.id) && Math.sign(before.get(li.dataset.id).top - rel(li)) === -dir);
+  const dur = Math.min(380 + passed.length * 90, 900), ease = 'cubic-bezier(.45, 0, .2, 1)';
+  lis.forEach(li => {
+    const b = before.get(li.dataset.id); if (!b) return;
+    const dy = b.top - li.getBoundingClientRect().top; if (!dy) return;
+    li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: dur, easing: ease });
+  });
+  mover.style.zIndex = 2;
+  mover.animate([{ scale: 1 }, { scale: 1.025, offset: .3 }, { scale: 1.025, offset: .7 }, { scale: 1 }], { duration: dur, easing: 'ease-in-out' });
+  // un palier = le centre de la tâche qui croise le centre d'une tâche dépassée
+  const mid = r => r.top + r.height / 2, side = li => Math.sign(mid(mover.getBoundingClientRect()) - mid(li.getBoundingClientRect()));
+  const state = new Map(passed.map(li => [li, side(li)])), end = performance.now() + dur;
+  const step = () => {
+    if (!mover.isConnected) return;
+    state.forEach((s, li) => { const now = side(li); if (now && now !== s) { haptic('tick'); state.delete(li); } });
+    if (state.size && performance.now() < end + 50) requestAnimationFrame(step);
+    else setTimeout(() => { mover.style.zIndex = ''; }, 60);
+  };
+  requestAnimationFrame(step);
 }
 
 /* ============================== Composer ============================== */
