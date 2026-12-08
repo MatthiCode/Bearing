@@ -143,6 +143,14 @@ small { color: var(--muted); }
 @keyframes settle { 30% { transform: translateX(.35rem); } }
 .meta { font-size: .8rem; color: var(--muted); margin-top: .2rem; display: flex; gap: .7rem; flex-wrap: wrap; }
 .meta .late { color: var(--danger); }
+.t-link { display: inline-flex; align-items: center; gap: .25rem; color: var(--text); text-decoration: none; padding: .35rem .6rem; margin: -.35rem -.6rem; border-radius: 999px; max-width: 12rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t-link svg { width: .8rem; height: .8rem; flex: none; }
+.t-link:active { background: var(--surface-2); }
+.link-row { display: flex; align-items: center; gap: .6rem; }
+.link-row input { flex: 1; min-width: 0; }
+.link-open { display: inline-flex; align-items: center; gap: .35rem; flex: none; padding: .6rem .9rem; border-radius: 999px; background: var(--surface-2); color: var(--text); text-decoration: none; font-size: .9rem; }
+.link-open svg { width: .9rem; height: .9rem; }
+.link-in { flex: 1; min-width: 0; }
 .subs { list-style: none; margin: .55rem 0 0; padding: 0 0 0 .2rem; border-left: 1px solid #222; margin-left: .15rem; }
 .sub { padding: .4rem 0 .4rem 1rem; font-size: 1rem; color: var(--soft); transition: color .3s; }
 .sub.done { color: #4d4d52; text-decoration: line-through; }

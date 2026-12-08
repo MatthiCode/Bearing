@@ -180,6 +180,20 @@ const fresh = () => ({
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
 });
 
+// Lien d'une tâche : http(s) seulement ; « exemple.fr/page » devient « https://exemple.fr/page ».
+// Renvoie '' si vide, null si ce n'est pas un lien.
+function cleanLink(v) {
+  v = String(v || '').trim();
+  if (!v) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+  try {
+    const u = new URL(v);
+    if (!/^https?:$/.test(u.protocol) || !(u.hostname.includes('.') || u.hostname === 'localhost')) return null;
+    return u.href.length <= 600 ? u.href : null;
+  } catch { return null; }
+}
+const linkHost = l => { try { return new URL(l).hostname.replace(/^www\./, ''); } catch { return 'lien'; } };
+
 function cleanTask(t) {
   if (!t || typeof t !== 'object' || !str(t.title, 1)) return null;
   const o = {
@@ -190,6 +204,7 @@ function cleanTask(t) {
     days: Array.isArray(t.days) ? [...new Set(t.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [],
     subs: [], done: {}, subDone: {}, created: Number(t.created) || Date.now(),
     cat: CAT[t.cat] ? t.cat : '',
+    link: cleanLink(t.link) || '',
   };
   if (o.freq === 'weekly' && !o.days.length) o.days = [parse(o.date).getDay()];
   (Array.isArray(t.subs) ? t.subs : []).forEach(s => { if (s && str(s.title, 1)) o.subs.push({ id: str(s.id, 32) || uid(), title: str(s.title, 100) }); });
@@ -418,6 +433,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
+  if (t.link) meta.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
     `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}${hx()}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
@@ -647,7 +663,7 @@ function deleteTask(id) {
 }
 
 /* ============================== Composer ============================== */
-const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null });   // cat null = devinée d'après le titre
+const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null, link: '' });   // cat null = devinée d'après le titre
 let draft = newDraft();
 
 // Lignes « répéter / heure / quand », partagées par la zone d'écriture et la fiche d'une tâche.
@@ -664,11 +680,13 @@ function whenRows(d, p, min) {
     <div class="opt-row"><span class="lbl">quand</span>${when}</div>`;
 }
 
+const markOpts = () => $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null || !!draft.link);
 function renderOpts() {
   const d = draft, prevCat = catScroll($('#addOpts'));
   $('#addOpts').innerHTML = `<div class="opts-inner">${whenRows(d, 'opt', today())}
+    <div class="opt-row"><label class="lbl" for="optLink">lien</label><input type="url" class="inp link-in" id="optLink" value="${esc(d.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
-  $('#optBtn').classList.toggle('set', d.freq !== 'once' || !!d.time || d.date !== today() || d.cat !== null);
+  markOpts();
   placeCat($('#addOpts'), prevCat);
 }
 
@@ -703,12 +721,17 @@ function setOpen(on) {
 function addTask(title) {
   title = title.trim(); if (!title) return;
   const d = draft, td = today();
+  const typed = $('#optLink') && cleanLink($('#optLink').value);       // lien tapé sans quitter le champ
+  if (typed) d.link = typed;
+  const m = title.match(/(?:https?:\/\/|www\.)\S+/i), found = m && cleanLink(m[0]);   // lien collé dans le titre
+  if (found) { if (!d.link) d.link = found; title = title.replace(m[0], '').replace(/\s{2,}/g, ' ').trim() || linkHost(found); }
   const date = (d.freq === 'once' || d.freq === 'monthly') ? (isDate(d.date) && d.date >= td ? d.date : td) : td;
   const t = {
     id: uid(), title, freq: d.freq, time: d.time, date,
     days: d.freq === 'weekly' ? (d.days.length ? [...d.days].sort() : [parse(td).getDay()]) : [],
     subs: [], done: {}, subDone: {}, created: Date.now(),
     cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
+    link: d.link || '',
   };
   S.tasks.push(t); save();
   achv();
@@ -745,7 +768,7 @@ function bindList() {
 
   list.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest('.xp, .trash')) return;
+    if (e.target.closest('.xp, .trash, .t-link')) return;     // le lien s'ouvre sans cocher la tâche
     const card = e.target.closest('.card'); if (!card) return;
     endGesture();
     const li = card.parentElement;
@@ -819,7 +842,7 @@ function bindList() {
   });
   list.addEventListener('keydown', e => {
     const row = e.target.closest('.main-row');
-    if (!row) return;
+    if (!row || e.target.closest('.t-link')) return;
     const id = row.closest('.task').dataset.id;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteTask(id); }
@@ -1187,8 +1210,9 @@ function renderTaskDlg(focusSub) {
   const prevCat = catScroll($('#taskBody'));
   $('#taskBody').innerHTML = `
     <h2>modifier la tâche</h2>
-    <p class="sub">change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
+    <p class="sub">ajoute un lien, change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <div class="field"><span>lien</span><div class="link-row" id="tLinkRow">${linkRow(t)}</div></div>
     <div class="t-when" id="tWhen">${whenHtml(t)}</div>
     <div class="field"><span>catégorie</span>${catPicker(t.cat, false)}</div>
     <div class="sub-edit"><span class="sec">étapes</span>
@@ -1213,6 +1237,10 @@ function whenHtml(t) {
   const note = t.freq === 'once' && t.date < td ? `prévue le ${fmtDay(t.date)}, déjà passée`
     : lbl ? (t.freq === 'once' ? `prévue ${lbl}` : `prochaine fois : ${lbl}`) : '';
   return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}`;
+}
+function linkRow(t) {
+  return `<input type="url" id="tLink" value="${esc(t.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+    ${t.link ? `<a class="link-open" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">${ico('Link')}ouvrir</a>` : ''}`;
 }
 function renderWhen() { const t = task(editing), el = $('#tWhen'); if (t && el) el.innerHTML = whenHtml(t); }
 
@@ -1261,6 +1289,11 @@ function bindTaskDlg() {
     const tw = task(editing);
     if (tw && e.target.id === 'twTime') return editWhen(tw, { time: /^\d{2}:\d{2}$/.test(e.target.value) ? e.target.value : '' });
     if (tw && e.target.id === 'twDate') return editWhen(tw, { date: e.target.value }, e.target);
+    if (tw && e.target.id === 'tLink') {
+      const l = cleanLink(e.target.value);
+      if (l === null) { nope('ce n’est pas un lien', e.target); e.target.value = tw.link; return; }
+      tw.link = l; save(); render(); $('#tLinkRow').innerHTML = linkRow(tw); return;
+    }
     if (e.target.id !== 'tTitle') return;
     const t = task(editing), v = e.target.value.trim();
     if (t && v) { t.title = v; save(); render(); const sg = $('.sugg', body), html = suggHtml(t); if (sg) sg.outerHTML = html || ''; else if (html) $('#subForm').insertAdjacentHTML('afterend', html); }
@@ -1882,7 +1915,7 @@ function bindComposer() {
     if (f || d || c) haptic('tick');
     if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas
       draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; markCat(c);
-      $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null);
+      markOpts();
       return;
     }
     if (f) {
@@ -1898,6 +1931,12 @@ function bindComposer() {
   $('#addOpts').addEventListener('change', e => {
     if (e.target.id === 'optTime') { draft.time = e.target.value; renderOpts(); }
     else if (e.target.id === 'optDate') { draft.date = e.target.value || today(); renderOpts(); }
+    else if (e.target.id === 'optLink') {
+      const l = cleanLink(e.target.value);
+      if (l === null) { draft.link = ''; nope('ce n’est pas un lien', e.target); }
+      else { draft.link = l; e.target.value = l; }
+      markOpts();
+    }
   });
   renderOpts();
 }
