@@ -271,14 +271,40 @@ small { color: var(--muted); }
 /* ---------- Barre de navigation flottante ---------- */
 .tabbar {
   position: fixed; left: 50%; bottom: max(.5rem, calc(env(safe-area-inset-bottom) - .7rem)); transform: translateX(-50%); z-index: 40;
-  display: flex; padding: .35rem; border-radius: 999px;
-  background: rgba(24, 24, 24, .72); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
-  border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .04);
+  display: flex; padding: .35rem; border-radius: 999px; touch-action: none; -webkit-user-select: none; user-select: none;
+  /* Verre liquide : très transparent, flou léger mais saturé, reflets sur le bord */
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015) 55%, rgba(255, 255, 255, .04)), rgba(20, 20, 22, .38);
+  -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.08); backdrop-filter: blur(12px) saturate(1.9) brightness(1.08);
+  box-shadow: 0 .9rem 2.4rem rgba(0, 0, 0, .55), 0 .1rem .3rem rgba(0, 0, 0, .35),
+    inset 0 1px 1px rgba(255, 255, 255, .16), inset 0 -1px 1px rgba(255, 255, 255, .05), inset 0 0 1.4rem rgba(255, 255, 255, .035);
+}
+.tabbar.refract { -webkit-backdrop-filter: url(#liquidLens) blur(5px) saturate(1.9) brightness(1.08); backdrop-filter: url(#liquidLens) blur(5px) saturate(1.9) brightness(1.08); }
+/* Liseré : lumière en haut à gauche et en bas à droite, comme un bord de verre arrondi */
+.tabbar::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .08) 30%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .06) 75%, rgba(255, 255, 255, .28));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* Reflet doux sur le dessus */
+.tabbar::after {
+  content: ''; position: absolute; left: 8%; right: 8%; top: 1px; height: 45%; border-radius: 999px 999px 50% 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
 }
 .tab-pill {
-  position: absolute; top: .35rem; bottom: .35rem; left: 0; width: 0; border-radius: 999px; background: rgba(255, 255, 255, .11);
-  transition: transform .45s var(--ease), width .45s var(--ease); pointer-events: none;
+  position: absolute; top: .35rem; bottom: .35rem; left: 0; width: 0; border-radius: 999px; pointer-events: none; transform-origin: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .08));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .3), inset 0 -1px 1px rgba(255, 255, 255, .08), 0 .25rem .7rem rgba(0, 0, 0, .3);
+  transition: scale .3s var(--ease), background .3s var(--ease), box-shadow .3s var(--ease);
 }
+/* En glissant le doigt sur la barre, la bulle devient une loupe qui déborde un peu */
+.tab-pill.drag {
+  scale: 1.12 1.22;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .06));
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, .5), inset 0 -1px 1px rgba(255, 255, 255, .15), 0 .4rem 1.2rem rgba(0, 0, 0, .4);
+}
+.tabbar.dragging .tab { transition: color .15s; }
+.tabbar.dragging .tab.on:not(.hov) { color: #8a8a90; }
+.tab.hov { color: #fff; }
 .tab {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
   min-width: 4.3rem; padding: .55rem .7rem .45rem; border-radius: 999px; color: #8a8a90; font-size: .62rem; letter-spacing: .01em;
@@ -288,6 +314,7 @@ small { color: var(--muted); }
 .tab span { line-height: 1; }
 .tab:hover, .tab.on { color: #fff; }
 .tab:active { transform: scale(.92); }
+.tabbar.dragging .tab:active { transform: none; }
 .tab-ico { position: relative; display: block; line-height: 0; font-style: normal; }
 .tab-ico b {
   position: absolute; top: -.35rem; left: 1rem; min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 999px;

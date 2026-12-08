@@ -927,12 +927,105 @@ function setTab(name, fromHistory) {
   if (!fromHistory) { if (prev === 'home') history.pushState({ tab: name }, ''); else if (name === 'home') history.back(); else history.replaceState({ tab: name }, ''); }
   placePill();
 }
-function placePill() {
+/* ---- Barre « liquide » : la bulle s'étire d'un onglet à l'autre comme une goutte, suit le doigt quand on glisse
+   sur la barre, et la barre ondule à chaque changement. Sur Chrome / Android, le verre réfracte aussi ce qui passe dessous. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let pillAt = null;                                   // position actuelle de la bulle { x, w }
+function setPill(x, w) { const p = $('#tabPill'); p.style.width = w + 'px'; p.style.transform = `translateX(${x}px)`; pillAt = { x, w }; }
+function placePill(instant) {
   const btn = document.querySelector(`.tab[data-tab="${tab}"]`), pill = $('#tabPill');
   document.querySelectorAll('.tab[data-tab]').forEach(b => { const on = b === btn; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   if (!btn || !btn.offsetWidth) return;
-  pill.style.width = btn.offsetWidth + 'px';
-  pill.style.transform = `translateX(${btn.offsetLeft}px)`;
+  const from = pillAt, to = { x: btn.offsetLeft, w: btn.offsetWidth };
+  if (pill.getAnimations) pill.getAnimations().forEach(a => a.cancel());
+  setPill(to.x, to.w);
+  if (instant === true || !from || calm.matches || !pill.animate || (Math.abs(from.x - to.x) < 1 && Math.abs(from.w - to.w) < 1)) return;
+  // Les deux bords ne bougent pas ensemble : celui de devant file, celui de derrière traîne, puis tout se resserre.
+  const fl = from.x, fr = from.x + from.w, tl = to.x, tr = to.x + to.w, right = tl > fl;
+  const at = (lead, trail) => {
+    const l = right ? fl + (tl - fl) * trail : fl + (tl - fl) * lead, r = right ? fr + (tr - fr) * lead : fr + (tr - fr) * trail;
+    return { l, w: Math.max(r - l, 8) };
+  };
+  const k = (f, sy) => ({ width: f.w + 'px', transform: `translateX(${f.l}px) scaleY(${sy})` });
+  const over = right ? { l: tl + 3, w: to.w - 1 } : { l: tl - 3, w: to.w - 1 };
+  pill.animate([
+    { ...k({ l: fl, w: from.w }, 1), easing: 'cubic-bezier(.4,0,.6,1)' },
+    { ...k(at(.72, .14), .84), offset: .3, easing: 'ease-in-out' },
+    { ...k(at(1.03, .8), .94), offset: .58, easing: 'ease-in-out' },
+    { ...k(over, 1.04), offset: .8, easing: 'ease-out' },
+    k({ l: tl, w: to.w }, 1),
+  ], { duration: 600 });
+  wobble();
+}
+function wobble() {
+  const bar = $('#tabbar');
+  if (calm.matches || !bar.animate) return;
+  bar.animate([{ scale: '1 1' }, { scale: '1.025 .96' }, { scale: '.992 1.015' }, { scale: '1 1' }], { duration: 480, easing: 'ease-out' });
+}
+
+function bindTabbar() {
+  const bar = $('#tabbar'), pill = $('#tabPill'), tabs = [...bar.querySelectorAll('.tab')];
+  let d = null, eat = false;
+  const under = x => tabs.reduce((a, b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - x) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - x) ? b : a);
+  bar.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    d = { x0: e.clientX, id: e.pointerId, on: false, hov: null };
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.abs(e.clientX - d.x0) < 8) return;
+      d.on = true; try { bar.setPointerCapture(d.id); } catch {}
+      if (pill.getAnimations) pill.getAnimations().forEach(a => a.cancel());
+      pill.classList.add('drag'); bar.classList.add('dragging');
+    }
+    const x = e.clientX - bar.getBoundingClientRect().left, h = under(x), first = tabs[0], last = tabs[tabs.length - 1];
+    const w = h.offsetWidth, min = first.offsetLeft, max = last.offsetLeft + last.offsetWidth - w;
+    setPill(clamp(x - w / 2, min - 6, max + 6), w);                 // un peu d'élasticité au bout de la barre
+    if (h !== d.hov) { if (d.hov) d.hov.classList.remove('hov'); h.classList.add('hov'); if (d.hov) haptic('tick'); d.hov = h; }
+  });
+  const up = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const { on, hov } = d; d = null;
+    if (!on) return;
+    eat = true; setTimeout(() => { eat = false; }, 0);              // le « click » qui suit le glissé ne compte pas
+    pill.classList.remove('drag'); bar.classList.remove('dragging'); if (hov) hov.classList.remove('hov');
+    if (e.type === 'pointercancel' || !hov) return placePill();
+    if (hov.dataset.tab) { if (hov.dataset.tab === tab) placePill(); else { setTab(hov.dataset.tab); haptic('tick'); } }
+    else { placePill(); hov.onclick && hov.onclick(); }               // les rappels : la bulle revient, la fiche s'ouvre
+  };
+  bar.addEventListener('pointerup', up);
+  bar.addEventListener('pointercancel', up);
+  bar.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  liquidLens();
+  addEventListener('resize', liquidLens);
+}
+
+// Réfraction du verre (Chrome / Android seulement : Safari ne sait pas appliquer un filtre SVG à l'arrière-plan).
+// Une carte de déplacement en forme de gélule pousse ce qui est près des bords vers l'intérieur, comme une lentille.
+function liquidLens() {
+  const bar = $('#tabbar');
+  if (IOS || !/Chrome\//.test(navigator.userAgent) || !bar.offsetWidth) return;
+  const W = Math.round(bar.offsetWidth), H = Math.round(bar.offsetHeight), r = H / 2, band = Math.min(18, r);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cx = clamp(x + .5, r, W - r), vx = x + .5 - cx, vy = y + .5 - r, len = Math.hypot(vx, vy) || 1;
+    const edge = r - len, m = edge < band ? Math.pow(1 - Math.max(edge, 0) / band, 2) : 0;
+    const i = (y * W + x) * 4;
+    img.data[i] = 128 - (vx / len) * m * 127; img.data[i + 1] = 128 - (vy / len) * m * 127; img.data[i + 2] = 128; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  let svg = $('#liquidSvg');
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'liquidSvg';
+    svg.setAttribute('aria-hidden', 'true'); svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    document.body.appendChild(svg);
+  }
+  svg.innerHTML = `<filter id="liquidLens" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feImage href="${c.toDataURL()}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+  bar.classList.add('refract');
 }
 
 /* ============================== Rubriques (conseils) ============================== */
@@ -1955,12 +2048,13 @@ function bindNav() {
   $('#statStreak').onclick = replayStreak;
   $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); replayStreak(); } };
   document.querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); haptic('tick'); }; });
-  wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(); });
-  addEventListener('resize', placePill);
+  wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); });
+  addEventListener('resize', () => placePill(true));
+  bindTabbar();
   addEventListener('popstate', e => setTab(e.state && e.state.tab || 'home', true));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setTab('home'); });
-  requestAnimationFrame(placePill);
-  if (document.fonts) document.fonts.ready.then(placePill);
+  requestAnimationFrame(() => placePill(true));
+  if (document.fonts) document.fonts.ready.then(() => { placePill(true); liquidLens(); });
 
   const heat = $('#heat');
   heat.addEventListener('click', e => { const c = e.target.closest('[data-d]'); if (c) heatInfo(c); });

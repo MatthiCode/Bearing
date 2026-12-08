@@ -4,7 +4,7 @@ Une app de productivité minimaliste pour garder le cap. Pas de compte, pas de s
 
 ## Fonctionnement
 
-L'écran principal ne montre que l'essentiel : le titre et ta photo de profil (touche-la pour modifier ton profil), un « bonjour / bonsoir » avec ton prénom, ton objectif, la date, la zone d'écriture et tes tâches. Le reste passe par la **barre de navigation flottante** en bas : tâches, rubriques, progrès (la flamme, avec ta série) et rappels. Le bouton « retour » d'Android ramène à l'écran des tâches.
+L'écran principal ne montre que l'essentiel : le titre et ta photo de profil (touche-la pour modifier ton profil), un « bonjour / bonsoir » avec ton prénom, ton objectif, la date, la zone d'écriture et tes tâches. Le reste passe par la **barre de navigation flottante** en bas : tâches, rubriques, progrès (la flamme, avec ta série) et rappels. Elle est en « verre liquide » : la bulle s'étire d'un onglet à l'autre comme une goutte, on peut aussi la faire glisser du doigt, et la barre ondule à chaque changement (sur Chrome / Android, le verre déforme en plus ce qui passe dessous). Le bouton « retour » d'Android ramène à l'écran des tâches.
 
 - **Tâches** : écris-la et appuie sur Entrée, elle est ajoutée à aujourd'hui. Le bouton ⟲ à droite ouvre les options : répétition (une fois / jour / semaine / mois), heure et jour. La date en haut à droite ouvre le calendrier pour consulter un autre jour : un point sous chaque jour qui a des tâches ponctuelles (les tâches répétées ne comptent pas ; point creux = tout est fait), flèches ou glisser pour changer de mois.
 - **Gestes** : appui = fait · **appui long** = modifier la tâche (titre, lien, répétition, jour, heure, catégorie, étapes) · **glisser à gauche** = poubelle (avec « annuler »).
