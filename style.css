@@ -152,11 +152,13 @@ small { color: var(--muted); }
 .xp { z-index: 1; }
 .main-row { display: flex; align-items: center; gap: 1rem; outline-offset: 4px; }
 .txt { flex: 1; min-width: 0; }
-.title {
-  font-weight: 500; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere;
-  text-decoration: line-through; text-decoration-color: transparent; transition: color .3s, text-decoration-color .3s;
-}
-.card.done > .main-row .title { font-weight: 400; color: #4d4d52; text-decoration-color: #4d4d52; }
+.title { font-weight: 500; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; transition: color .35s; }
+/* Le trait qui raye : un fond d'1,5 px à mi-hauteur, qui court d'une ligne à l'autre si le titre en a plusieurs */
+.title .tt { background: linear-gradient(currentColor, currentColor) no-repeat 0 60% / 0 .085em; }
+.card.done > .main-row .title { font-weight: 400; color: #4d4d52; }
+.card.done > .main-row .title .tt { background-size: 100% .085em; }
+.card.striking > .main-row .title .tt { animation: strike .42s cubic-bezier(.65, 0, .25, 1) both; }
+@keyframes strike { from { background-size: 0 .085em; } }
 .just .title { animation: settle .5s var(--ease); }
 @keyframes settle { 30% { transform: translateX(.35rem); } }
 .meta { font-size: .8rem; color: var(--muted); margin-top: .2rem; display: flex; gap: .7rem; flex-wrap: wrap; }

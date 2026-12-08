@@ -449,7 +449,7 @@ function taskHTML(t, ds, isToday, nowHM) {
     <button class="trash" data-del aria-label="Supprimer">${ico('Trash')}</button>
     <div class="card ${done ? 'done' : ''}">
       <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
-        <div class="txt"><div class="title">${esc(t.title)}</div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
+        <div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
         ${later}${xp}${hx()}
       </div>${subs}
     </div></li>`;
@@ -613,7 +613,8 @@ function fx(el, text) {
 // Sinon, petit mot d'encouragement si la journée est entièrement terminée.
 function cheerAfter(litBefore, ds) {
   if (!litBefore && S.log[ds] > 0) {                   // à chaque fois que la journée s'allume (plus de limite par jour)
-    showStreakUp(streakAt(addDays(ds, -1)), streakAt(ds));
+    const prev = streakAt(addDays(ds, -1)), n = streakAt(ds);
+    setTimeout(() => showStreakUp(prev, n), calm.matches ? 0 : 650);   // on laisse d'abord le trait rayer la tâche
     return true;
   }
   const items = S.tasks.filter(t => occursOn(t, ds));
@@ -639,7 +640,11 @@ function toggleTask(id) {
     if (target) fx(target);
   } else setMain(t, ds, false);
   justId = id;
-  syncStreakReward(ds); save(); render();
+  syncStreakReward(ds); save();
+  // Le trait se dessine sur la tâche, à sa place, avant qu'elle ne descende en bas de la liste.
+  const card = target && target.closest('.card');
+  if (completing && card && !calm.matches) { card.classList.add('done', 'striking'); setTimeout(() => { if (card.isConnected) render(); }, 520); }
+  else render();
   achv(completing && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
