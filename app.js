@@ -572,9 +572,9 @@ let toastT;
 function toast(msg, label, fn, ms = 3600, no = false) {
   const t = $('#toast');
   t.classList.toggle('no', no);
-  // Un « annuler » montre le temps qui reste : une fine barre qui se vide.
-  const undo = label === 'annuler';
-  t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}${undo ? `<i class="t-left" style="animation-duration:${ms}ms"></i>` : ''}`;
+  // Le bouton est une petite pastille noire ; pour « annuler », un anneau s'y vide avec le temps qui reste.
+  const ring = label === 'annuler' ? `<svg class="t-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="7.5"/><circle class="run" cx="10" cy="10" r="7.5" pathLength="100" style="animation-duration:${ms}ms"/></svg>` : '';
+  t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button class="t-btn">${ring}${esc(label)}</button>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
   t.classList.add('show');
   if (POP && document.querySelector('dialog[open]')) {          // au-dessus d'une fiche ouverte (couche supérieure)
