@@ -639,7 +639,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if ($('#dlgShop').open) renderShop(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -1102,7 +1102,7 @@ let tab = 'home';
 const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
-  if (tipShown && !fromHistory) { closeTip(true); pendingTab = name; history.back(); return; }   // on referme d'abord la fiche
+  if (sub && !fromHistory) { closeSub(true); pendingTab = name; history.back(); return; }   // on referme d'abord la page ouverte
   if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const prev = tab; tab = name; sfx('tab');
   $('#panel').classList.toggle('open', name === 'panel');
@@ -1266,26 +1266,32 @@ function tipRow(t) {
     ${ico('ChevronRight')}</button></li>`;
 }
 
-// Une fiche s'ouvre en pleine page, par-dessus les rubriques (le bouton « retour » d'Android la referme).
-let tipShown = false, pendingTab = null;
+// Pages pleines (fiche, succès, boutique) : elles s'ouvrent par-dessus l'onglet en cours,
+// et le bouton « retour » d'Android (ou Échap) les referme.
+let sub = null, pendingTab = null;
+function openSub(id) {
+  const pg = $('#' + id);
+  if (sub !== id) {
+    if (sub) $('#' + sub).classList.remove('open'); else history.pushState({ tab, sub: 1 }, '');
+    sub = id; pg.classList.add('open');
+  }
+  pg.scrollTop = 0;
+}
+function closeSub(fromHistory) {
+  if (!sub) return;
+  $('#' + sub).classList.remove('open'); sub = null;
+  if (!fromHistory) history.back();
+}
 function openTip(id) {
   const t = T.byId(id); if (!t) return;
   tipOpen = id;
   const first = !S.read[id];
   if (first) { S.read[id] = today(); save(); }
   renderTip();
-  const pg = $('#tipPage');
-  if (!tipShown) { tipShown = true; pg.classList.add('open'); history.pushState({ tab, tip: 1 }, ''); }
-  pg.scrollTop = 0;
+  openSub('tipPage');
   renderTips();
   if (first) achv(900);
 }
-function closeTip(fromHistory) {
-  if (!tipShown) return;
-  tipShown = false; $('#tipPage').classList.remove('open');
-  if (!fromHistory) history.back();
-}
-
 function renderTip() {
   const t = T.byId(tipOpen), r = T.RUBRIQUES.find(x => x.id === t.r);
   const i = r.tips.findIndex(x => x.id === t.id), next = r.tips[i + 1] || null;   // byId renvoie une copie : comparer les id
@@ -1331,7 +1337,7 @@ function bindTips() {
   $('#tipBody').addEventListener('click', e => {
     const nx = e.target.closest('#tipNext');
     if (nx) openTip(nx.dataset.next);                     // data-next (pas data-tip) : rien d'autre ne l'intercepte
-    else if (e.target.closest('#tipClose, #tipDone')) closeTip();
+    else if (e.target.closest('#tipClose, #tipDone')) closeSub();
     else if (e.target.closest('#tipAdd')) tryTip();
   });
 }
@@ -1821,7 +1827,8 @@ function renderAchv() {
 
 function openAchv() {
   const c = achCtx(), got = ACH.filter(a => S.achv[a.id]).length;
-  let html = `<h2>succès</h2>
+  let html = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
+    <h1 class="sub-t">succès</h1>
     <p class="note">${got} sur ${ACH.length} débloqués</p>
     <div class="xp-track"><div class="xp-fill" style="width:${got / ACH.length * 100}%"></div></div>`;
   [...new Set(ACH.map(a => a.g))].forEach(g => {
@@ -1836,7 +1843,7 @@ function openAchv() {
     }).join('') + '</div>';
   });
   $('#achvBody').innerHTML = html;
-  $('#dlgAchv').showModal();
+  openSub('achvPage');
 }
 
 /* ============================== Rappels (notifications) ============================== */
@@ -2090,13 +2097,13 @@ const STEPS = [
   { ch: 'progrès', pg: 'panel', sel: () => '#rank', t: 'ton rang : touche-le', s: 'l’xp que tu récoltes te fait monter de rang',
     done: () => isOpen('dlgRanks') },
   { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${ACH.length} à débloquer, touche pour les voir`,
-    done: () => isOpen('dlgAchv') },
+    done: () => sub === 'achvPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#heatScroll', up: true, t: 'ton activité sur l’année', s: 'touche un carré pour voir le détail du jour',
     enter: c => { c.heat = $('#heatInfo').textContent; }, done: c => $('#heatInfo').textContent !== c.heat },
   { ch: 'rubriques', pg: '*', sel: () => '.tab[data-tab="tips"]', t: 'ouvre les rubriques', s: 'des conseils de productivité',
     done: () => tab === 'tips' },
   { ch: 'rubriques', pg: 'tips', sel: () => '.tip-day', t: 'lis le conseil du jour', s: 'il change chaque jour',
-    done: () => tipShown },
+    done: () => sub === 'tipPage' },
   { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
     done: () => tipsView !== null },
   { ch: 'paramètres', pg: '*', sel: () => '#tabSettings', t: 'ouvre les paramètres', s: 'ton profil, les rappels et les vibrations',
@@ -2154,7 +2161,7 @@ function coachTick() {
   const sel = st.sel(), el = sel && $(sel), r = el && el.getBoundingClientRect();
   const pg = st.pg === 'panel' && wide.matches ? 'home' : st.pg;
   const dialogs = document.querySelectorAll('dialog[open]').length;
-  let show = !!(el && r.width) && (st.dlg ? isOpen(st.dlg) : !dialogs && !(tipShown && pg !== '*') && (pg === '*' || pg === tab));
+  let show = !!(el && r.width) && (st.dlg ? isOpen(st.dlg) : !dialogs && !(sub && pg !== '*') && (pg === '*' || pg === tab));
   if (coachEl !== el) { if (coachEl) coachEl.classList.remove('coach-on'); coachEl = el; if (el) el.classList.add('coach-on'); }
   const key = show ? (st.dlg || '') : null, raise = show && key !== coachLayer;   // au-dessus de la fenêtre ouverte
   coachLayer = key;
@@ -2224,7 +2231,7 @@ const coinTxt = n => `${n.toLocaleString('fr-FR')} ${plural(Math.abs(n), 'pièce
 function pickTheme(id) {
   if (S.settings.theme === id) return;
   if (!ownsTheme(id)) return buyTheme(id);
-  S.settings.theme = id; save(); applyTheme(); renderSettings(); if ($('#dlgShop').open) renderShop(); sfx('toggle', true);
+  S.settings.theme = id; save(); applyTheme(); renderSettings(); if (sub === 'shopPage') renderShop(); sfx('toggle', true);
 }
 function buyTheme(id) {
   const t = THEMES.find(x => x.id === id);
@@ -2287,13 +2294,14 @@ function redeem(code) {
   toast('code activé · tout est débloqué');
 }
 
-function openShop() { renderShop(); $('#dlgShop').showModal(); $('#shopBody').scrollTop = 0; }
+function openShop() { renderShop(); openSub('shopPage'); }
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX;
   const price = (n, attrs, off) => S.premium ? `<button class="price free" ${attrs}>offert</button>`
     : `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
   $('#shopBody').innerHTML = `
-    <div class="shop-head"><h2>boutique</h2><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
+    <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
+    <div class="shop-head"><h1 class="sub-t">boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
     ${S.premium ? `<p class="promo-on">${ico('Sparkles')}code Freebearing actif · tout est offert</p>` : ''}
     <p class="note">+${COIN_DAY} pièces chaque jour où tu ouvres l'app, +${COIN_STEP} par jour d'affilée (jusqu'à ${COIN_DAY_MAX})${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}</p>
 
@@ -2493,6 +2501,7 @@ function bindNav() {
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = openAchv;
   $('#shopBtn').onclick = openShop;
+  document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
   bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   const replayStreak = () => {
@@ -2507,11 +2516,11 @@ function bindNav() {
   addEventListener('resize', () => placePill(true));
   bindTabbar();
   addEventListener('popstate', e => {
-    if (tipShown) { closeTip(true); return; }
+    if (sub) { closeSub(true); return; }
     if (pendingTab) { const n = pendingTab; pendingTab = null; setTab(n); return; }
     setTab(e.state && e.state.tab || 'home', true);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (tipShown) closeTip(); else setTab('home'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (sub) closeSub(); else setTab('home'); } });
   requestAnimationFrame(() => placePill(true));
   if (document.fonts) document.fonts.ready.then(() => { placePill(true); liquidLens(); });
 
@@ -2541,7 +2550,7 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgShop'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });

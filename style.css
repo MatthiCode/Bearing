@@ -796,6 +796,12 @@ button.set-card.set-row { flex-direction: row; }
 /* ---------- Fiche en pleine page ---------- */
 .tip-page { z-index: 35; transform: translateX(2.5rem); }
 .tip-page.open { transform: none; }
+/* Succès et boutique en pleine page */
+.sub-inner { display: flex; flex-direction: column; gap: 1rem; }
+.sub-inner > * { flex-shrink: 0; }
+.sub-inner .pg-bar { margin-bottom: .6rem; }
+.sub-t { margin: 0; font-family: "Collab Sans", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 2.6rem; font-weight: 600; letter-spacing: -.035em; line-height: 1.05; }
+.sub-inner .sec { margin-top: .8rem; }
 .art { margin-top: 2rem; }
 .art-t { margin: 0; font-size: 2.15rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
 .art-meta { margin: .7rem 0 0; font-size: .85rem; font-weight: 500; color: var(--muted); }
@@ -823,7 +829,6 @@ button.set-card.set-row { flex-direction: row; }
 
 /* ---------- Boutique ---------- */
 .shop { gap: .9rem; }
-.shop > * { flex-shrink: 0; }
 .shop-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .purse { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem .45rem .7rem; border-radius: 999px; background: var(--surface-2); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .purse svg { width: 1.2rem; height: 1.2rem; color: var(--accent); }
