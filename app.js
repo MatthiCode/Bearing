@@ -633,7 +633,6 @@ function renderList() {
     <li class="empty">${S.profile.goal
       ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
       : '<b>rien de prévu.</b>'}<br>écris-la ci-dessus.</li>`;
-  $('#listHint').hidden = !items.length || S.tasks.length > 4;
   justId = null;
 }
 

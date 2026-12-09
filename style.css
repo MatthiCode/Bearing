@@ -188,7 +188,6 @@ small { color: var(--muted); }
 .subs { list-style: none; margin: .55rem 0 0; padding: 0 0 0 .2rem; border-left: 1px solid #222; margin-left: .15rem; }
 .sub { padding: .4rem 0 .4rem 1rem; font-size: 1rem; color: var(--soft); transition: color .3s; }
 .sub.done { color: #4d4d52; text-decoration: line-through; }
-.hint { text-align: center; font-size: .8rem; color: #4a4a4f; margin: 2rem 0 0; }
 .empty { text-align: left; color: var(--muted); padding: 2rem 0; line-height: 1.6; font-size: 1.05rem; }
 .empty b { color: var(--soft); font-weight: 500; }
 
