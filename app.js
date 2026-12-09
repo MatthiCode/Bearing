@@ -2287,7 +2287,6 @@ function redeem(code) {
   toast('code activé · tout est débloqué');
 }
 
-const REWARD_IDEAS = [['un épisode de série', 40], ['un dessert', 60], ['une soirée jeux', 150], ['une sortie ciné', 300]];
 function openShop() { renderShop(); $('#dlgShop').showModal(); $('#shopBody').scrollTop = 0; }
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX;
@@ -2307,22 +2306,6 @@ function renderShop() {
       </div>
     </div>
 
-    <span class="sec">tes récompenses</span>
-    <div class="shop-list">
-      ${S.shop.map(x => `<div class="shop-item">
-        <i class="si-ico">${ico('Star')}</i>
-        <div class="si-txt"><b>${esc(x.title)}</b>${(() => { const n = S.bought.filter(b => b.title === x.title).length; return n ? `<small>prise ${n} fois</small>` : ''; })()}</div>
-        ${price(x.price, `data-reward="${x.id}"`)}
-        <button class="si-del" data-del="${x.id}" aria-label="Supprimer ${esc(x.title)}">${ico('Cross')}</button>
-      </div>`).join('')}
-      ${S.shop.length ? '' : `<div class="shop-ideas"><small>des idées :</small>${REWARD_IDEAS.map(([t, p]) => `<button class="idea" data-idea="${esc(t)}" data-p="${p}">${esc(t)} · ${p}</button>`).join('')}</div>`}
-      <form class="shop-add" id="shopAdd">
-        <input id="rTitle" maxlength="40" placeholder="ta récompense" autocomplete="off">
-        <input id="rPrice" inputmode="numeric" maxlength="4" placeholder="prix" autocomplete="off">
-        <button class="add-go" type="submit" aria-label="Ajouter la récompense">${ico('Add')}</button>
-      </form>
-    </div>
-
     <span class="sec">couleurs de l'app</span>
     <div class="shop-themes">
       ${THEMES.filter(t => t.id).map(t => `<button class="theme ${S.settings.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" style="--ta:${t.a};--tb:${t.bg}">
@@ -2336,33 +2319,16 @@ function renderShop() {
 function bindShop() {
   const body = $('#shopBody');
   body.addEventListener('click', e => {
-    const rw = e.target.closest('[data-reward]'), del = e.target.closest('[data-del]'), idea = e.target.closest('[data-idea]'), th = e.target.closest('.theme[data-theme]');
+    const th = e.target.closest('.theme[data-theme]');
     if (e.target.closest('[data-buy="freeze"]')) {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; useFreezes(); toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });
-    } else if (rw) {
-      const x = S.shop.find(y => y.id === rw.dataset.reward); if (!x) return;
-      confirmBuy(x.title, x.price, ico('Star', 'ico-big'), () => { S.bought.unshift({ title: x.title, price: x.price, date: today() }); S.bought.length = Math.min(S.bought.length, 50); toast(`profite bien · ${x.title}`); });
-    } else if (del) {
-      const i = S.shop.findIndex(y => y.id === del.dataset.del); if (i < 0) return;
-      const [x] = S.shop.splice(i, 1); save(); renderShop(); sfx('del');
-      toast('récompense supprimée', 'annuler', () => { S.shop.splice(i, 0, x); save(); renderShop(); sfx('undo'); }, 3000);
-    } else if (idea) { addReward2(idea.dataset.idea, +idea.dataset.p); }
-    else if (th) pickTheme(th.dataset.theme);
+    } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
     e.preventDefault();
-    if (e.target.id === 'promoForm') return redeem($('#promoIn').value);
-    const t = $('#rTitle').value.trim(), p = Math.round(Number($('#rPrice').value.replace(/\D/g, '')));
-    if (!t) return nope('donne un nom à ta récompense', $('#rTitle'));
-    if (!(p >= 1)) return nope('mets un prix en pièces', $('#rPrice'));
-    addReward2(t, p);
+    if (e.target.id === 'promoForm') redeem($('#promoIn').value);
   });
-}
-function addReward2(title, price) {
-  if (S.shop.length >= 30) return nope('30 récompenses au maximum');
-  S.shop.push({ id: uid(), title: title.slice(0, 40), price: clamp(price, 1, 9999) });
-  save(); renderShop(); sfx('add'); haptic('tick');
 }
 
 function renderSettings() {
