@@ -141,19 +141,27 @@
 
 <!-- Profil -->
 <dialog id="dlgProfile" class="sheet">
-  <form method="dialog" class="sheet-body" id="profileForm">
+  <form method="dialog" class="sheet-body prof" id="profileForm">
     <h2 id="profileTitle">ton profil</h2>
     <p class="sub" id="profileSub"></p>
-    <button type="button" class="pick-banner" id="pickBanner"><span>bannière</span></button>
-    <div class="pick-row">
-      <button type="button" class="pick-avatar" id="pickAvatar"><span>+</span></button>
-      <label class="field grow"><span>pseudo</span><input id="fName" maxlength="24" placeholder="ton pseudo"></label>
+    <!-- Aperçu en direct, comme dans l'onglet progrès : toucher une image pour l'ajouter ou la recadrer -->
+    <div class="prof-hero">
+      <button type="button" class="prof-banner" id="pickBanner" aria-label="Bannière">
+        <span class="prof-empty" id="bannerEmpty"></span>
+        <span class="prof-chip" id="bannerChip"></span>
+      </button>
+      <button type="button" class="prof-av" id="pickAvatar" aria-label="Photo de profil">
+        <span id="pickInitial"></span>
+        <i class="prof-badge" id="avatarBadge"></i>
+      </button>
     </div>
-    <label class="field"><span>objectif principal</span><input id="fGoal" maxlength="120" placeholder="ce vers quoi tout converge"></label>
-    <div class="row-end">
-      <button type="button" class="ghost" id="clearImages">retirer les images</button>
-      <button class="primary" id="saveProfile" type="submit">enregistrer</button>
+    <div class="prof-who"><b id="profName"></b><span id="profRank"></span></div>
+    <div class="prof-fields">
+      <label class="pf"><span class="pf-l">pseudo</span><input id="fName" maxlength="24" placeholder="ton pseudo" autocomplete="nickname"><small class="pf-n" id="fNameN"></small></label>
+      <label class="pf"><span class="pf-l">cap</span><input id="fGoal" maxlength="120" placeholder="ce vers quoi tu avances"><small class="pf-n" id="fGoalN"></small></label>
     </div>
+    <p class="note prof-note">tout reste sur cet appareil.</p>
+    <button class="pill solid wide" id="saveProfile" type="submit">enregistrer</button>
     <input type="file" id="fileAvatar" accept="image/*" hidden>
     <input type="file" id="fileBanner" accept="image/*" hidden>
   </form>
@@ -167,15 +175,19 @@
   <div class="sheet-body crop-body">
     <h2 id="cropTitle">recadre ton image</h2>
     <div class="crop-frame" id="cropFrame"><img id="cropImg" alt="" draggable="false"></div>
-    <p class="note crop-hint">glisse pour déplacer · pince ou utilise le curseur pour zoomer</p>
+    <p class="note crop-hint">glisse pour déplacer · pince pour zoomer</p>
     <div class="crop-zoom">
       <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m-4 8a1 1 0 1 0 0 2h7.965l.101-.004a1.001 1.001 0 0 0 0-1.99L15.965 11z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
       <input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1" aria-label="Zoom">
       <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.414 10.515c.375.374.586.916.586 1.485s-.21 1.112-.585 1.486a1.8 1.8 0 0 1-1.415.515l-.35-.025-5.035-.36.36 5.035.026.349c.038.53-.14 1.04-.515 1.415-.374.375-.917.585-1.486.585s-1.111-.211-1.485-.586A1.79 1.79 0 0 1 10 19.001l.026-.35.36-5.036-5.037.36L5 14a1.79 1.79 0 0 1-1.413-.515C3.21 13.111 3 12.57 3 12s.21-1.112.585-1.486A1.8 1.8 0 0 1 5 10l.35.024 5.034.36L10 5c-.039-.53.138-1.04.514-1.415C10.888 3.21 11.431 3 12 3s1.111.211 1.485.586c.376.375.553.883.515 1.413l-.026.35-.359 5.036 5.036-.36L19 10a1.79 1.79 0 0 1 1.413.515"/></svg>
     </div>
-    <div class="row-end">
-      <button type="button" class="ghost" id="cropOther">autre image</button>
-      <span class="crop-actions"><button type="button" class="ghost" id="cropCancel">annuler</button><button type="button" class="primary" id="cropOk">valider</button></span>
+    <div class="crop-tools">
+      <button type="button" class="pill soft" id="cropOther"></button>
+      <button type="button" class="pill soft" id="cropRemove"></button>
+    </div>
+    <div class="crop-actions">
+      <button type="button" class="pill soft" id="cropCancel">annuler</button>
+      <button type="button" class="pill solid" id="cropOk">valider</button>
     </div>
   </div>
 </dialog>

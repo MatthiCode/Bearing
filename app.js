@@ -1265,18 +1265,29 @@ function wireDialog(dlg) {
 // ---- Profil
 let pd = { avatar: '', banner: '' };
 
+// L'aperçu de la fenêtre profil se met à jour en direct (images, initiale, pseudo, compteurs).
 function paintPick() {
-  const b = $('#pickBanner'), a = $('#pickAvatar');
+  const b = $('#pickBanner'), a = $('#pickAvatar'), name = $('#fName').value.trim(), goal = $('#fGoal').value;
   b.style.backgroundImage = pd.banner ? `url("${pd.banner}")` : ''; b.classList.toggle('has', !!pd.banner);
+  $('#bannerEmpty').innerHTML = pd.banner ? '' : `${ico('Camera')}ajouter une bannière`;
+  $('#bannerChip').innerHTML = pd.banner ? ico('Camera') : '';
   a.style.backgroundImage = pd.avatar ? `url("${pd.avatar}")` : ''; a.classList.toggle('has', !!pd.avatar);
+  $('#pickInitial').textContent = pd.avatar ? '' : (name || 'V').charAt(0).toUpperCase();
+  $('#avatarBadge').innerHTML = ico('Camera');
+  const i = rankIndex(S.xp);
+  $('#profName').textContent = name || 'ton pseudo';
+  $('#profName').classList.toggle('empty', !name);
+  $('#profRank').innerHTML = `<span class="roman">${ROMAN[i]}</span>${esc(RANKS[i].name.toLowerCase())}`;
+  $('#fNameN').textContent = `${$('#fName').value.length}/24`;
+  $('#fGoalN').textContent = `${goal.length}/120`;
 }
 function openProfile(first = false, focus = null) {
   pd = { avatar: S.profile.avatar, banner: S.profile.banner };
   $('#profileTitle').textContent = first ? 'bienvenue sur bearing' : 'ton profil';
   $('#profileSub').hidden = !first;
-  $('#profileSub').textContent = 'un pseudo, une photo, un objectif. tout reste sur cet appareil.';
+  $('#profileSub').textContent = 'un pseudo, une photo, un cap.';
   $('#saveProfile').textContent = first ? 'commencer' : 'enregistrer';
-  $('#fName').value = S.profile.name; $('#fGoal').value = S.profile.goal;
+  $('#fName').value = S.profile.name === 'Voyageur' ? '' : S.profile.name; $('#fGoal').value = S.profile.goal;
   paintPick();
   $('#dlgProfile').showModal();
   if (focus) setTimeout(() => $(focus).focus(), 60);
@@ -1317,11 +1328,14 @@ function loadImg(url) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
 }
 
-async function openCrop(key, url) {
+async function openCrop(key, url, existing = false) {
   let img;
   try { img = await loadImg(url); } catch { nope('image illisible, essaie un autre fichier'); return; }
   const [W, H] = IMG_OUT[key];
   crop = { key, url, img, W, H, z: 1, x: 0, y: 0 };
+  $('#cropOther').innerHTML = `${ico('Camera')}autre image`;
+  $('#cropRemove').innerHTML = `${ico('Trash')}retirer`;
+  $('#cropRemove').hidden = !existing;                // une image toute neuve : « annuler » suffit
   $('#cropTitle').textContent = key === 'avatar' ? 'recadre ta photo' : 'recadre ta bannière';
   const fr = $('#cropFrame');
   fr.className = 'crop-frame crop-' + key;
@@ -1386,6 +1400,11 @@ function bindCrop() {
   window.addEventListener('resize', () => { if ($('#dlgCrop').open) paintCrop(); });
   $('#cropOther').onclick = () => crop && $(crop.key === 'avatar' ? '#fileAvatar' : '#fileBanner').click();
   $('#cropCancel').onclick = () => $('#dlgCrop').close();
+  $('#cropRemove').onclick = () => {
+    if (!crop) return;
+    pd[crop.key] = ''; orig[crop.key] = '';
+    paintPick(); haptic('tick'); $('#dlgCrop').close();
+  };
   $('#cropOk').onclick = () => {
     if (!crop) return;
     pd[crop.key] = cropResult(); orig[crop.key] = crop.url;
@@ -1396,8 +1415,8 @@ function bindCrop() {
 
 function bindProfile() {
   // Pas encore d'image → on en choisit une ; sinon on la recadre (bouton « autre image » pour la changer).
-  $('#pickAvatar').onclick = () => pd.avatar ? openCrop('avatar', orig.avatar || pd.avatar) : $('#fileAvatar').click();
-  $('#pickBanner').onclick = () => pd.banner ? openCrop('banner', orig.banner || pd.banner) : $('#fileBanner').click();
+  $('#pickAvatar').onclick = () => pd.avatar ? openCrop('avatar', orig.avatar || pd.avatar, true) : $('#fileAvatar').click();
+  $('#pickBanner').onclick = () => pd.banner ? openCrop('banner', orig.banner || pd.banner, true) : $('#fileBanner').click();
   const pick = (input, key) => input.addEventListener('change', async () => {
     const f = input.files[0]; input.value = '';
     if (!f) return;
@@ -1407,7 +1426,8 @@ function bindProfile() {
   pick($('#fileAvatar'), 'avatar');
   pick($('#fileBanner'), 'banner');
   bindCrop();
-  $('#clearImages').onclick = () => { pd.avatar = ''; pd.banner = ''; orig.avatar = orig.banner = ''; paintPick(); };
+  $('#fName').addEventListener('input', paintPick);
+  $('#fGoal').addEventListener('input', paintPick);
   $('#profileForm').addEventListener('submit', () => {
     S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner };
     save(); render(); achv();
