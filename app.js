@@ -319,6 +319,29 @@ function syncSwitches() {
     } else if (!want && has) has.remove();
   });
 }
+/* ---- Défiler n'est pas toucher ----
+   Un doigt qui glisse pour faire défiler la page peut partir d'un bouton. Sur iPhone, l'interrupteur invisible (.hx)
+   se bascule même quand on le fait glisser, et son « click » ouvrait alors l'élément. Règle commune : si le doigt a bougé
+   de plus de quelques pixels, le clic qui suit est ignoré (les glissés gérés à part — tâches, barre, recadrage — n'en ont pas besoin). */
+const SLOP = 10;
+let touch0 = null, slid = false, slidAt = 0;
+function guardScrollTaps() {
+  const opt = { capture: true, passive: true };
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY }; slid = e.touches.length > 1; slidAt = 0; }, opt);   // nouveau geste : l'ancien glissé ne compte plus
+  document.addEventListener('touchmove', e => {
+    if (!touch0 || slid) return;
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - touch0.x, t.clientY - touch0.y) > SLOP) slid = true;
+  }, opt);
+  document.addEventListener('touchend', () => { if (slid) slidAt = performance.now(); touch0 = null; }, opt);
+  document.addEventListener('touchcancel', () => { if (touch0) slidAt = performance.now(); touch0 = null; slid = false; }, opt);
+  document.addEventListener('click', e => {
+    if (!slidAt || performance.now() - slidAt > 700) return;
+    slidAt = 0;
+    e.preventDefault(); e.stopImmediatePropagation();      // l'interrupteur ne bascule pas, le bouton ne s'ouvre pas
+  }, true);
+}
+
 let hxQueued = false;
 function watchTaps() {
   new MutationObserver(() => {
@@ -2586,7 +2609,7 @@ function init() {
     }
   });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
-  syncSwitches(); watchTaps();
+  guardScrollTaps(); syncSwitches(); watchTaps();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   bindList(); bindHold(); bindPress(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
   render();
