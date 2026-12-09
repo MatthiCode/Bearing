@@ -2356,10 +2356,11 @@ function askPromoOff() {
   $('#askBody').innerHTML = `
     <div class="big">${ico('Sparkles', 'ico-big')}</div><h3>désactiver Freebearing ?</h3>
     <p>les couleurs et les gels offerts ne le seront plus. ce que tu as acheté avec tes pièces reste à toi, et tu pourras remettre le code quand tu veux.</p>
-    <button class="primary" id="askPromoOff">désactiver</button>
+    <button class="primary hold-btn" id="askPromoOff" data-hold="2500" data-hold-hint="maintiens appuyé pour désactiver">maintiens pour désactiver</button>
     <button class="ghost" id="askNo">annuler</button>`;
   $('#dlgAsk').showModal();
 }
+HOLDS.askPromoOff = () => { $('#dlgAsk').close(); dropPromo(); };
 function dropPromo() {
   if (!S.premium) return;
   S.premium = false;
@@ -2638,7 +2639,6 @@ function init() {
       $('#dlgAsk').close();
       if (ev) { ev.prompt(); try { await ev.userChoice; } catch {} }
     }
-    else if (e.target.closest('#askPromoOff')) { $('#dlgAsk').close(); dropPromo(); }
     else if (e.target.closest('#askYes')) {
       $('#dlgAsk').close();
       await setNotif(true, { loud: true });
