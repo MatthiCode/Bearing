@@ -484,9 +484,14 @@ function renderProfile() {
   $('#goal').classList.toggle('set', !!p.goal);
   $('#rankRoman').textContent = ROMAN[i];
   $('#rankName').textContent = cur.name.toLowerCase();
-  $('#xpFill').style.width = (next ? (S.xp - cur.xp) / (next.xp - cur.xp) * 100 : 100) + '%';
-  $('#xpNow').textContent = `${S.xp} xp`;
-  $('#xpNext').textContent = next ? `${next.xp - S.xp} xp avant ${next.name.toLowerCase()}` : 'rang maximum';
+  const pct = next ? Math.min(100, Math.max(0, (S.xp - cur.xp) / (next.xp - cur.xp) * 100)) : 100;
+  $('#xpFill').style.width = pct + '%';
+  $('#xpFill').classList.toggle('empty', pct < 1);
+  $('#xpGauge').setAttribute('aria-valuenow', Math.floor(pct));
+  $('#xpNow').innerHTML = `<b>${S.xp.toLocaleString('fr-FR')}</b> xp`;
+  $('#xpPct').textContent = next ? `${Math.floor(pct)} %` : 'max';
+  $('#xpFrom').textContent = cur.name.toLowerCase();
+  $('#xpNext').innerHTML = next ? `${next.name.toLowerCase()} <em>· encore ${(next.xp - S.xp).toLocaleString('fr-FR')} xp</em>` : 'rang maximum';
 }
 
 // « bonjour Matt » sur l'écran principal, selon l'heure.
@@ -1252,19 +1257,23 @@ function renderTips() {
     body.innerHTML = `
       <nav class="pg-bar"><button class="pill soft" id="tipsBack">${ico('ChevronLeft')}rubriques</button></nav>
       <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1><p>${esc(r.desc)}</p></div></header>
-      <p class="tips-count">${readIn(r)}/${r.tips.length} ${plural(readIn(r), 'fiche lue', 'fiches lues')}</p>
-      <ul class="tip-list">${r.tips.map(t => tipRow(t)).join('')}</ul>`;
+      <p class="tips-count">${readIn(r) === r.tips.length ? 'rubrique terminée' : `${readIn(r)} ${plural(readIn(r), 'fiche lue', 'fiches lues')} sur ${r.tips.length}`}</p>
+      <ul class="tip-list">${r.tips.map((t, k) => tipRow(t, k)).join('')}</ul>`;
     return;
   }
   const day = T.ofDay(today()), dr = T.RUBRIQUES.find(x => x.id === day.r);
   body.innerHTML = `
     <header class="top"><h1 class="word"><span>rubriques</span></h1></header>
     <p class="hello">des conseils pour garder ton cap</p>
-    <p class="tips-sum">${read}/${total} ${plural(read, 'fiche lue', 'fiches lues')}</p>
+    <div class="tips-sum">
+      <span><b>${read}</b> ${plural(read, 'fiche lue', 'fiches lues')}</span>
+      <span><b>${T.RUBRIQUES.filter(r => readIn(r) === r.tips.length).length}</b> sur ${T.RUBRIQUES.length} ${plural(T.RUBRIQUES.length, 'rubrique terminée', 'rubriques terminées')}</span>
+    </div>
     <button class="tip-day ${S.read[day.id] ? 'read' : ''}" data-tip="${day.id}">
       <span class="tip-day-k">${ico('Lightbulb')}conseil du jour</span>
       <b>${esc(day.t)}</b>
-      <small>${esc(dr.name)} · ${day.min} min de lecture${S.read[day.id] ? ' · lu' : ''}</small>
+      <span class="tip-day-foot"><small>${esc(dr.name)} · ${day.min} min de lecture</small>
+        <span class="tip-day-go">${S.read[day.id] ? `${ico('Check')}lu` : `lire${ico('ChevronRight')}`}</span></span>
     </button>
     <h2 class="rub-title">toutes les rubriques</h2>
     <div class="rub-list">${T.RUBRIQUES.map(r => {
@@ -1278,10 +1287,10 @@ function renderTips() {
     }).join('')}</div>`;
 }
 
-function tipRow(t) {
+function tipRow(t, k = 0) {
   const on = S.read[t.id];
   return `<li><button class="tip-row ${on ? 'read' : ''}" data-tip="${t.id}">
-    <span class="tip-check">${ico('Check')}</span>
+    <span class="tip-check">${on ? ico('Check') : String(k + 1).padStart(2, '0')}</span>
     <span class="tip-txt"><b>${esc(t.t)}</b><small>${t.min} min de lecture${t.task ? ' · à essayer' : ''}</small></span>
     ${ico('ChevronRight')}</button></li>`;
 }

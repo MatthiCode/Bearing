@@ -70,9 +70,12 @@
           <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">Égaré</span></button>
         </div>
       </div>
-      <div class="xp-line">
-        <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
-        <div class="xp-meta"><span id="xpNow">0 XP</span><span id="xpNext"></span></div>
+      <div class="xp-card">
+        <div class="xp-top"><span class="xp-total" id="xpNow"><b>0</b> xp</span><span class="xp-pct" id="xpPct">0 %</span></div>
+        <div class="xp-gauge" role="progressbar" aria-label="Expérience vers le rang suivant" aria-valuemin="0" aria-valuemax="100" id="xpGauge">
+          <div class="xp-gauge-fill" id="xpFill"></div>
+        </div>
+        <div class="xp-ends"><span id="xpFrom">égaré</span><span id="xpNext"></span></div>
       </div>
 
       <section class="stats" aria-label="Statistiques">
