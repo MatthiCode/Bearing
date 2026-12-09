@@ -1398,10 +1398,6 @@ function paintPick() {
   a.style.backgroundImage = pd.avatar ? `url("${pd.avatar}")` : ''; a.classList.toggle('has', !!pd.avatar);
   $('#pickInitial').textContent = pd.avatar ? '' : (name || 'V').charAt(0).toUpperCase();
   $('#avatarBadge').innerHTML = ico('Camera');
-  const i = rankIndex(S.xp);
-  $('#profName').textContent = name || 'ton pseudo';
-  $('#profName').classList.toggle('empty', !name);
-  $('#profRank').innerHTML = `<span class="roman">${ROMAN[i]}</span>${esc(RANKS[i].name.toLowerCase())}`;
   $('#fNameN').textContent = `${$('#fName').value.length}/24`;
   $('#fGoalN').textContent = `${goal.length}/120`;
 }
