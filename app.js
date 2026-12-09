@@ -1282,20 +1282,33 @@ function openProfile(first = false, focus = null) {
   if (focus) setTimeout(() => $(focus).focus(), 60);
 }
 
+// Réduction de qualité : on divise par deux tant que l'image est plus de 2× trop grande (un seul drawImage
+// d'une photo de 4 000 px vers 1 000 px saute des pixels et donne une image granuleuse), lissage « high » partout.
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; return [c, x]; }
+function stepDown(src, scale) {
+  let cur = src, w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+  while (scale < .5) {
+    w = Math.max(1, Math.round(w / 2)); h = Math.max(1, Math.round(h / 2));
+    const [c, x] = canvasOf(w, h); x.drawImage(cur, 0, 0, w, h);
+    cur = c; scale *= 2;
+  }
+  return cur;
+}
+
 // Lit un fichier image et le réduit (côté le plus long ≤ max) : évite de manipuler des photos de 12 Mpx.
 async function shrink(file, max) {
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImg(url), k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.9);
+    const src = stepDown(img, k), [c, x] = canvasOf(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
+    x.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.95);
   } finally { URL.revokeObjectURL(url); }
 }
 
 /* ---- Recadrage de la photo et de la bannière : glisser pour déplacer, pincer / molette / curseur pour zoomer ---- */
-const IMG_OUT = { avatar: [256, 256], banner: [960, 260] };
+// Bannière en 3:1, comme à l'affichage (.p-banner), et assez grande pour un écran « retina » ×3 de tablette.
+const IMG_OUT = { avatar: [384, 384], banner: [1500, 500] };
 const ZOOM_MAX = 5;
 const orig = { avatar: '', banner: '' };       // image d'origine (session en cours) : on peut recadrer sans perte
 let crop = null;
@@ -1336,13 +1349,12 @@ function paintCrop() {
 }
 function zoomCrop(z) { crop.z = clamp(z, 1, ZOOM_MAX); $('#cropZoom').value = crop.z; paintCrop(); }
 
-function cropResult(q = 0.85) {
-  const { img, W, H } = crop, g = cropGeom(), s = W / g.fw, c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
+function cropResult(q = 0.92) {
+  const { img, W, H } = crop, g = cropGeom(), s = W / g.fw;
+  const [c, ctx] = canvasOf(W, H);
   ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, ((g.fw - g.w) / 2 + crop.x * g.fw) * s, ((g.fh - g.h) / 2 + crop.y * g.fh) * s, g.w * s, g.h * s);
+  const dw = g.w * s, dh = g.h * s, src = stepDown(img, dw / img.naturalWidth);
+  ctx.drawImage(src, ((g.fw - g.w) / 2 + crop.x * g.fw) * s, ((g.fh - g.h) / 2 + crop.y * g.fh) * s, dw, dh);
   return c.toDataURL('image/jpeg', q);
 }
 
@@ -1389,8 +1401,8 @@ function bindProfile() {
   const pick = (input, key) => input.addEventListener('change', async () => {
     const f = input.files[0]; input.value = '';
     if (!f) return;
-    // On garde une copie réduite (2 000 px max) de l'original pour pouvoir recadrer à nouveau sans perte.
-    try { openCrop(key, await shrink(f, 2000)); } catch { nope('image illisible, essaie un autre fichier'); }
+    // On garde une copie réduite (3 000 px max pour la bannière) de l'original pour pouvoir recadrer à nouveau sans perte.
+    try { openCrop(key, await shrink(f, key === 'banner' ? 3000 : 2000)); } catch { nope('image illisible, essaie un autre fichier'); }
   });
   pick($('#fileAvatar'), 'avatar');
   pick($('#fileBanner'), 'banner');
