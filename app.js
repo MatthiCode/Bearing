@@ -1260,19 +1260,20 @@ function renderTips() {
   body.innerHTML = `
     <header class="top"><h1 class="word"><span>rubriques</span></h1></header>
     <p class="hello">des conseils pour garder ton cap</p>
-    <div class="tips-progress"><div class="xp-track"><div class="xp-fill" style="width:${read / total * 100}%"></div></div>
-      <small>${read}/${total} ${plural(read, 'fiche lue', 'fiches lues')}</small></div>
+    <p class="tips-sum">${read}/${total} ${plural(read, 'fiche lue', 'fiches lues')}</p>
     <button class="tip-day ${S.read[day.id] ? 'read' : ''}" data-tip="${day.id}">
       <span class="tip-day-k">${ico('Lightbulb')}conseil du jour</span>
       <b>${esc(day.t)}</b>
       <small>${esc(dr.name)} · ${day.min} min de lecture${S.read[day.id] ? ' · lu' : ''}</small>
     </button>
-    <div class="rub-grid">${T.RUBRIQUES.map(r => {
-      const n = readIn(r), done = n === r.tips.length;
+    <h2 class="rub-title">toutes les rubriques</h2>
+    <div class="rub-list">${T.RUBRIQUES.map(r => {
+      const n = readIn(r), all = r.tips.length, done = n === all;
+      const meta = done ? 'terminée' : n ? `${n} sur ${all} ${plural(n, 'lue', 'lues')}` : `${all} fiches`;
       return `<button class="rub ${done ? 'done' : ''}" data-rub="${r.id}">
         <span class="rub-ico">${ico(r.ico)}</span>
-        <b>${esc(r.name)}</b><small>${esc(r.desc)}</small>
-        <span class="rub-foot"><span class="rub-bar"><i style="width:${n / r.tips.length * 100}%"></i></span><em>${n}/${r.tips.length}</em></span>
+        <span class="rub-txt"><b>${esc(r.name)}</b><small>${esc(r.desc)}</small><em>${meta}</em></span>
+        <span class="rub-end">${ico(done ? 'Check' : 'ChevronRight')}</span>
       </button>`;
     }).join('')}</div>`;
 }

@@ -373,8 +373,7 @@ small { color: var(--muted); }
 /* ---------- Rubriques ---------- */
 .page-inner { max-width: 34rem; margin: 0 auto; }
 @media (min-width: 980px) { .page-inner { max-width: 48rem; } }
-.tips-progress { margin-top: 1.6rem; }
-.tips-progress small { display: block; margin-top: .5rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.tips-sum { margin: .9rem 0 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tip-day {
   display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-top: 1.8rem; padding: 1.3rem 1.3rem 1.2rem;
   border-radius: 1.4rem; background: linear-gradient(145deg, #1d1d1f, #0c0c0c); border: 1px solid var(--line); transition: transform .2s var(--ease);
@@ -384,22 +383,29 @@ small { color: var(--muted); }
 .tip-day-k svg { width: 1rem; height: 1rem; color: #fff; }
 .tip-day b { margin: .7rem 0 .35rem; font-size: 1.45rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
 .tip-day small { font-size: .8rem; }
-.rub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: 1.4rem; }
-@media (min-width: 700px) { .rub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Cartes des rubriques : une ligne par rubrique, sans barre de progression (le compte est écrit en toutes lettres) */
+.rub-title { margin: 2.2rem 0 .9rem; font-size: .8rem; font-weight: 500; color: var(--muted); }
+.rub-list { display: grid; gap: .65rem; }
+@media (min-width: 700px) { .rub-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rub {
-  display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; min-height: 10rem; padding: 1.1rem 1rem 1rem;
-  border-radius: 1.25rem; background: #0f0f0f; border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s;
+  display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1rem 1rem 1rem 1.05rem; text-align: left;
+  border-radius: 1.3rem; background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s, background .2s;
 }
 .rub:hover { border-color: #3a3a3a; }
-.rub b { font-weight: 600; font-size: 1rem; }
-.rub small { font-size: .75rem; line-height: 1.3; }
-.rub-ico { width: 2.4rem; height: 2.4rem; flex: none; border-radius: 50%; border: 1px solid #2c2c2c; display: grid; place-items: center; margin-bottom: .55rem; color: var(--soft); }
-.rub-ico svg { width: 1.1rem; height: 1.1rem; }
-.rub.done .rub-ico { border-color: var(--accent); color: var(--accent); background: rgba(255, 255, 255, .08); }
-.rub-foot { margin-top: auto; padding-top: .8rem; display: flex; align-items: center; gap: .55rem; width: 100%; }
-.rub-bar { flex: 1; height: 2px; border-radius: 2px; background: #262626; overflow: hidden; }
-.rub-bar i { display: block; height: 100%; background: var(--accent); transition: width .6s var(--ease); }
-.rub-foot em { font-style: normal; font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rub-ico {
+  width: 3.1rem; height: 3.1rem; flex: none; border-radius: 1rem; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid #2c2c2c; color: #fff;
+}
+.rub-ico svg { width: 1.3rem; height: 1.3rem; }
+.rub-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.rub-txt b { font-weight: 600; font-size: 1.05rem; letter-spacing: -.01em; }
+.rub-txt small { font-size: .8rem; line-height: 1.35; }
+.rub-txt em { margin-top: .3rem; font-style: normal; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rub-end { width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.rub-end svg { width: 1rem; height: 1rem; }
+.rub.done .rub-end { background: var(--accent); color: var(--on-accent); }
+.rub.done .rub-end svg { width: .85rem; height: .85rem; }
+.rub.done .rub-txt em { color: var(--soft); }
 .tips-back { display: inline-flex; align-items: center; gap: .25rem; margin-top: 2.2rem; color: var(--soft); font-size: .95rem; }
 .tips-back svg { width: 1rem; height: 1rem; }
 .rub-head { display: flex; align-items: center; gap: 1rem; margin-top: 1.4rem; }
