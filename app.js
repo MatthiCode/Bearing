@@ -324,18 +324,30 @@ function syncSwitches() {
    se bascule même quand on le fait glisser, et son « click » ouvrait alors l'élément. Règle commune : si le doigt a bougé
    de plus de quelques pixels, le clic qui suit est ignoré (les glissés gérés à part — tâches, barre, recadrage — n'en ont pas besoin). */
 const SLOP = 10;
-let touch0 = null, slid = false, slidAt = 0;
+let touch0 = null, slid = false, slidAt = 0, hxHost = null;
+// iPhone : l'interrupteur invisible est un contrôle natif qui garde pour lui un glissé commencé sur lui (la page ne
+// défile plus). Il ne reçoit donc jamais le début du geste (pointer-events: none) ; à la fin d'un vrai toucher, on
+// l'« arme » le temps du clic, pour que ce soit bien le doigt qui le bascule (et fasse vibrer).
+const hxOf = n => { for (; n && n !== document.body; n = n.parentElement) { const h = n.querySelector && n.querySelector(':scope > .hx'); if (h) return h; } return null; };
 function guardScrollTaps() {
   const opt = { capture: true, passive: true };
-  document.addEventListener('touchstart', e => { const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY }; slid = e.touches.length > 1; slidAt = 0; }, opt);   // nouveau geste : l'ancien glissé ne compte plus
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY }; slid = e.touches.length > 1; slidAt = 0;   // nouveau geste : l'ancien glissé ne compte plus
+    hxHost = hxOf(e.target);
+  }, opt);   // nouveau geste : l'ancien glissé ne compte plus
   document.addEventListener('touchmove', e => {
     if (!touch0 || slid) return;
     const t = e.touches[0];
     if (Math.hypot(t.clientX - touch0.x, t.clientY - touch0.y) > SLOP) slid = true;
   }, opt);
-  document.addEventListener('touchend', () => { if (slid) slidAt = performance.now(); touch0 = null; }, opt);
+  document.addEventListener('touchend', () => {
+    if (slid) slidAt = performance.now();
+    else if (hxHost && hxHost.isConnected) { const h = hxHost; h.classList.add('armed'); setTimeout(() => h.classList.remove('armed'), 450); }
+    touch0 = null; hxHost = null;
+  }, opt);
   document.addEventListener('touchcancel', () => { if (touch0) slidAt = performance.now(); touch0 = null; slid = false; }, opt);
   document.addEventListener('click', e => {
+    if (e.target.classList && e.target.classList.contains('armed')) setTimeout(() => e.target.classList.remove('armed'), 0);
     if (!slidAt || performance.now() - slidAt > 700) return;
     slidAt = 0;
     e.stopImmediatePropagation();                          // le bouton ne s'ouvre pas…
@@ -992,7 +1004,8 @@ function bindList() {
     if (mode) return;                                 // appui long ou scroll : déjà traité
     if (wasOpen) { closeRows(); return; }             // un tap referme la poubelle
     if (useSwitch()) {                                // iOS : l'interrupteur doit recevoir son `click` avant tout re-rendu
-      tapped = { id, sub }; setTimeout(() => { tapped = null; }, 600);
+      const mine = tapped = { id, sub };
+      setTimeout(() => { if (tapped === mine) { tapped = null; if (sub) toggleSub(id, sub); else toggleTask(id); } }, 450);   // filet : pas de clic reçu
       return;
     }
     if (sub) toggleSub(id, sub); else toggleTask(id);
@@ -1006,7 +1019,7 @@ function bindList() {
     if (del) return deleteTask(del.closest('.task').dataset.id);
     const lat = e.target.closest('[data-later]');
     if (lat) return postpone(lat.closest('.task').dataset.id);
-    if (tapped && e.target.closest('.hx')) {
+    if (tapped && e.target.closest('.hx, .card')) {
       const { id, sub } = tapped; tapped = null;
       // un cran plus tard : l'interrupteur doit finir son basculement (c'est lui qui déclenche le tic) avant le re-rendu
       setTimeout(() => { if (sub) toggleSub(id, sub); else toggleTask(id); }, 0);
