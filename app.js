@@ -338,7 +338,10 @@ function guardScrollTaps() {
   document.addEventListener('click', e => {
     if (!slidAt || performance.now() - slidAt > 700) return;
     slidAt = 0;
-    e.preventDefault(); e.stopImmediatePropagation();      // l'interrupteur ne bascule pas, le bouton ne s'ouvre pas
+    e.stopImmediatePropagation();                          // le bouton ne s'ouvre pas…
+    // …mais l'interrupteur invisible garde son comportement normal : le contrarier (preventDefault) perturbe son suivi
+    // du doigt sur iPhone et peut bloquer le défilement. Il est invisible : son état n'a pas d'importance.
+    if (!(e.target.classList && e.target.classList.contains('hx'))) e.preventDefault();
   }, true);
 }
 
