@@ -9,9 +9,11 @@ const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour ouvrir la fiche d'une tâche
 const XP_TASK = 20, XP_SUB = 5;
-// Pièces : 1 pièce pour 10 xp récoltés (au moins 1 par récompense), +20 par succès. Elles s'achètent dans la boutique.
-const COIN_ACHV = 20, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
-const coinsOf = xp => Math.max(1, Math.round(xp / 10));
+// Pièces : gagnées seulement en ouvrant l'app chaque jour (10, puis +2 par jour d'affilée, jusqu'à 30).
+// Le code promo PROMO débloque tout ce qui est payant.
+const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
+const PROMO = 'freebearing';
+const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
 
 const RANKS = [
@@ -186,7 +188,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  coins: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
+  coins: 0, lastLogin: '', loginRun: 0, premium: false, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
@@ -255,7 +257,10 @@ function sanitize(o) {
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   // Pièces. Ancienne sauvegarde : on crédite ce qui a déjà été gagné (xp récoltée et succès).
-  s.coins = Number.isFinite(o.coins) ? Math.round(o.coins) : Math.floor(s.xp / 10) + COIN_ACHV * Object.keys(s.achv).length;
+  s.coins = Number.isFinite(o.coins) ? Math.round(o.coins) : 0;
+  s.lastLogin = isDate(o.lastLogin) ? o.lastLogin : '';
+  s.loginRun = Math.max(0, Math.round(Number(o.loginRun) || 0));
+  s.premium = o.premium === true;
   s.freezes = clamp(Math.round(Number(o.freezes) || 0), 0, FREEZE_MAX);
   if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
@@ -1038,10 +1043,9 @@ function claim(scope, el) {
   const list = S.rewards.filter(r => !r.claimed && (scope === 'all' || r.tid === scope));
   if (!list.length) return;
   const sum = list.reduce((a, r) => a + r.amount, 0), before = rankIndex(S.xp);
-  list.forEach(r => { r.claimed = true; r.coins = coinsOf(r.amount); });
-  const coins = list.reduce((a, r) => a + r.coins, 0);
-  fx(el, `+${sum} xp · +${coins} ${plural(coins, 'pièce', 'pièces')}`);
-  S.xp += sum; S.coins += coins;
+  list.forEach(r => { r.claimed = true; });
+  fx(el, `+${sum} xp`);
+  S.xp += sum;
   save(); render();
   const x = $('#xpNow'); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump');
   const after = rankIndex(S.xp);
@@ -1748,7 +1752,7 @@ function achCtx() {
 // Marque les succès nouvellement mérités (sans sauvegarder) et les renvoie.
 function checkAchv() {
   const c = achCtx(), td = today(), got = [];
-  for (const a of ACH) if (!S.achv[a.id] && a.val(c) >= a.goal) { S.achv[a.id] = td; S.coins += COIN_ACHV; got.push(a); }
+  for (const a of ACH) if (!S.achv[a.id] && a.val(c) >= a.goal) { S.achv[a.id] = td; got.push(a); }
   return got;
 }
 
@@ -1756,7 +1760,7 @@ function announce(list, delay, tries = 0) {
   setTimeout(() => {
     if (document.querySelector('dialog[open]') && tries < 15) return announce(list, 1200, tries + 1);   // pas par-dessus un dialogue
     haptic('success'); sfx('achv');
-    toast(`${list.length === 1 ? list[0].name : `${list.length} succès`} · +${COIN_ACHV * list.length} pièces`, 'voir', openAchv, 4800);
+    toast(list.length === 1 ? `succès · ${list[0].name}` : `${list.length} succès débloqués`, 'voir', openAchv, 4800);
   }, delay);
 }
 
@@ -2173,7 +2177,7 @@ function applyTheme() {
 }
 
 /* ============================== Pièces & boutique ============================== */
-const ownsTheme = id => !id || S.owned.includes(id);
+const ownsTheme = id => !id || S.premium || S.owned.includes(id);
 const coinTxt = n => `${n.toLocaleString('fr-FR')} ${plural(Math.abs(n), 'pièce', 'pièces')}`;
 
 function pickTheme(id) {
@@ -2191,6 +2195,7 @@ function buyTheme(id) {
 
 // Achat : vérifie le solde, demande confirmation, débite, sauvegarde.
 function confirmBuy(label, price, icon, fn) {
+  if (S.premium) { fn(); save(); render(); renderSettings(); haptic('success'); sfx('achv'); return; }   // code promo : tout est offert
   if (S.coins < price) return nope(`il te manque ${coinTxt(price - S.coins)}`);
   $('#askBody').innerHTML = `
     <div class="big buy-big">${icon || ico('Coin', 'ico-big')}</div><h3>${esc(label)}</h3>
@@ -2208,32 +2213,56 @@ function confirmBuy(label, price, icon, fn) {
 
 // Gel de série : chaque jour manqué juste avant aujourd'hui (au plus FREEZE_MAX) consomme un gel, si une série était en cours.
 function useFreezes() {
+  if (S.premium) S.freezes = FREEZE_MAX;              // code promo : gels toujours pleins
   if (!S.freezes) return;
   const missed = [];
   let d = addDays(today(), -1);
   while (!(S.log[d] > 0) && !S.frozen[d] && d >= S.since && missed.length <= S.freezes) { missed.push(d); d = addDays(d, -1); }
   if (!missed.length || missed.length > S.freezes || !(S.log[d] > 0 || S.frozen[d])) return;
   missed.forEach(x => { S.frozen[x] = 1; });
-  S.freezes -= missed.length;
+  S.freezes = S.premium ? FREEZE_MAX : S.freezes - missed.length;
   save();
   setTimeout(() => toast(`${missed.length > 1 ? `${missed.length} gels utilisés` : 'gel utilisé'} · ta série de ${currentStreak()} ${plural(currentStreak(), 'jour', 'jours')} est sauve`), 1200);
+}
+
+// Pièces du jour : à la première ouverture de chaque journée (ou au passage de minuit, app ouverte).
+function dailyLogin() {
+  const td = today();
+  if (S.lastLogin === td) return;
+  S.loginRun = S.lastLogin === addDays(td, -1) ? S.loginRun + 1 : 1;
+  S.lastLogin = td;
+  const gain = dayCoins(S.loginRun);
+  S.coins += gain; save(); renderCoins();
+  if (S.tuto !== 1) return;                          // pendant le tuto : pièces créditées sans message
+  setTimeout(() => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); }, 1400);
+}
+
+function redeem(code) {
+  if (code.trim().toLowerCase() !== PROMO) return nope('code invalide', $('#promoIn'));
+  if (S.premium) return toast('code déjà activé');
+  S.premium = true; S.freezes = FREEZE_MAX;
+  save(); render(); renderSettings();
+  haptic('success'); sfx('rank');
+  toast('code activé · tout est débloqué');
 }
 
 const REWARD_IDEAS = [['un épisode de série', 40], ['un dessert', 60], ['une soirée jeux', 150], ['une sortie ciné', 300]];
 function openShop() { renderShop(); $('#dlgShop').showModal(); $('#shopBody').scrollTop = 0; }
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX;
-  const price = (n, attrs, off) => `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
+  const price = (n, attrs, off) => S.premium ? `<button class="price free" ${attrs}>offert</button>`
+    : `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
   $('#shopBody').innerHTML = `
     <div class="shop-head"><h2>boutique</h2><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
-    <p class="note">1 pièce pour 10 xp récoltés · +${COIN_ACHV} par succès</p>
+    ${S.premium ? `<p class="promo-on">${ico('Sparkles')}code Freebearing actif · tout est offert</p>` : ''}
+    <p class="note">+${COIN_DAY} pièces chaque jour où tu ouvres l'app, +${COIN_STEP} par jour d'affilée (jusqu'à ${COIN_DAY_MAX})${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}</p>
 
     <span class="sec">protection</span>
     <div class="shop-list">
       <div class="shop-item">
         <i class="si-ico ice">${ico('Snow')}</i>
-        <div class="si-txt"><b>gel de série</b><small>protège ta série un jour où tu ne fais rien · ${fz}/${FREEZE_MAX}</small></div>
-        ${full ? '<span class="si-tag">au max</span>' : price(FREEZE_PRICE, 'data-buy="freeze"')}
+        <div class="si-txt"><b>gel de série</b><small>${S.premium ? 'toujours rechargé · protège jusqu’à 2 jours manqués' : `protège ta série un jour où tu ne fais rien · ${fz}/${FREEZE_MAX}`}</small></div>
+        ${S.premium ? '<span class="si-tag">illimité</span>' : full ? '<span class="si-tag">au max</span>' : price(FREEZE_PRICE, 'data-buy="freeze"')}
       </div>
     </div>
 
@@ -2257,7 +2286,11 @@ function renderShop() {
     <div class="shop-themes">
       ${THEMES.filter(t => t.id).map(t => `<button class="theme ${S.settings.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" style="--ta:${t.a};--tb:${t.bg}">
         <i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span><small>${ownsTheme(t.id) ? (S.settings.theme === t.id ? 'active' : 'à toi') : `${ico('Coin')}${THEME_PRICE}`}</small></button>`).join('')}
-    </div>`;
+    </div>
+
+    <span class="sec">code promo</span>
+    ${S.premium ? `<p class="note promo-note">Freebearing est activé sur cet appareil.</p>`
+      : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
 }
 function bindShop() {
   const body = $('#shopBody');
@@ -2278,6 +2311,7 @@ function bindShop() {
   });
   body.addEventListener('submit', e => {
     e.preventDefault();
+    if (e.target.id === 'promoForm') return redeem($('#promoIn').value);
     const t = $('#rTitle').value.trim(), p = Math.round(Number($('#rPrice').value.replace(/\D/g, '')));
     if (!t) return nope('donne un nom à ta récompense', $('#rTitle'));
     if (!(p >= 1)) return nope('mets un prix en pièces', $('#rPrice'));
@@ -2489,12 +2523,14 @@ function checkNewDay() {
   if (view === curDay) view = td;
   curDay = td;
   useFreezes();
+  dailyLogin();
   render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
 function init() {
   applyTheme();
   useFreezes();
+  dailyLogin();
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
