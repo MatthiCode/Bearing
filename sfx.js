@@ -1,0 +1,87 @@
+/* Bearing — effets sonores.
+   Tout est synthétisé à la volée avec Web Audio : aucun fichier son, rien à télécharger, rien à licencier.
+   Des sons courts et doux, dans la même gamme (pentatonique de do), pour rester agréables à force.
+   Sur iPhone, ils suivent le bouton silencieux (session audio « ambient ») et ne coupent pas ta musique. */
+(function (root) {
+  'use strict';
+  let ctx = null, out = null, enabled = true;
+
+  function ac() {
+    if (!ctx) {
+      const C = root.AudioContext || root.webkitAudioContext;
+      if (!C) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
+      ctx = new C();
+      // Petite compression puis volume général : aucun son ne dépasse les autres.
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 4;
+      out = ctx.createGain(); out.gain.value = .55;
+      out.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  // Une note : oscillateur + enveloppe (attaque courte, chute exponentielle), glissando possible.
+  function tone(f, at, dur, o = {}) {
+    const t = ctx.currentTime + at, osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+    const v = o.vol == null ? .2 : o.vol, a = o.attack || .004;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(out);
+    osc.start(t); osc.stop(t + dur + .02);
+  }
+  // Un souffle filtré (glissement, suppression).
+  function hiss(at, dur, o = {}) {
+    const t = ctx.currentTime + at, n = Math.ceil(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.Q.value = o.q || 1.2;
+    f.frequency.setValueAtTime(o.from || 800, t);
+    f.frequency.exponentialRampToValueAtTime(o.to || 2400, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.vol || .08, t + dur * .3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(out);
+    src.start(t); src.stop(t + dur + .02);
+  }
+
+  // Do majeur pentatonique, de do5 à mi7.
+  const N = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02];
+
+  const SOUNDS = {
+    check() { tone(N[4], 0, .12, { type: 'triangle', vol: .16 }); tone(N[7], .055, .22, { vol: .14 }); },     // petit « ding » qui monte
+    uncheck() { tone(N[5], 0, .1, { type: 'triangle', vol: .12, to: N[2] }); },
+    sub() { tone(N[6], 0, .09, { type: 'triangle', vol: .11 }); },
+    add() { tone(N[2], 0, .1, { vol: .15, to: N[5] }); tone(N[7], .06, .08, { vol: .05 }); },                   // « pop »
+    del() { tone(N[2], 0, .16, { type: 'triangle', vol: .14, to: 196 }); hiss(0, .14, { from: 1600, to: 400, vol: .04 }); },
+    later() { hiss(0, .28, { from: 500, to: 3200, vol: .06 }); tone(N[3], .08, .12, { vol: .07, to: N[6] }); },  // « whoosh » vers la droite
+    undo() { hiss(0, .22, { from: 3000, to: 600, vol: .05 }); tone(N[6], .05, .1, { vol: .08, to: N[3] }); },
+    pass(i = 0) { tone(N[Math.min(4 + i, N.length - 1)], 0, .045, { type: 'triangle', vol: .07 }); },          // un palier, de plus en plus aigu
+    tab() { tone(N[9], 0, .035, { type: 'triangle', vol: .05 }); },
+    toggle(on) { tone(on ? N[5] : N[2], 0, .06, { type: 'triangle', vol: .09, to: on ? N[7] : N[0] }); },
+    charge(p = 0) { tone(N[Math.round(p * 6)], 0, .06, { type: 'triangle', vol: .06 }); },                     // la récolte monte
+    harvest() { [N[5], N[7], N[8], N[10]].forEach((f, i) => tone(f, i * .06, .3, { vol: .1 })); },
+    streak() { [N[0], N[2], N[3], N[5]].forEach((f, i) => tone(f, i * .09, .7, { type: 'triangle', vol: .09, attack: .02 })); },
+    rank() { [N[0], N[2], N[3], N[5], N[7], N[8]].forEach((f, i) => tone(f, i * .08, .6, { type: 'triangle', vol: .09, attack: .01 })); tone(N[10], .5, .9, { vol: .06, attack: .05 }); },
+    achv() { tone(N[6], 0, .18, { vol: .1 }); tone(N[8], .1, .4, { vol: .1 }); },
+    step() { tone(N[7], 0, .07, { vol: .06 }); },
+    nope() { tone(196, 0, .09, { type: 'square', vol: .035 }); tone(165, .11, .13, { type: 'square', vol: .035 }); },   // « non » grave, discret
+  };
+
+  root.BearingSfx = {
+    play(name, ...a) {
+      if (!enabled || !SOUNDS[name]) return;
+      const c = ac(); if (!c) return;
+      const go = () => { try { SOUNDS[name](...a); } catch {} };
+      if (c.state === 'running') go(); else c.resume().then(go).catch(() => {});
+    },
+    // À appeler pendant un geste de l'utilisateur : les navigateurs n'autorisent le son qu'après un premier toucher.
+    unlock() { if (enabled) ac(); },
+    set(on) { enabled = !!on; },
+  };
+})(self);

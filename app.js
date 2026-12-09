@@ -177,7 +177,7 @@ const fresh = () => ({
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
-  settings: { notif: false, time: '09:00', level: 'regular', haptics: true },
+  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true },
 });
 
 // Lien d'une tâche : http(s) seulement ; « exemple.fr/page » devient « https://exemple.fr/page ».
@@ -241,7 +241,7 @@ function sanitize(o) {
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false };
   return s;
 }
 
@@ -261,6 +261,8 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(na
 const CAN_VIBRATE = typeof navigator.vibrate === 'function';
 const useSwitch = () => IOS && !CAN_VIBRATE && S.settings.haptics;
 const hx = () => useSwitch() ? '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">' : '';
+// Effets sonores (sfx.js), coupables dans les paramètres.
+const sfx = (name, ...a) => { if (self.BearingSfx && S.settings.sound) BearingSfx.play(name, ...a); };
 const haptic = kind => {
   if (!CAN_VIBRATE || !S.settings.haptics) return;
   const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40], nope: [30, 60, 30] };
@@ -587,7 +589,7 @@ function toast(msg, label, fn, ms = 3600, no = false) {
 // Action impossible : seule touche de couleur de l'app, un peu de rouge (croix dans le message, élément qui secoue).
 function nope(msg, el) {
   toast(msg, null, null, 3600, true);
-  haptic('nope');
+  haptic('nope'); sfx('nope');
   if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 700); }
 }
 
@@ -627,8 +629,8 @@ function toggleTask(id) {
   if (completing) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
-    haptic('light'); stampHour();
-  } else setMain(t, ds, false);
+    haptic('light'); sfx('check'); stampHour();
+  } else { setMain(t, ds, false); sfx('uncheck'); }
   justId = id;
   syncStreakReward(ds); save();
   // Le trait se dessine sur la tâche, à sa place, avant qu'elle ne descende en bas de la liste.
@@ -647,7 +649,7 @@ function toggleSub(id, sid) {
   const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
-  haptic('tick'); if (on) stampHour();
+  haptic('tick'); sfx(on ? (t.done[ds] ? 'check' : 'sub') : 'uncheck'); if (on) stampHour();
   syncStreakReward(ds); save(); slideRender(id);
   achv(on && cheerAfter(lit, ds) ? 4500 : 700);
 }
@@ -655,14 +657,14 @@ function toggleSub(id, sid) {
 let undo = null;
 function deleteTask(id) {
   const i = S.tasks.findIndex(t => t.id === id); if (i < 0) return;
-  haptic('medium');
+  haptic('medium'); sfx('del');
   const li = $(`.task[data-id="${CSS.escape(id)}"]`);
   const finish = () => {
     undo = { t: S.tasks[i], i };
     S.tasks.splice(i, 1); openId = null;
     save(); render();
     toast('tâche supprimée', 'annuler', () => {
-      S.tasks.splice(Math.min(undo.i, S.tasks.length), 0, undo.t); undo = null; save(); render();
+      S.tasks.splice(Math.min(undo.i, S.tasks.length), 0, undo.t); undo = null; sfx('undo'); save(); render();
     }, 5000);
   };
   if (li) { li.classList.add('leaving'); setTimeout(finish, 220); } else finish();
@@ -683,13 +685,13 @@ function postpone(id) {
       S.tasks.push(copy);
     }
   }
-  haptic('tick'); save();
+  haptic('tick'); sfx('later'); save();
   const finish = () => {
     render();
     toast('repoussée à demain', 'annuler', () => {                // 3 s pour revenir en arrière
       if (t.freq === 'once') t.date = td; else delete t.skip[td];
       if (copy) S.tasks = S.tasks.filter(x => x !== copy);
-      haptic('tick'); save(); render();
+      haptic('tick'); sfx('undo'); save(); render();
       const back = $(`.task[data-id="${CSS.escape(id)}"]`); if (back) back.classList.add('enter');
     }, 3000);
   };
@@ -721,9 +723,10 @@ function slideRender(id) {
   // un palier = le centre de la tâche qui croise le centre d'une tâche dépassée
   const mid = r => r.top + r.height / 2, side = li => Math.sign(mid(mover.getBoundingClientRect()) - mid(li.getBoundingClientRect()));
   const state = new Map(passed.map(li => [li, side(li)])), end = performance.now() + dur;
+  let passes = 0;
   const step = () => {
     if (!mover.isConnected) return;
-    state.forEach((s, li) => { const now = side(li); if (now && now !== s) { haptic('tick'); state.delete(li); } });
+    state.forEach((s, li) => { const now = side(li); if (now && now !== s) { haptic('tick'); sfx('pass', passes++); state.delete(li); } });
     if (state.size && performance.now() < end + 50) requestAnimationFrame(step);
     else setTimeout(() => { mover.style.zIndex = ''; }, 60);
   };
@@ -801,7 +804,7 @@ function addTask(title) {
     cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
     link: d.link || '',
   };
-  S.tasks.push(t); save();
+  S.tasks.push(t); save(); sfx('add');
   achv();
   view = occursOn(t, view) ? view : (occursOn(t, td) ? td : view);
   justId = null;
@@ -936,10 +939,10 @@ function startHold(el, e) {
     timer: setTimeout(() => {
       const h = hold; hold = null;
       clearInterval(h.tick); h.el.classList.remove('holding');
-      haptic('success');
+      haptic('success'); sfx('harvest');
       claim(h.el.dataset.claim, h.el);
     }, HOLD_MS),
-    tick: setInterval(() => haptic('tick'), 300),           // la récolte « monte » sous le doigt
+    tick: setInterval(() => { haptic('tick'); sfx('charge', Math.min((performance.now() - hold.t0) / HOLD_MS, 1)); }, 300),           // la récolte « monte » sous le doigt
   };
 }
 function stopHold(hint) {
@@ -987,7 +990,7 @@ const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
   if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  const prev = tab; tab = name;
+  const prev = tab; tab = name; sfx('tab');
   $('#panel').classList.toggle('open', name === 'panel');
   $('#tips').classList.toggle('open', name === 'tips');
   $('#settings').classList.toggle('open', name === 'settings');
@@ -1504,7 +1507,7 @@ function showRankUp(i) {
     <div class="big">${ROMAN[i]}</div><p>nouveau rang</p><h3>${RANKS[i].name.toLowerCase()}</h3>
     <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
   $('#dlgRankUp').showModal();
-  haptic('rank');
+  haptic('rank'); sfx('rank');
 }
 
 // ---- Série +1
@@ -1529,7 +1532,7 @@ function showStreakUp(prev, n) {
   streakT = setTimeout(() => {                      // le chiffre bascule, puis étincelles autour du compteur
     if (!dlg.open) return;
     body.classList.add('go');
-    setTimeout(() => haptic('rank'), 450);
+    setTimeout(() => { haptic('rank'); sfx('streak'); }, 450);
   }, 650);
 }
 
@@ -1590,7 +1593,7 @@ function checkAchv() {
 function announce(list, delay, tries = 0) {
   setTimeout(() => {
     if (document.querySelector('dialog[open]') && tries < 15) return announce(list, 1200, tries + 1);   // pas par-dessus un dialogue
-    haptic('success');
+    haptic('success'); sfx('achv');
     toast(list.length === 1 ? `succès · ${list[0].name}` : `${list.length} succès débloqués`, 'voir', openAchv, 4800);
   }, delay);
 }
@@ -1921,7 +1924,7 @@ function coachTick() {
   // Avance (ou recule) tant que les conditions sont remplies.
   for (let k = 0; k < 60; k++) {
     const i = S.coach.i, st = STEPS[i];
-    if (i !== coachIn) { coachIn = i; cx = {}; if (st.enter) st.enter(cx); }
+    if (i !== coachIn) { if (coachIn >= 0) sfx('step'); coachIn = i; cx = {}; if (st.enter) st.enter(cx); }
     if (st.end) break;
     if (st.task && !tutoTask()) { S.coach.i = 0; save(); continue; }
     if (st.task && view !== today()) { view = today(); renderList(); }
@@ -2032,6 +2035,13 @@ function renderSettings() {
       <p class="note set-note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic au moment où ton doigt touche l'écran.</p>
     </section>
     <section class="set-sec">
+      <h2 class="set-h">sons</h2>
+      <div class="set-card">
+        <div class="switch"><span>${ico('Volume', 'set-ico')}effets sonores</span><button class="tgl ${st.sound ? 'on' : ''}" id="tglSound" role="switch" aria-checked="${st.sound}" aria-label="Effets sonores"></button></div>
+      </div>
+      <p class="note set-note">de petits sons quand tu coches, ajoutes, récoltes ou montes de rang. sur iPhone, ils se taisent quand le téléphone est en mode silencieux.</p>
+    </section>
+    <section class="set-sec">
       <h2 class="set-h">aide</h2>
       <button class="set-card set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}<span>revoir le tuto</span>${ico('ChevronRight', 'set-go')}</button>
     </section>
@@ -2052,8 +2062,9 @@ function bindNotif() {
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
     if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
-    else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); }
-    else if (e.target.closest('#tglNotif')) setNotif(!notifOn());
+    else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
+    else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
+    else if (e.target.closest('#tglNotif')) { sfx('toggle', !notifOn()); setNotif(!notifOn()); }
     else if (e.target.closest('#replayTuto')) openTuto(true);
     else if (e.target.closest('#exportBtn')) exportData();
     else if (e.target.closest('#importBtn')) $('#fileImport').click();
@@ -2178,6 +2189,10 @@ function checkNewDay() {
 }
 
 function init() {
+  // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
+  const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
+  document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+  document.addEventListener('keydown', wake, { capture: true });
   ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgTip'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
