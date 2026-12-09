@@ -269,7 +269,12 @@ function sanitize(o) {
 }
 
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) return sanitize(JSON.parse(raw)); } catch {}
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); if (raw) return sanitize(JSON.parse(raw)); }
+  catch {
+    // Sauvegarde illisible : on la met de côté (jamais écrasée) avant de repartir de zéro, pour pouvoir la récupérer.
+    try { if (raw && !localStorage.getItem(KEY + ':secours')) localStorage.setItem(KEY + ':secours', raw); } catch {}
+  }
   return fresh();
 }
 
