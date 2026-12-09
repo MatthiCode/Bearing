@@ -24,6 +24,15 @@ const RANKS = [
   { name: 'Cap Nord',    xp: 12000 },
 ];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+// Couleurs de l'app (paramètres) : les teintes sont dans style.css (:root[data-theme]).
+const THEMES = [
+  { id: '',       name: 'noir',       a: '#ffffff', bg: '#000000' },
+  { id: 'violet', name: 'violet',     a: '#b9a2ff', bg: '#08060f' },
+  { id: 'nuit',   name: 'bleu nuit',  a: '#8fb0ff', bg: '#04070f' },
+  { id: 'rose',   name: 'vieux rose', a: '#e8a6b6', bg: '#0d0709' },
+  { id: 'sable',  name: 'sable',      a: '#e9c98f', bg: '#0b0906' },
+  { id: 'lagon',  name: 'lagon',      a: '#8fd6e0', bg: '#040a0c' },
+];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // lundi → dimanche (valeurs de getDay)
 const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
@@ -178,7 +187,7 @@ const fresh = () => ({
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
-  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true },
+  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '' },
 });
 
 // Lien d'une tâche : http(s) seulement ; « exemple.fr/page » devient « https://exemple.fr/page ».
@@ -242,7 +251,7 @@ function sanitize(o) {
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '' };
   return s;
 }
 
@@ -2133,6 +2142,13 @@ function notifNote() {
 
 // ---- Paramètres : profil, rappels, vibrations, tuto, données
 function renderNotif() { if (tab === 'settings') renderSettings(); }
+/* ---- Couleur de l'app ---- */
+function applyTheme() {
+  const t = THEMES.find(x => x.id === S.settings.theme) || THEMES[0];
+  if (t.id) document.documentElement.dataset.theme = t.id; else delete document.documentElement.dataset.theme;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.bg;   // barre d'état / Android
+}
+
 function renderSettings() {
   const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
   const prevScroll = $('#settings').scrollTop;
@@ -2145,6 +2161,12 @@ function renderSettings() {
         <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>${p.goal ? esc(p.goal) : 'définis ton cap'} · ${esc(RANKS[i].name.toLowerCase())}</small></span>
         ${ico('ChevronRight', 'set-go')}
       </button>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">couleur</h2>
+      <div class="set-card themes" role="radiogroup" aria-label="Couleur de l'app">
+        ${THEMES.map(t => `<button class="theme ${st.theme === t.id ? 'on' : ''}" data-theme="${t.id}" role="radio" aria-checked="${st.theme === t.id}" style="--ta:${t.a};--tb:${t.bg}"><i></i><span>${t.name}</span></button>`).join('')}
+      </div>
     </section>
     <section class="set-sec">
       <h2 class="set-h">notifications</h2>
@@ -2193,7 +2215,9 @@ function bindNotif() {
   const body = $('#setBody');
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
-    if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
+    const th = e.target.closest('.theme[data-theme]');
+    if (th) { if (S.settings.theme !== th.dataset.theme) { S.settings.theme = th.dataset.theme; save(); applyTheme(); renderSettings(); sfx('toggle', true); } }
+    else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
     else if (e.target.closest('#tglNotif')) { sfx('toggle', !notifOn()); setNotif(!notifOn()); }
@@ -2325,6 +2349,7 @@ function checkNewDay() {
 }
 
 function init() {
+  applyTheme();
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
