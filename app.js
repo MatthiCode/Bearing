@@ -2351,16 +2351,8 @@ function redeem(code) {
   haptic('success'); sfx('rank');
   toast('code activé · tout est débloqué');
 }
-// Désactiver le code : ce qui était offert ne l'est plus ; ce qui a été payé en pièces reste.
-function askPromoOff() {
-  $('#askBody').innerHTML = `
-    <div class="big">${ico('Sparkles', 'ico-big')}</div><h3>désactiver Freebearing ?</h3>
-    <p>les couleurs et les gels offerts ne le seront plus. ce que tu as acheté avec tes pièces reste à toi, et tu pourras remettre le code quand tu veux.</p>
-    <button class="primary hold-btn" id="askPromoOff" data-hold="2500" data-hold-hint="maintiens appuyé pour désactiver">maintiens pour désactiver</button>
-    <button class="ghost" id="askNo">annuler</button>`;
-  $('#dlgAsk').showModal();
-}
-HOLDS.askPromoOff = () => { $('#dlgAsk').close(); dropPromo(); };
+// Désactiver le code (maintenir 2,5 s) : ce qui était offert ne l'est plus ; ce qui a été payé en pièces reste.
+HOLDS.promoOff = () => dropPromo();
 function dropPromo() {
   if (!S.premium) return;
   S.premium = false;
@@ -2398,7 +2390,7 @@ function renderShop() {
     </div>
 
     <span class="sec">code promo</span>
-    ${S.premium ? `<div class="promo promo-off"><span>Freebearing est activé sur cet appareil.</span><button class="pill soft" id="promoOff">désactiver</button></div>`
+    ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing<small>maintiens appuyé 2,5 secondes</small></span></button></div>`
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
 }
 function bindShop() {
@@ -2409,7 +2401,6 @@ function bindShop() {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (th) pickTheme(th.dataset.theme);
-    else if (e.target.closest('#promoOff')) askPromoOff();
   });
   body.addEventListener('submit', e => {
     e.preventDefault();
