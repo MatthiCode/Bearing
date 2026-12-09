@@ -709,3 +709,38 @@ button.set-card.set-row { flex-direction: row; }
 .set-note { margin: .6rem .2rem 0; font-size: .82rem; }
 .set-card .notif-opts { display: flex; flex-direction: column; gap: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 .set-card .notif-opts[hidden] { display: none; }
+
+/* ---------- Boutons homogènes (rubriques et fiches) ----------
+   Une seule forme : pastille de 2,9 rem, texte 0,95 rem demi-gras, icône 1,05 rem.
+   solid = l'action principale (blanc), soft = tout le reste (gris). */
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.9rem; padding: 0 1.15rem;
+  border-radius: 999px; font-size: .95rem; font-weight: 600; white-space: nowrap; transition: transform .15s var(--ease), background .2s, opacity .2s;
+}
+.pill svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.pill:active { transform: scale(.96); }
+.pill.solid { background: #fff; color: #000; }
+.pill.soft { background: var(--surface-2); color: var(--text); }
+.pill.wide { display: flex; width: 100%; }
+.pill:disabled { opacity: .45; cursor: default; transform: none; }
+.pill.soft:has(> svg:first-child) { padding-left: .85rem; }
+
+/* Barre du haut d'une page secondaire : retour à gauche, position à droite */
+.pg-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.4rem; }
+.pg-count { font-size: .85rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- Fiche en pleine page ---------- */
+.tip-page { z-index: 35; transform: translateX(2.5rem); }
+.tip-page.open { transform: none; }
+.art { margin-top: 2rem; }
+.art-t { margin: 0; font-size: 2.15rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
+.art-meta { margin: .7rem 0 0; font-size: .85rem; font-weight: 500; color: var(--muted); }
+.art-p { margin: 1.4rem 0 0; font-size: 1.16rem; line-height: 1.7; color: #d9d9de; }
+.art-p.lead { margin-top: 1.8rem; font-size: 1.24rem; color: var(--text); }       /* chapeau */
+.art-try { margin-top: 2.4rem; padding: 1.3rem 1.3rem 1.4rem; border-radius: 1.4rem; background: var(--surface); }
+.art-try h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: .85rem; font-weight: 600; color: var(--soft); }
+.art-try h2 svg { width: 1rem; height: 1rem; color: #fff; }
+.art-try > p { margin: .7rem 0 0; font-size: 1.14rem; line-height: 1.6; font-weight: 500; color: var(--text); }
+.art-try .art-task { margin: 1.1rem 0 .8rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .88rem; font-weight: 400; color: var(--muted); }
+.art-foot { margin-top: 2.4rem; }
+.art-next { margin: .7rem 0 0; text-align: center; font-size: .85rem; color: var(--muted); }

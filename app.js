@@ -1019,6 +1019,7 @@ let tab = 'home';
 const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
+  if (tipShown && !fromHistory) { closeTip(true); pendingTab = name; history.back(); return; }   // on referme d'abord la fiche
   if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const prev = tab; tab = name; sfx('tab');
   $('#panel').classList.toggle('open', name === 'panel');
@@ -1147,7 +1148,7 @@ function renderTips() {
   if (tipsView) {
     const r = T.RUBRIQUES.find(x => x.id === tipsView);
     body.innerHTML = `
-      <button class="tips-back" id="tipsBack">${ico('ChevronLeft')}rubriques</button>
+      <nav class="pg-bar"><button class="pill soft" id="tipsBack">${ico('ChevronLeft')}rubriques</button></nav>
       <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1><p>${esc(r.desc)}</p></div></header>
       <p class="tips-count">${readIn(r)}/${r.tips.length} ${plural(readIn(r), 'fiche lue', 'fiches lues')}</p>
       <ul class="tip-list">${r.tips.map(t => tipRow(t)).join('')}</ul>`;
@@ -1182,36 +1183,49 @@ function tipRow(t) {
     ${ico('ChevronRight')}</button></li>`;
 }
 
+// Une fiche s'ouvre en pleine page, par-dessus les rubriques (le bouton « retour » d'Android la referme).
+let tipShown = false, pendingTab = null;
 function openTip(id) {
   const t = T.byId(id); if (!t) return;
   tipOpen = id;
   const first = !S.read[id];
   if (first) { S.read[id] = today(); save(); }
   renderTip();
-  const dlg = $('#dlgTip');
-  if (!dlg.open) dlg.showModal();
-  $('#tipBody').scrollTop = 0;
+  const pg = $('#tipPage');
+  if (!tipShown) { tipShown = true; pg.classList.add('open'); history.pushState({ tab, tip: 1 }, ''); }
+  pg.scrollTop = 0;
   renderTips();
   if (first) achv(900);
+}
+function closeTip(fromHistory) {
+  if (!tipShown) return;
+  tipShown = false; $('#tipPage').classList.remove('open');
+  if (!fromHistory) history.back();
 }
 
 function renderTip() {
   const t = T.byId(tipOpen), r = T.RUBRIQUES.find(x => x.id === t.r);
-  const i = r.tips.indexOf(t), next = r.tips[i + 1] || null;
+  const i = r.tips.findIndex(x => x.id === t.id), next = r.tips[i + 1] || null;   // byId renvoie une copie : comparer les id
   const has = t.task && S.tasks.some(x => x.title.toLowerCase() === t.task.title.toLowerCase());
   const freq = t.task ? { once: 'une fois', daily: 'chaque jour', weekly: 'chaque semaine', monthly: 'chaque mois' }[t.task.freq || 'once'] : '';
   $('#tipBody').innerHTML = `
-    <span class="tip-k">${ico(r.ico)}${esc(r.name)} · ${t.min} min</span>
-    <h2>${esc(t.t)}</h2>
-    ${t.p.map(x => `<p class="tip-p">${esc(x)}</p>`).join('')}
-    <div class="tip-try"><span>${ico('Sparkles')}à essayer</span><p>${esc(t.try)}</p>
-      ${t.task ? `<div class="tip-task"><small>« ${esc(t.task.title)} » · ${freq}</small>
-        <button class="btn tip-add" id="tipAdd" ${has ? 'disabled' : ''}>${ico(has ? 'Check' : 'Add')}${has ? 'déjà dans tes tâches' : 'ajouter à mes tâches'}</button></div>` : ''}
-    </div>
-    <div class="row-end">
-      <button class="ghost" id="tipClose">fermer</button>
-      ${next ? `<button class="primary" id="tipNext" data-tip="${next.id}">fiche suivante</button>` : ''}
-    </div>`;
+    <nav class="pg-bar"><button class="pill soft" id="tipClose">${ico('ChevronLeft')}retour</button><span class="pg-count">${i + 1}/${r.tips.length}</span></nav>
+    <article class="art">
+      <h1 class="art-t">${esc(t.t)}</h1>
+      <p class="art-meta">${t.min} min de lecture</p>
+      ${t.p.map((x, k) => `<p class="art-p${k ? '' : ' lead'}">${esc(x)}</p>`).join('')}
+      <section class="art-try">
+        <h2>${ico('Sparkles')}à essayer</h2>
+        <p>${esc(t.try)}</p>
+        ${t.task ? `<p class="art-task">« ${esc(t.task.title)} » · ${freq}</p>
+          <button class="pill soft wide" id="tipAdd" ${has ? 'disabled' : ''}>${ico(has ? 'Check' : 'Add')}${has ? 'déjà dans tes tâches' : 'ajouter à mes tâches'}</button>` : ''}
+      </section>
+    </article>
+    <footer class="art-foot">
+      ${next ? `<button class="pill solid wide" id="tipNext" data-next="${next.id}"><span>fiche suivante</span>${ico('ChevronRight')}</button>
+        <p class="art-next">${esc(next.t)}</p>`
+      : `<button class="pill soft wide" id="tipDone">${ico('Check')}rubrique terminée · retour</button>`}
+    </footer>`;
 }
 
 function tryTip() {
@@ -1219,7 +1233,6 @@ function tryTip() {
   if (S.tasks.some(x => x.title.toLowerCase() === t.task.title.toLowerCase())) return;
   S.stats.tried++;
   draft = { ...newDraft(), freq: t.task.freq || 'once', cat: t.task.cat || null };
-  $('#dlgTip').close();
   setTab('home');
   addTask(t.task.title);
   haptic('success');
@@ -1233,8 +1246,9 @@ function bindTips() {
     else if (e.target.closest('#tipsBack')) { tipsView = null; renderTips(); }
   });
   $('#tipBody').addEventListener('click', e => {
-    if (e.target.closest('#tipClose')) $('#dlgTip').close();
-    else if (e.target.closest('#tipNext')) openTip(e.target.closest('#tipNext').dataset.tip);
+    const nx = e.target.closest('#tipNext');
+    if (nx) openTip(nx.dataset.next);                     // data-next (pas data-tip) : rien d'autre ne l'intercepte
+    else if (e.target.closest('#tipClose, #tipDone')) closeTip();
     else if (e.target.closest('#tipAdd')) tryTip();
   });
 }
@@ -1917,7 +1931,7 @@ const STEPS = [
   { ch: 'rubriques', pg: '*', sel: () => '.tab[data-tab="tips"]', t: 'ouvre les rubriques', s: 'des conseils de productivité',
     done: () => tab === 'tips' },
   { ch: 'rubriques', pg: 'tips', sel: () => '.tip-day', t: 'lis le conseil du jour', s: 'il change chaque jour',
-    done: () => isOpen('dlgTip') },
+    done: () => tipShown },
   { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
     done: () => tipsView !== null },
   { ch: 'paramètres', pg: '*', sel: () => '#tabSettings', t: 'ouvre les paramètres', s: 'ton profil, les rappels et les vibrations',
@@ -1975,7 +1989,7 @@ function coachTick() {
   const sel = st.sel(), el = sel && $(sel), r = el && el.getBoundingClientRect();
   const pg = st.pg === 'panel' && wide.matches ? 'home' : st.pg;
   const dialogs = document.querySelectorAll('dialog[open]').length;
-  let show = !!(el && r.width) && (st.dlg ? isOpen(st.dlg) : !dialogs && (pg === '*' || pg === tab));
+  let show = !!(el && r.width) && (st.dlg ? isOpen(st.dlg) : !dialogs && !(tipShown && pg !== '*') && (pg === '*' || pg === tab));
   if (coachEl !== el) { if (coachEl) coachEl.classList.remove('coach-on'); coachEl = el; if (el) el.classList.add('coach-on'); }
   const key = show ? (st.dlg || '') : null, raise = show && key !== coachLayer;   // au-dessus de la fenêtre ouverte
   coachLayer = key;
@@ -2197,8 +2211,12 @@ function bindNav() {
   wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); });
   addEventListener('resize', () => placePill(true));
   bindTabbar();
-  addEventListener('popstate', e => setTab(e.state && e.state.tab || 'home', true));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setTab('home'); });
+  addEventListener('popstate', e => {
+    if (tipShown) { closeTip(true); return; }
+    if (pendingTab) { const n = pendingTab; pendingTab = null; setTab(n); return; }
+    setTab(e.state && e.state.tab || 'home', true);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (tipShown) closeTip(); else setTab('home'); } });
   requestAnimationFrame(() => placePill(true));
   if (document.fonts) document.fonts.ready.then(() => { placePill(true); liquidLens(); });
 
@@ -2223,7 +2241,7 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgTip'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
