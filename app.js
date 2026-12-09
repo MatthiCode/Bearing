@@ -1277,8 +1277,9 @@ let pd = { avatar: '', banner: '', bannerColor: '' };
 function paintPick() {
   const b = $('#pickBanner'), a = $('#pickAvatar'), name = $('#fName').value.trim(), goal = $('#fGoal').value;
   paintBanner(b, pd.banner, pd.bannerColor); b.classList.toggle('has', !!(pd.banner || pd.bannerColor));
-  $('#bannerEmpty').innerHTML = pd.banner || pd.bannerColor ? '' : `${ico('Camera')}ajouter une image`;
+  $('#bannerEmpty').innerHTML = pd.banner || pd.bannerColor ? '' : `${ico('Camera')}personnaliser`;
   $('#bannerChip').innerHTML = pd.banner || pd.bannerColor ? ico('Camera') : '';
+  $('#bannerImg').innerHTML = `${ico('Camera')}${pd.banner ? 'recadrer l’image' : 'choisir une image'}`;
   const cur = pd.banner ? 'img' : pd.bannerColor || '';
   $('#bannerColors').innerHTML = `
     <button type="button" class="sw sw-none ${cur === '' ? 'on' : ''}" data-color="" aria-label="Fond par défaut"></button>
@@ -1294,10 +1295,17 @@ function paintPick() {
   $('#fNameN').textContent = `${$('#fName').value.length}/24`;
   $('#fGoalN').textContent = `${goal.length}/120`;
 }
+function bannerMenu(open) {
+  const m = $('#bannerMenu');
+  m.classList.toggle('open', open); m.inert = !open;
+  $('#pickBanner').classList.toggle('editing', open);
+  $('#pickBanner').setAttribute('aria-expanded', open);
+}
 function openProfile(first = false, focus = null) {
   pd = { avatar: S.profile.avatar, banner: S.profile.banner, bannerColor: S.profile.bannerColor };
   $('#profileTitle').textContent = first ? 'bienvenue sur bearing' : 'ton profil';
   $('#profileSub').hidden = !first;
+  bannerMenu(false);
   $('#profileSub').textContent = 'un pseudo, une photo, un cap.';
   $('#saveProfile').textContent = first ? 'commencer' : 'enregistrer';
   $('#fName').value = S.profile.name === 'Voyageur' ? '' : S.profile.name; $('#fGoal').value = S.profile.goal;
@@ -1449,6 +1457,7 @@ function bindCrop() {
   $('#cropOk').onclick = () => {
     if (!crop) return;
     pd[crop.key] = cropResult(); orig[crop.key] = crop.url;
+    if (crop.key === 'banner') bannerMenu(false);
     paintPick(); haptic('success'); $('#dlgCrop').close();
   };
   $('#dlgCrop').addEventListener('close', () => { crop = null; pts.clear(); });
@@ -1457,7 +1466,9 @@ function bindCrop() {
 function bindProfile() {
   // Pas encore d'image → on en choisit une ; sinon on la recadre (bouton « autre image » pour la changer).
   $('#pickAvatar').onclick = () => pd.avatar ? openCrop('avatar', orig.avatar || pd.avatar, true) : $('#fileAvatar').click();
-  $('#pickBanner').onclick = () => pd.banner ? openCrop('banner', orig.banner || pd.banner, true) : $('#fileBanner').click();
+  // Toucher la bannière ouvre (ou referme) son menu : couleurs + image.
+  $('#pickBanner').onclick = () => bannerMenu(!$('#bannerMenu').classList.contains('open'));
+  $('#bannerImg').onclick = () => pd.banner ? openCrop('banner', orig.banner || pd.banner, true) : $('#fileBanner').click();
   const pick = (input, key) => input.addEventListener('change', async () => {
     const f = input.files[0]; input.value = '';
     if (!f) return;

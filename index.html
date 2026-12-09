@@ -156,7 +156,13 @@
       </button>
     </div>
     <div class="prof-who"><b id="profName"></b><span id="profRank"></span></div>
-    <div class="prof-colors" id="bannerColors" aria-label="Fond de la bannière"></div>
+    <!-- Menu de la bannière : n'apparaît qu'en touchant la bannière -->
+    <div class="banner-menu" id="bannerMenu" inert>
+      <div class="bm-in">
+        <div class="prof-colors" id="bannerColors" aria-label="Fond de la bannière"></div>
+        <button type="button" class="pill soft wide" id="bannerImg"></button>
+      </div>
+    </div>
     <div class="prof-fields">
       <label class="pf"><span class="pf-l">pseudo</span><input id="fName" maxlength="24" placeholder="ton pseudo" autocomplete="nickname"><small class="pf-n" id="fNameN"></small></label>
       <label class="pf"><span class="pf-l">cap</span><input id="fGoal" maxlength="120" placeholder="ce vers quoi tu avances"><small class="pf-n" id="fGoalN"></small></label>
