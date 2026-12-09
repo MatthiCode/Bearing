@@ -9,6 +9,9 @@ const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour ouvrir la fiche d'une tâche
 const XP_TASK = 20, XP_SUB = 5;
+// Pièces : 1 pièce pour 10 xp récoltés (au moins 1 par récompense), +20 par succès. Elles s'achètent dans la boutique.
+const COIN_ACHV = 20, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
+const coinsOf = xp => Math.max(1, Math.round(xp / 10));
 const streakBonus = n => Math.min(5 * n, 50);
 
 const RANKS = [
@@ -183,6 +186,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
+  coins: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
@@ -234,7 +238,7 @@ function sanitize(o) {
   s.profile = { name: str(p.name, 24), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(cleanTask).filter(Boolean);
   s.rewards = (Array.isArray(o.rewards) ? o.rewards : []).filter(r => r && typeof r.key === 'string' && Number.isFinite(r.amount) && isDate(r.date))
-    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed }));
+    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)) }));
   s.xp = Math.max(0, Math.round(Number(o.xp) || 0));
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
   s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
@@ -250,8 +254,17 @@ function sanitize(o) {
   if (o.coach && typeof o.coach === 'object') s.coach = { i: Math.max(0, Math.round(Number(o.coach.i)) || 0), t0: Number(o.coach.t0) || 0 };   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
+  // Pièces. Ancienne sauvegarde : on crédite ce qui a déjà été gagné (xp récoltée et succès).
+  s.coins = Number.isFinite(o.coins) ? Math.round(o.coins) : Math.floor(s.xp / 10) + COIN_ACHV * Object.keys(s.achv).length;
+  s.freezes = clamp(Math.round(Number(o.freezes) || 0), 0, FREEZE_MAX);
+  if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
+  s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
+  s.shop = (Array.isArray(o.shop) ? o.shop : []).filter(x => x && typeof x.title === 'string' && x.title.trim())
+    .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
+  s.bought = (Array.isArray(o.bought) ? o.bought : []).filter(x => x && isDate(x.date)).slice(0, 50).map(x => ({ title: str(x.title, 40), price: Math.max(0, Math.round(Number(x.price) || 0)), date: x.date }));
   const st = o.settings || {};
   s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '' };
+  if (s.settings.theme && !s.owned.includes(s.settings.theme)) s.owned.push(s.settings.theme);   // couleur choisie avant la boutique : offerte
   return s;
 }
 
@@ -358,7 +371,7 @@ function addReward(key, tid, amount, label, ds) {
 function removeReward(key) {
   const i = S.rewards.findIndex(r => r.key === key);
   if (i < 0) return;
-  if (S.rewards[i].claimed) S.xp = Math.max(0, S.xp - S.rewards[i].amount);
+  if (S.rewards[i].claimed) { S.xp = Math.max(0, S.xp - S.rewards[i].amount); S.coins -= S.rewards[i].coins || 0; }   // pièces reprises (même si déjà dépensées)
   S.rewards.splice(i, 1);
 }
 
@@ -390,12 +403,14 @@ function setSub(t, sid, ds, on) {
   return true;
 }
 
-function streakAt(ds) { let n = 0; while (S.log[ds] > 0) { n++; ds = addDays(ds, -1); } return n; }
+// Un jour « gelé » (gel de série) ne compte pas dans la série mais ne la casse pas.
+function streakAt(ds) { let n = 0; while (S.log[ds] > 0 || S.frozen[ds]) { if (S.log[ds] > 0) n++; ds = addDays(ds, -1); } return n; }
 function currentStreak() { const t = today(); return S.log[t] > 0 ? streakAt(t) : streakAt(addDays(t, -1)); }
 function bestStreak() {
   let best = 0, run = 0, prev = null;
-  for (const d of Object.keys(S.log).sort()) {
-    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
+  for (const d of [...new Set([...Object.keys(S.log), ...Object.keys(S.frozen)])].sort()) {
+    if (!(prev && addDays(prev, 1) === d)) run = 0;
+    if (S.log[d] > 0) run++;
     best = Math.max(best, run); prev = d;
   }
   return best;
@@ -601,7 +616,7 @@ function renderHeat() {
       if (ds > end) { cells += '<i class="c void"></i>'; continue; }
       const n = S.log[ds] || 0;
       total += n; if (n) active++;
-      cells += `<i class="c l${level(n)}${ds === end ? ' today' : ''}" data-d="${ds}" data-n="${n}"></i>`;
+      cells += `<i class="c l${level(n)}${!n && S.frozen[ds] ? ' fz' : ''}${ds === end ? ' today' : ''}" data-d="${ds}" data-n="${n}"></i>`;
     }
   }
   $('#heat').style.setProperty('--cols', weeks);
@@ -611,10 +626,10 @@ function renderHeat() {
 
 function heatInfo(el) {
   const n = +el.dataset.n;
-  $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : 'rien'}`;
+  $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if ($('#dlgShop').open) renderShop(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -1018,9 +1033,10 @@ function claim(scope, el) {
   const list = S.rewards.filter(r => !r.claimed && (scope === 'all' || r.tid === scope));
   if (!list.length) return;
   const sum = list.reduce((a, r) => a + r.amount, 0), before = rankIndex(S.xp);
-  fx(el, `+${sum} xp`);
-  list.forEach(r => { r.claimed = true; });
-  S.xp += sum;
+  list.forEach(r => { r.claimed = true; r.coins = coinsOf(r.amount); });
+  const coins = list.reduce((a, r) => a + r.coins, 0);
+  fx(el, `+${sum} xp · +${coins} ${plural(coins, 'pièce', 'pièces')}`);
+  S.xp += sum; S.coins += coins;
   save(); render();
   const x = $('#xpNow'); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump');
   const after = rankIndex(S.xp);
@@ -1727,7 +1743,7 @@ function achCtx() {
 // Marque les succès nouvellement mérités (sans sauvegarder) et les renvoie.
 function checkAchv() {
   const c = achCtx(), td = today(), got = [];
-  for (const a of ACH) if (!S.achv[a.id] && a.val(c) >= a.goal) { S.achv[a.id] = td; got.push(a); }
+  for (const a of ACH) if (!S.achv[a.id] && a.val(c) >= a.goal) { S.achv[a.id] = td; S.coins += COIN_ACHV; got.push(a); }
   return got;
 }
 
@@ -1735,7 +1751,7 @@ function announce(list, delay, tries = 0) {
   setTimeout(() => {
     if (document.querySelector('dialog[open]') && tries < 15) return announce(list, 1200, tries + 1);   // pas par-dessus un dialogue
     haptic('success'); sfx('achv');
-    toast(list.length === 1 ? `succès · ${list[0].name}` : `${list.length} succès débloqués`, 'voir', openAchv, 4800);
+    toast(`${list.length === 1 ? list[0].name : `${list.length} succès`} · +${COIN_ACHV * list.length} pièces`, 'voir', openAchv, 4800);
   }, delay);
 }
 
@@ -1746,6 +1762,8 @@ function achv(delay = 700) {
   save(); renderAchv();
   announce(got, delay);
 }
+
+function renderCoins() { $('#coinCount').textContent = S.coins.toLocaleString('fr-FR'); }
 
 function renderAchv() {
   $('#achvCount').textContent = `${ACH.filter(a => S.achv[a.id]).length}/${ACH.length}`;
@@ -2149,6 +2167,124 @@ function applyTheme() {
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.bg;   // barre d'état / Android
 }
 
+/* ============================== Pièces & boutique ============================== */
+const ownsTheme = id => !id || S.owned.includes(id);
+const coinTxt = n => `${n.toLocaleString('fr-FR')} ${plural(Math.abs(n), 'pièce', 'pièces')}`;
+
+function pickTheme(id) {
+  if (S.settings.theme === id) return;
+  if (!ownsTheme(id)) return buyTheme(id);
+  S.settings.theme = id; save(); applyTheme(); renderSettings(); if ($('#dlgShop').open) renderShop(); sfx('toggle', true);
+}
+function buyTheme(id) {
+  const t = THEMES.find(x => x.id === id);
+  confirmBuy(`la couleur ${t.name}`, THEME_PRICE, ico('Lock', 'ico-big'), () => {
+    S.owned.push(id); S.settings.theme = id; applyTheme();
+    toast(`couleur ${t.name} débloquée`);
+  });
+}
+
+// Achat : vérifie le solde, demande confirmation, débite, sauvegarde.
+function confirmBuy(label, price, icon, fn) {
+  if (S.coins < price) return nope(`il te manque ${coinTxt(price - S.coins)}`);
+  $('#askBody').innerHTML = `
+    <div class="big buy-big">${icon || ico('Coin', 'ico-big')}</div><h3>${esc(label)}</h3>
+    <p class="buy-price"><b>${ico('Coin')}${price.toLocaleString('fr-FR')}</b><span>il t'en restera ${(S.coins - price).toLocaleString('fr-FR')}</span></p>
+    <button class="primary" id="askBuy">acheter</button>
+    <button class="ghost" id="askNo">annuler</button>`;
+  $('#askBuy').onclick = () => {
+    $('#dlgAsk').close();
+    if (S.coins < price) return;
+    S.coins -= price; fn(); save(); render(); renderSettings();
+    haptic('success'); sfx('achv');
+  };
+  $('#dlgAsk').showModal();
+}
+
+// Gel de série : chaque jour manqué juste avant aujourd'hui (au plus FREEZE_MAX) consomme un gel, si une série était en cours.
+function useFreezes() {
+  if (!S.freezes) return;
+  const missed = [];
+  let d = addDays(today(), -1);
+  while (!(S.log[d] > 0) && !S.frozen[d] && d >= S.since && missed.length <= S.freezes) { missed.push(d); d = addDays(d, -1); }
+  if (!missed.length || missed.length > S.freezes || !(S.log[d] > 0 || S.frozen[d])) return;
+  missed.forEach(x => { S.frozen[x] = 1; });
+  S.freezes -= missed.length;
+  save();
+  setTimeout(() => toast(`${missed.length > 1 ? `${missed.length} gels utilisés` : 'gel utilisé'} · ta série de ${currentStreak()} ${plural(currentStreak(), 'jour', 'jours')} est sauve`), 1200);
+}
+
+const REWARD_IDEAS = [['un épisode de série', 40], ['un dessert', 60], ['une soirée jeux', 150], ['une sortie ciné', 300]];
+function openShop() { renderShop(); $('#dlgShop').showModal(); $('#shopBody').scrollTop = 0; }
+function renderShop() {
+  const fz = S.freezes, full = fz >= FREEZE_MAX;
+  const price = (n, attrs, off) => `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
+  $('#shopBody').innerHTML = `
+    <div class="shop-head"><h2>boutique</h2><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
+    <p class="note">1 pièce pour 10 xp récoltés · +${COIN_ACHV} par succès</p>
+
+    <span class="sec">protection</span>
+    <div class="shop-list">
+      <div class="shop-item">
+        <i class="si-ico ice">${ico('Snow')}</i>
+        <div class="si-txt"><b>gel de série</b><small>protège ta série un jour où tu ne fais rien · ${fz}/${FREEZE_MAX}</small></div>
+        ${full ? '<span class="si-tag">au max</span>' : price(FREEZE_PRICE, 'data-buy="freeze"')}
+      </div>
+    </div>
+
+    <span class="sec">tes récompenses</span>
+    <div class="shop-list">
+      ${S.shop.map(x => `<div class="shop-item">
+        <i class="si-ico">${ico('Star')}</i>
+        <div class="si-txt"><b>${esc(x.title)}</b>${(() => { const n = S.bought.filter(b => b.title === x.title).length; return n ? `<small>prise ${n} fois</small>` : ''; })()}</div>
+        ${price(x.price, `data-reward="${x.id}"`)}
+        <button class="si-del" data-del="${x.id}" aria-label="Supprimer ${esc(x.title)}">${ico('Cross')}</button>
+      </div>`).join('')}
+      ${S.shop.length ? '' : `<div class="shop-ideas"><small>des idées :</small>${REWARD_IDEAS.map(([t, p]) => `<button class="idea" data-idea="${esc(t)}" data-p="${p}">${esc(t)} · ${p}</button>`).join('')}</div>`}
+      <form class="shop-add" id="shopAdd">
+        <input id="rTitle" maxlength="40" placeholder="ta récompense" autocomplete="off">
+        <input id="rPrice" inputmode="numeric" maxlength="4" placeholder="prix" autocomplete="off">
+        <button class="add-go" type="submit" aria-label="Ajouter la récompense">${ico('Add')}</button>
+      </form>
+    </div>
+
+    <span class="sec">couleurs de l'app</span>
+    <div class="shop-themes">
+      ${THEMES.filter(t => t.id).map(t => `<button class="theme ${S.settings.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" style="--ta:${t.a};--tb:${t.bg}">
+        <i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span><small>${ownsTheme(t.id) ? (S.settings.theme === t.id ? 'active' : 'à toi') : `${ico('Coin')}${THEME_PRICE}`}</small></button>`).join('')}
+    </div>`;
+}
+function bindShop() {
+  const body = $('#shopBody');
+  body.addEventListener('click', e => {
+    const rw = e.target.closest('[data-reward]'), del = e.target.closest('[data-del]'), idea = e.target.closest('[data-idea]'), th = e.target.closest('.theme[data-theme]');
+    if (e.target.closest('[data-buy="freeze"]')) {
+      if (S.freezes >= FREEZE_MAX) return;
+      confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; useFreezes(); toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });
+    } else if (rw) {
+      const x = S.shop.find(y => y.id === rw.dataset.reward); if (!x) return;
+      confirmBuy(x.title, x.price, ico('Star', 'ico-big'), () => { S.bought.unshift({ title: x.title, price: x.price, date: today() }); S.bought.length = Math.min(S.bought.length, 50); toast(`profite bien · ${x.title}`); });
+    } else if (del) {
+      const i = S.shop.findIndex(y => y.id === del.dataset.del); if (i < 0) return;
+      const [x] = S.shop.splice(i, 1); save(); renderShop(); sfx('del');
+      toast('récompense supprimée', 'annuler', () => { S.shop.splice(i, 0, x); save(); renderShop(); sfx('undo'); }, 3000);
+    } else if (idea) { addReward2(idea.dataset.idea, +idea.dataset.p); }
+    else if (th) pickTheme(th.dataset.theme);
+  });
+  body.addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('#rTitle').value.trim(), p = Math.round(Number($('#rPrice').value.replace(/\D/g, '')));
+    if (!t) return nope('donne un nom à ta récompense', $('#rTitle'));
+    if (!(p >= 1)) return nope('mets un prix en pièces', $('#rPrice'));
+    addReward2(t, p);
+  });
+}
+function addReward2(title, price) {
+  if (S.shop.length >= 30) return nope('30 récompenses au maximum');
+  S.shop.push({ id: uid(), title: title.slice(0, 40), price: clamp(price, 1, 9999) });
+  save(); renderShop(); sfx('add'); haptic('tick');
+}
+
 function renderSettings() {
   const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
   const prevScroll = $('#settings').scrollTop;
@@ -2165,7 +2301,7 @@ function renderSettings() {
     <section class="set-sec">
       <h2 class="set-h">couleur</h2>
       <div class="set-card themes" role="radiogroup" aria-label="Couleur de l'app">
-        ${THEMES.map(t => `<button class="theme ${st.theme === t.id ? 'on' : ''}" data-theme="${t.id}" role="radio" aria-checked="${st.theme === t.id}" style="--ta:${t.a};--tb:${t.bg}"><i></i><span>${t.name}</span></button>`).join('')}
+        ${THEMES.map(t => `<button class="theme ${st.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" role="radio" aria-checked="${st.theme === t.id}" style="--ta:${t.a};--tb:${t.bg}"><i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span>${ownsTheme(t.id) ? '' : `<small>${ico('Coin')}${THEME_PRICE}</small>`}</button>`).join('')}
       </div>
     </section>
     <section class="set-sec">
@@ -2216,7 +2352,7 @@ function bindNotif() {
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
     const th = e.target.closest('.theme[data-theme]');
-    if (th) { if (S.settings.theme !== th.dataset.theme) { S.settings.theme = th.dataset.theme; save(); applyTheme(); renderSettings(); sfx('toggle', true); } }
+    if (th) pickTheme(th.dataset.theme);
     else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
@@ -2311,6 +2447,8 @@ function bindNav() {
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = openAchv;
+  $('#shopBtn').onclick = openShop;
+  bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   const replayStreak = () => {
     const cur = currentStreak();
@@ -2345,16 +2483,18 @@ function checkNewDay() {
   if (td === curDay) return;
   if (view === curDay) view = td;
   curDay = td;
+  useFreezes();
   render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
 function init() {
   applyTheme();
+  useFreezes();
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgShop'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });

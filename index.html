@@ -93,6 +93,11 @@
         <span><small id="achvCount">0/0</small><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.56 4.44a1.5 1.5 0 1 0-2.12 2.12l5.303 5.304-5.304 5.303a1.5 1.5 0 0 0 2.121 2.121l6.365-6.363a1.5 1.5 0 0 0 0-2.122z"/></svg></span>
       </button>
 
+      <button class="achv-row shop-row" id="shopBtn" aria-label="Boutique">
+        <b><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19m0 3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13m0 2.75a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5"/></svg>boutique</b>
+        <span><small id="coinCount">0</small><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.56 4.44a1.5 1.5 0 1 0-2.12 2.12l5.303 5.304-5.304 5.303a1.5 1.5 0 0 0 2.121 2.121l6.365-6.363a1.5 1.5 0 0 0 0-2.122z"/></svg></span>
+      </button>
+
       <section class="tracker">
         <div class="tracker-head"><b>activité</b><small id="heatSummary"></small></div>
         <div class="heat-scroll" id="heatScroll"><div class="heat" id="heat"></div></div>
@@ -173,6 +178,9 @@
     <input type="file" id="fileBanner" accept="image/*" hidden>
   </form>
 </dialog>
+
+<!-- Boutique : gel de série, récompenses perso, couleurs -->
+<dialog id="dlgShop" class="sheet"><div class="sheet-body shop" id="shopBody"></div></dialog>
 
 <!-- Calendrier -->
 <dialog id="dlgCal" class="sheet"><div class="sheet-body cal" id="calBody"></div></dialog>
