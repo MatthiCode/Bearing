@@ -163,6 +163,7 @@ const today = () => ymd(new Date());
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+const hexColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '';
 const img = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
 const fmtDay = ds => parse(ds).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const fmtFull = ds => parse(ds).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -171,7 +172,7 @@ const plural = (n, a, b) => n > 1 ? b : a;
 /* ============================== État & stockage ============================== */
 const fresh = () => ({
   v: 1,
-  profile: { name: '', goal: '', avatar: '', banner: '' },
+  profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
@@ -221,7 +222,7 @@ function sanitize(o) {
   const s = fresh();
   if (!o || typeof o !== 'object') return s;
   const p = o.profile || {};
-  s.profile = { name: str(p.name, 24), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner) };
+  s.profile = { name: str(p.name, 24), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(cleanTask).filter(Boolean);
   s.rewards = (Array.isArray(o.rewards) ? o.rewards : []).filter(r => r && typeof r.key === 'string' && Number.isFinite(r.amount) && isDate(r.date))
     .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed }));
@@ -401,12 +402,19 @@ function syncStreakReward(ds) {
 let view = today();
 let curDay = today();
 
+// Fond de bannière : image, sinon couleur unie (avec un léger dégradé pour le relief), sinon le dégradé par défaut.
+const BANNER_COLORS = ['#2c2c30', '#3b5ba5', '#5a48b5', '#a3466f', '#c2683b', '#b38f3a', '#3f7d6b', '#64788f'];
+function paintBanner(el, image, color) {
+  el.style.backgroundColor = !image && color ? color : '';
+  el.style.backgroundImage = image ? `url("${image}")` : color ? 'linear-gradient(135deg, rgba(255,255,255,.12), rgba(0,0,0,.28))' : '';
+}
+
 function renderProfile() {
   const p = S.profile, i = rankIndex(S.xp), cur = RANKS[i], next = RANKS[i + 1];
   $('#name').textContent = p.name || 'Voyageur';
   $('#avatar').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#avatarInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
-  $('#banner').style.backgroundImage = p.banner ? `url("${p.banner}")` : '';
+  paintBanner($('#banner'), p.banner, p.bannerColor);
   $('#me').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#meInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
   renderHello();
@@ -1263,14 +1271,19 @@ function wireDialog(dlg) {
 }
 
 // ---- Profil
-let pd = { avatar: '', banner: '' };
+let pd = { avatar: '', banner: '', bannerColor: '' };
 
 // L'aperçu de la fenêtre profil se met à jour en direct (images, initiale, pseudo, compteurs).
 function paintPick() {
   const b = $('#pickBanner'), a = $('#pickAvatar'), name = $('#fName').value.trim(), goal = $('#fGoal').value;
-  b.style.backgroundImage = pd.banner ? `url("${pd.banner}")` : ''; b.classList.toggle('has', !!pd.banner);
-  $('#bannerEmpty').innerHTML = pd.banner ? '' : `${ico('Camera')}ajouter une bannière`;
-  $('#bannerChip').innerHTML = pd.banner ? ico('Camera') : '';
+  paintBanner(b, pd.banner, pd.bannerColor); b.classList.toggle('has', !!(pd.banner || pd.bannerColor));
+  $('#bannerEmpty').innerHTML = pd.banner || pd.bannerColor ? '' : `${ico('Camera')}ajouter une image`;
+  $('#bannerChip').innerHTML = pd.banner || pd.bannerColor ? ico('Camera') : '';
+  const cur = pd.banner ? 'img' : pd.bannerColor || '';
+  $('#bannerColors').innerHTML = `
+    <button type="button" class="sw sw-none ${cur === '' ? 'on' : ''}" data-color="" aria-label="Fond par défaut"></button>
+    ${BANNER_COLORS.map(c => `<button type="button" class="sw ${cur === c ? 'on' : ''}" data-color="${c}" style="--c:${c}" aria-label="Couleur ${c}"></button>`).join('')}
+    <label class="sw sw-custom ${cur && cur !== 'img' && !BANNER_COLORS.includes(cur) ? 'on' : ''}" style="${cur && cur !== 'img' && !BANNER_COLORS.includes(cur) ? `--c:${cur}` : ''}" aria-label="Autre couleur"><input type="color" id="bannerPick" value="${cur && cur !== 'img' ? cur : '#3b5ba5'}"></label>`;
   a.style.backgroundImage = pd.avatar ? `url("${pd.avatar}")` : ''; a.classList.toggle('has', !!pd.avatar);
   $('#pickInitial').textContent = pd.avatar ? '' : (name || 'V').charAt(0).toUpperCase();
   $('#avatarBadge').innerHTML = ico('Camera');
@@ -1282,7 +1295,7 @@ function paintPick() {
   $('#fGoalN').textContent = `${goal.length}/120`;
 }
 function openProfile(first = false, focus = null) {
-  pd = { avatar: S.profile.avatar, banner: S.profile.banner };
+  pd = { avatar: S.profile.avatar, banner: S.profile.banner, bannerColor: S.profile.bannerColor };
   $('#profileTitle').textContent = first ? 'bienvenue sur bearing' : 'ton profil';
   $('#profileSub').hidden = !first;
   $('#profileSub').textContent = 'un pseudo, une photo, un cap.';
@@ -1321,6 +1334,8 @@ async function shrink(file, max) {
 // Bannière en 3:1, comme à l'affichage (.p-banner), et assez grande pour un écran « retina » ×3 de tablette.
 const IMG_OUT = { avatar: [384, 384], banner: [1500, 500] };
 const ZOOM_MAX = 5;
+// Bannière : au départ l'image est montrée en entier (pas rognée) ; les bords vides sont remplis par une copie floutée.
+const zMinOf = (key, img, W, H) => key === 'banner' ? Math.min(1, Math.min(W / img.naturalWidth, H / img.naturalHeight) / Math.max(W / img.naturalWidth, H / img.naturalHeight)) : 1;
 const orig = { avatar: '', banner: '' };       // image d'origine (session en cours) : on peut recadrer sans perte
 let crop = null;
 
@@ -1332,7 +1347,8 @@ async function openCrop(key, url, existing = false) {
   let img;
   try { img = await loadImg(url); } catch { nope('image illisible, essaie un autre fichier'); return; }
   const [W, H] = IMG_OUT[key];
-  crop = { key, url, img, W, H, z: 1, x: 0, y: 0 };
+  const zMin = zMinOf(key, img, W, H);
+  crop = { key, url, img, W, H, zMin, z: zMin, x: 0, y: 0 };
   $('#cropOther').innerHTML = `${ico('Camera')}autre image`;
   $('#cropRemove').innerHTML = `${ico('Trash')}retirer`;
   $('#cropRemove').hidden = !existing;                // une image toute neuve : « annuler » suffit
@@ -1340,8 +1356,8 @@ async function openCrop(key, url, existing = false) {
   const fr = $('#cropFrame');
   fr.className = 'crop-frame crop-' + key;
   fr.style.aspectRatio = `${W} / ${H}`;
-  $('#cropImg').src = url;
-  $('#cropZoom').value = 1;
+  $('#cropImg').src = url; $('#cropBg').src = key === 'banner' ? url : '';
+  $('#cropZoom').min = zMin; $('#cropZoom').value = zMin;
   const d = $('#dlgCrop'); if (!d.open) d.showModal();
   requestAnimationFrame(paintCrop);
 }
@@ -1351,7 +1367,7 @@ function cropGeom() {
   const fr = $('#cropFrame').getBoundingClientRect(), { img, z } = crop;
   const k = Math.max(fr.width / img.naturalWidth, fr.height / img.naturalHeight) * z;
   const w = img.naturalWidth * k, h = img.naturalHeight * k;
-  const mx = Math.max(0, (w - fr.width) / 2 / fr.width), my = Math.max(0, (h - fr.height) / 2 / fr.height);
+  const mx = Math.abs(w - fr.width) / 2 / fr.width, my = Math.abs(h - fr.height) / 2 / fr.height;   // plus petite que le cadre : on la déplace dedans
   crop.x = clamp(crop.x, -mx, mx); crop.y = clamp(crop.y, -my, my);
   return { fw: fr.width, fh: fr.height, w, h };
 }
@@ -1361,12 +1377,37 @@ function paintCrop() {
   el.style.width = g.w + 'px'; el.style.height = g.h + 'px';
   el.style.transform = `translate(${(g.fw - g.w) / 2 + crop.x * g.fw}px, ${(g.fh - g.h) / 2 + crop.y * g.fh}px)`;
 }
-function zoomCrop(z) { crop.z = clamp(z, 1, ZOOM_MAX); $('#cropZoom').value = crop.z; paintCrop(); }
+function zoomCrop(z) { crop.z = clamp(z, crop.zMin, ZOOM_MAX); $('#cropZoom').value = crop.z; paintCrop(); }
+
+// Fond flou : l'image couvre le cadre, floutée et assombrie pour que l'image nette ressorte. Sans ctx.filter,
+// on la réduit en vignette puis on l'agrandit par paliers ×2 (flou doux).
+let canFilter = null;   // ctx.filter fonctionne-t-il vraiment ? (absent ou sans effet sur d'anciens Safari)
+function blurFill(ctx, img, W, H) {
+  if (canFilter === null) {
+    const [, x] = canvasOf(3, 1); x.filter = 'blur(1px)'; x.fillStyle = '#fff'; x.fillRect(1, 0, 1, 1);
+    canFilter = x.getImageData(0, 0, 1, 1).data[3] > 0;
+  }
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  if (canFilter) {
+    const k = Math.max(W / nw, H / nh) * 1.15, src = stepDown(img, k);
+    ctx.filter = `blur(${Math.round(W / 40)}px) brightness(.8)`;
+    ctx.drawImage(src, (W - nw * k) / 2, (H - nh * k) / 2, nw * k, nh * k);
+    ctx.filter = 'none';
+    return;
+  }
+  const tw = 64, th = Math.max(1, Math.round(tw * H / W)), [t, tx] = canvasOf(tw, th);
+  const k = Math.max(tw / nw, th / nh) * 1.1;
+  tx.drawImage(stepDown(img, k), (tw - nw * k) / 2, (th - nh * k) / 2, nw * k, nh * k);
+  let cur = t, w = tw, h = th;
+  while (w * 2 < W) { w *= 2; h *= 2; const [c, x] = canvasOf(w, h); x.drawImage(cur, 0, 0, w, h); cur = c; }
+  ctx.drawImage(cur, 0, 0, W, H);
+  ctx.fillStyle = 'rgba(0, 0, 0, .2)'; ctx.fillRect(0, 0, W, H);
+}
 
 function cropResult(q = 0.92) {
   const { img, W, H } = crop, g = cropGeom(), s = W / g.fw;
   const [c, ctx] = canvasOf(W, H);
-  ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H);
+  if (crop.key === 'banner') blurFill(ctx, img, W, H); else { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H); }
   const dw = g.w * s, dh = g.h * s, src = stepDown(img, dw / img.naturalWidth);
   ctx.drawImage(src, ((g.fw - g.w) / 2 + crop.x * g.fw) * s, ((g.fh - g.h) / 2 + crop.y * g.fh) * s, dw, dh);
   return c.toDataURL('image/jpeg', q);
@@ -1387,7 +1428,7 @@ function bindCrop() {
     const g = gesture(), r = fr.getBoundingClientRect();
     if (last && last.n === g.n) {
       crop.x += (g.x - last.x) / r.width; crop.y += (g.y - last.y) / r.height;
-      if (g.dist && last.dist) crop.z = clamp(crop.z * g.dist / last.dist, 1, ZOOM_MAX);
+      if (g.dist && last.dist) crop.z = clamp(crop.z * g.dist / last.dist, crop.zMin, ZOOM_MAX);
       $('#cropZoom').value = crop.z; paintCrop();
     }
     last = g;
@@ -1395,7 +1436,7 @@ function bindCrop() {
   const up = e => { pts.delete(e.pointerId); last = pts.size ? gesture() : null; };
   fr.addEventListener('pointerup', up); fr.addEventListener('pointercancel', up);
   fr.addEventListener('wheel', e => { if (!crop) return; e.preventDefault(); zoomCrop(crop.z * Math.exp(-e.deltaY / 400)); }, { passive: false });
-  fr.addEventListener('dblclick', () => crop && zoomCrop(crop.z > 1.01 ? 1 : 2));
+  fr.addEventListener('dblclick', () => crop && zoomCrop(crop.z > crop.zMin + .01 ? crop.zMin : Math.max(1, crop.zMin * 2)));
   $('#cropZoom').addEventListener('input', e => crop && zoomCrop(+e.target.value));
   window.addEventListener('resize', () => { if ($('#dlgCrop').open) paintCrop(); });
   $('#cropOther').onclick = () => crop && $(crop.key === 'avatar' ? '#fileAvatar' : '#fileBanner').click();
@@ -1426,10 +1467,14 @@ function bindProfile() {
   pick($('#fileAvatar'), 'avatar');
   pick($('#fileBanner'), 'banner');
   bindCrop();
+  // Une couleur remplace l'image de bannière (on garde l'original de la session pour pouvoir la remettre).
+  const setColor = c => { pd.bannerColor = hexColor(c); pd.banner = ''; paintPick(); };
+  $('#bannerColors').addEventListener('click', e => { const sw = e.target.closest('button[data-color]'); if (sw) { setColor(sw.dataset.color); haptic('tick'); } });
+  $('#bannerColors').addEventListener('input', e => { if (e.target.id === 'bannerPick') setColor(e.target.value); });
   $('#fName').addEventListener('input', paintPick);
   $('#fGoal').addEventListener('input', paintPick);
   $('#profileForm').addEventListener('submit', () => {
-    S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner };
+    S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner, bannerColor: pd.bannerColor };
     save(); render(); achv();
   });
   $('#dlgProfile').addEventListener('close', () => {
@@ -1638,7 +1683,7 @@ function achCtx() {
   const perfectDays = days.filter(d => { const it = S.tasks.filter(t => occursOn(t, d)); return it.length >= 3 && it.every(t => t.done[d]); }).length;
   const p = S.profile;
   return {
-    full: p.name && p.name !== 'Voyageur' && p.goal && p.avatar && p.banner ? 1 : 0,
+    full: p.name && p.name !== 'Voyageur' && p.goal && p.avatar && (p.banner || p.bannerColor) ? 1 : 0,
     weekly: S.tasks.some(t => t.freq === 'weekly') ? 1 : 0, monthly: S.tasks.some(t => t.freq === 'monthly') ? 1 : 0,
     ahead: S.tasks.some(t => t.freq === 'once' && t.date > ymd(new Date(t.created))) ? 1 : 0,
     sugg: S.stats.sugg, noon: S.stats.noon, tried: S.stats.tried, read: Object.keys(S.read).length,
@@ -1653,7 +1698,7 @@ function achCtx() {
     perfect: items.length >= 3 && items.every(t => t.done[td]) ? 1 : 0,
     xp: S.xp,
     named: S.profile.name && S.profile.name !== 'Voyageur' ? 1 : 0,
-    goal: S.profile.goal ? 1 : 0, look: S.profile.avatar || S.profile.banner ? 1 : 0,
+    goal: S.profile.goal ? 1 : 0, look: S.profile.avatar || S.profile.banner || S.profile.bannerColor ? 1 : 0,
     split: S.tasks.some(t => t.subs.length) ? 1 : 0, recurring: S.tasks.some(t => t.freq !== 'once') ? 1 : 0,
     timed: S.tasks.some(t => t.time) ? 1 : 0, notif: S.settings.notif ? 1 : 0,
   };

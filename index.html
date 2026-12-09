@@ -156,6 +156,7 @@
       </button>
     </div>
     <div class="prof-who"><b id="profName"></b><span id="profRank"></span></div>
+    <div class="prof-colors" id="bannerColors" aria-label="Fond de la bannière"></div>
     <div class="prof-fields">
       <label class="pf"><span class="pf-l">pseudo</span><input id="fName" maxlength="24" placeholder="ton pseudo" autocomplete="nickname"><small class="pf-n" id="fNameN"></small></label>
       <label class="pf"><span class="pf-l">cap</span><input id="fGoal" maxlength="120" placeholder="ce vers quoi tu avances"><small class="pf-n" id="fGoalN"></small></label>
@@ -174,7 +175,7 @@
 <dialog id="dlgCrop" class="sheet">
   <div class="sheet-body crop-body">
     <h2 id="cropTitle">recadre ton image</h2>
-    <div class="crop-frame" id="cropFrame"><img id="cropImg" alt="" draggable="false"></div>
+    <div class="crop-frame" id="cropFrame"><img class="crop-bg" id="cropBg" alt="" draggable="false"><img id="cropImg" alt="" draggable="false"></div>
     <p class="note crop-hint">glisse pour déplacer · pince pour zoomer</p>
     <div class="crop-zoom">
       <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m-4 8a1 1 0 1 0 0 2h7.965l.101-.004a1.001 1.001 0 0 0 0-1.99L15.965 11z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
