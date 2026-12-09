@@ -1017,6 +1017,47 @@ function startHold(el, e) {
     tick: setInterval(() => { haptic('tick'); sfx('charge', Math.min((performance.now() - hold.t0) / HOLD_MS, 1)); }, 300),           // la récolte « monte » sous le doigt
   };
 }
+/* ---- Appui maintenu pour valider : boutons [data-hold="ms"] ; l'action (HOLDS[id]) part quand la jauge est pleine ---- */
+const HOLDS = {};
+let press = null;
+function startPress(el, x = 0, y = 0, pid = null) {
+  endPress();
+  const ms = +el.dataset.hold || 1500;
+  el.style.setProperty('--hold', ms + 'ms'); el.classList.add('holding');
+  haptic('tick');
+  press = {
+    el, x, y, pid, t0: performance.now(),
+    timer: setTimeout(() => {
+      const p = press; press = null; clearInterval(p.tick); p.el.classList.remove('holding');
+      haptic('success');
+      const fn = HOLDS[p.el.id]; if (fn) fn();
+    }, ms),
+    tick: setInterval(() => { haptic('tick'); sfx('charge', Math.min((performance.now() - press.t0) / ms, 1)); }, 300),
+  };
+}
+function endPress(hint) {
+  if (!press) return;
+  clearTimeout(press.timer); clearInterval(press.tick);
+  press.el.classList.remove('holding');
+  if (hint && performance.now() - press.t0 < 400 && press.el.dataset.holdHint) toast(press.el.dataset.holdHint);
+  press = null;
+}
+function bindPress() {
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.target.closest('[data-hold]');
+    if (el && !el.disabled) startPress(el, e.clientX, e.clientY, e.pointerId);
+  });
+  document.addEventListener('pointermove', e => { if (press && e.pointerId === press.pid && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 28) endPress(); });
+  document.addEventListener('pointerup', () => endPress(true));
+  document.addEventListener('pointercancel', () => endPress());
+  document.addEventListener('contextmenu', e => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+  // Un simple toucher ne valide rien (on laisse passer le clic pour la vibration iPhone, sans le propager).
+  document.addEventListener('click', e => { if (e.target.closest('[data-hold]')) e.stopPropagation(); }, true);
+  document.addEventListener('keydown', e => { const el = e.target.closest && e.target.closest('[data-hold]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) startPress(el); } });
+  document.addEventListener('keyup', e => { if (press && !press.pid && (e.key === 'Enter' || e.key === ' ')) endPress(); });
+}
+
 function stopHold(hint) {
   if (!hold) return;
   clearTimeout(hold.timer); clearInterval(hold.tick);
@@ -2200,9 +2241,9 @@ function confirmBuy(label, price, icon, fn) {
   $('#askBody').innerHTML = `
     <div class="big buy-big">${icon || ico('Coin', 'ico-big')}</div><h3>${esc(label)}</h3>
     <p class="buy-price"><b>${ico('Coin')}${price.toLocaleString('fr-FR')}</b><span>il t'en restera ${(S.coins - price).toLocaleString('fr-FR')}</span></p>
-    <button class="primary" id="askBuy">acheter</button>
+    <button class="primary hold-btn" id="askBuy" data-hold="1500" data-hold-hint="maintiens appuyé pour acheter">maintiens pour acheter</button>
     <button class="ghost" id="askNo">annuler</button>`;
-  $('#askBuy').onclick = () => {
+  HOLDS.askBuy = () => {
     $('#dlgAsk').close();
     if (S.coins < price) return;
     S.coins -= price; fn(); save(); render(); renderSettings();
@@ -2379,7 +2420,7 @@ function renderSettings() {
       <div class="set-card set-list">
         <button class="set-row" id="exportBtn">${ico('Download', 'set-ico')}<span>exporter une sauvegarde</span></button>
         <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
-        <button class="set-row set-danger" id="resetBtn">${ico('Trash', 'set-ico')}<span>tout effacer</span></button>
+        <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer<small>maintiens appuyé 3 secondes</small></span></button>
       </div>
       <p class="note set-note">tout reste sur ton téléphone : rien n'est envoyé ailleurs.</p>
     </section>`;
@@ -2399,7 +2440,6 @@ function bindNotif() {
     else if (e.target.closest('#replayTuto')) openTuto(true);
     else if (e.target.closest('#exportBtn')) exportData();
     else if (e.target.closest('#importBtn')) $('#fileImport').click();
-    else if (e.target.closest('#resetBtn')) resetAll();
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings(); }
     else if (e.target.closest('#testNotif')) {
       const msg = R.preview(buildMeta(), new Date());
@@ -2421,8 +2461,8 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+HOLDS.resetBtn = () => resetAll();
 function resetAll() {
-  if (!confirm('Effacer définitivement toutes tes données ?')) return;
   localStorage.removeItem(KEY); S = fresh(); S.tuto = 1; view = today(); save(); setTab('home'); render(); openProfile(true);
 }
 function bindData() {
@@ -2555,7 +2595,7 @@ function init() {
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
   syncSwitches(); watchTaps();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
-  bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
+  bindList(); bindHold(); bindPress(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 
