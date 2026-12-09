@@ -188,7 +188,7 @@ const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
-  coins: 0, lastLogin: '', loginRun: 0, premium: false, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
+  coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
@@ -261,6 +261,7 @@ function sanitize(o) {
   s.lastLogin = isDate(o.lastLogin) ? o.lastLogin : '';
   s.loginRun = Math.max(0, Math.round(Number(o.loginRun) || 0));
   s.premium = o.premium === true;
+  s.promoFz = clamp(Math.round(Number(o.promoFz) || 0), 0, FREEZE_MAX);   // gels achetés avant le code promo (rendus s'il est désactivé)
   s.freezes = clamp(Math.round(Number(o.freezes) || 0), 0, FREEZE_MAX);
   if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
@@ -2345,10 +2346,28 @@ function dailyLogin(after = false) {
 function redeem(code) {
   if (code.trim().toLowerCase() !== PROMO) return nope('code invalide', $('#promoIn'));
   if (S.premium) return toast('code déjà activé');
-  S.premium = true; S.freezes = FREEZE_MAX;
+  S.promoFz = S.freezes; S.premium = true; S.freezes = FREEZE_MAX;
   save(); render(); renderSettings();
   haptic('success'); sfx('rank');
   toast('code activé · tout est débloqué');
+}
+// Désactiver le code : ce qui était offert ne l'est plus ; ce qui a été payé en pièces reste.
+function askPromoOff() {
+  $('#askBody').innerHTML = `
+    <div class="big">${ico('Sparkles', 'ico-big')}</div><h3>désactiver Freebearing ?</h3>
+    <p>les couleurs et les gels offerts ne le seront plus. ce que tu as acheté avec tes pièces reste à toi, et tu pourras remettre le code quand tu veux.</p>
+    <button class="primary" id="askPromoOff">désactiver</button>
+    <button class="ghost" id="askNo">annuler</button>`;
+  $('#dlgAsk').showModal();
+}
+function dropPromo() {
+  if (!S.premium) return;
+  S.premium = false;
+  S.freezes = Math.min(S.freezes, S.promoFz); S.promoFz = 0;
+  if (S.settings.theme && !S.owned.includes(S.settings.theme)) { S.settings.theme = ''; applyTheme(); }   // couleur offerte : retour au noir
+  save(); render(); renderSettings();
+  haptic('tick'); sfx('toggle', false);
+  toast('code désactivé');
 }
 
 function openShop() { renderShop(); openSub('shopPage'); }
@@ -2378,7 +2397,7 @@ function renderShop() {
     </div>
 
     <span class="sec">code promo</span>
-    ${S.premium ? `<p class="note promo-note">Freebearing est activé sur cet appareil.</p>`
+    ${S.premium ? `<div class="promo promo-off"><span>Freebearing est activé sur cet appareil.</span><button class="pill soft" id="promoOff">désactiver</button></div>`
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
 }
 function bindShop() {
@@ -2389,6 +2408,7 @@ function bindShop() {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (th) pickTheme(th.dataset.theme);
+    else if (e.target.closest('#promoOff')) askPromoOff();
   });
   body.addEventListener('submit', e => {
     e.preventDefault();
@@ -2618,6 +2638,7 @@ function init() {
       $('#dlgAsk').close();
       if (ev) { ev.prompt(); try { await ev.userChoice; } catch {} }
     }
+    else if (e.target.closest('#askPromoOff')) { $('#dlgAsk').close(); dropPromo(); }
     else if (e.target.closest('#askYes')) {
       $('#dlgAsk').close();
       await setNotif(true, { loud: true });
