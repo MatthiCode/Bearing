@@ -268,13 +268,43 @@ const haptic = kind => {
   const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40], nope: [30, 60, 30] };
   try { navigator.vibrate(P[kind] || P.tick); } catch {}
 };
-// Interrupteurs invisibles des boutons statiques (flamme, cloche, options).
+/* ---- Une vibration à chaque toucher ----
+   Tout ce qui se touche (boutons, liens, onglets, interrupteurs, profil…) donne un petit tic.
+   Android : un tic au clic (les actions qui ont leur propre retour le remplacent aussitôt).
+   iPhone : un interrupteur invisible est glissé dans chaque bouton, y compris ceux créés plus tard (MutationObserver).
+   Celui de « vibrations » reste en place même éteint : activer comme désactiver se sent. */
+const TAP = 'button, a[href], [role="button"], [role="switch"], summary';
+const HX = '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">';
 function syncSwitches() {
-  ['.tab', '#optBtn', '#achvBtn'].flatMap(sel => [...document.querySelectorAll(sel)]).forEach(b => {
-    const has = b.querySelector('.hx');
-    if (useSwitch() && !has) b.insertAdjacentHTML('beforeend', hx());
-    else if (!useSwitch() && has) has.remove();
+  const ios = IOS && !CAN_VIBRATE;
+  document.querySelectorAll(TAP).forEach(b => {
+    const want = ios && (S.settings.haptics || b.id === 'tglHaptics') && !b.disabled;
+    const has = b.querySelector(':scope > .hx');
+    if (want && !has) {
+      b.insertAdjacentHTML('beforeend', HX);
+      if (getComputedStyle(b).position === 'static') b.classList.add('hx-host');
+    } else if (!want && has) has.remove();
   });
+}
+let hxQueued = false;
+function watchTaps() {
+  new MutationObserver(() => {
+    if (hxQueued || !(IOS && !CAN_VIBRATE)) return;
+    hxQueued = true; requestAnimationFrame(() => { hxQueued = false; syncSwitches(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', e => {
+    const x = e.target;
+    // iPhone : le doigt a touché l'interrupteur invisible. Si son bouton doit faire quelque chose par défaut
+    // (envoyer un formulaire, ouvrir un lien), on le lui fait faire nous-mêmes.
+    if (x.classList && x.classList.contains('hx')) {
+      const host = x.parentElement;
+      if (host && host.matches('a[href]')) { e.stopPropagation(); window.open(host.href, host.target || '_self', host.target === '_blank' ? 'noopener' : ''); }
+      else if (host && (host.matches('label') || (host.tagName === 'BUTTON' && host.type === 'submit' && host.form))) { e.stopPropagation(); host.click(); }
+      return;
+    }
+    // Android : un tic pour tout ce qui se touche.
+    if (CAN_VIBRATE && x.closest && x.closest(TAP + ', .main-row, li.sub, label, input[type="date"], input[type="time"], .harvest')) haptic('tick');
+  }, true);
 }
 
 let warnedStorage = false;
@@ -2211,7 +2241,7 @@ function init() {
     }
   });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
-  syncSwitches();
+  syncSwitches(); watchTaps();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   bindList(); bindHold(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
   render();
