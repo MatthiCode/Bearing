@@ -681,3 +681,27 @@ body.coaching .toast.show { transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .coach-ring, .coach-tip { animation: none; } }
 .replay-tuto { display: inline-flex; align-items: center; gap: .5rem; align-self: flex-start; }
 .replay-tuto svg { width: 1rem; height: 1rem; }
+
+/* ---------- Paramètres ---------- */
+.set-sec { margin-top: 2rem; }
+.set-h { margin: 0 0 .6rem .2rem; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.set-card { display: flex; flex-direction: column; gap: .6rem; width: 100%; padding: 1rem 1.1rem; border-radius: 1.2rem; background: var(--surface); text-align: left; }
+.set-card .switch { font-size: 1.02rem; font-weight: 500; }
+.set-card .switch > span, .set-row { display: flex; align-items: center; gap: .75rem; }
+.set-ico { width: 1.15rem; height: 1.15rem; flex: none; color: var(--soft); }
+.set-go { width: 1rem; height: 1rem; flex: none; color: var(--muted); margin-left: auto; }
+.set-profile { flex-direction: row; align-items: center; gap: .9rem; transition: transform .2s var(--ease); }
+.set-profile:active, .set-row:active { transform: scale(.98); }
+.set-av { width: 3.2rem; height: 3.2rem; font-size: 1.2rem; }
+.set-id { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.set-id b { font-size: 1.15rem; font-weight: 700; }
+.set-id small { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-row { width: 100%; font-size: 1.02rem; font-weight: 500; text-align: left; transition: transform .2s var(--ease); }
+button.set-card.set-row { flex-direction: row; }
+.set-list { gap: 0; padding: .2rem 1.1rem; }
+.set-list .set-row { padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.set-list .set-row:last-child { border-bottom: 0; }
+.set-danger, .set-danger .set-ico { color: var(--muted); }
+.set-note { margin: .6rem .2rem 0; font-size: .82rem; }
+.set-card .notif-opts { display: flex; flex-direction: column; gap: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.set-card .notif-opts[hidden] { display: none; }

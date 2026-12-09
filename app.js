@@ -565,7 +565,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); }
+function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -983,12 +983,15 @@ function claim(scope, el) {
 // sur grand écran il est toujours affiché à droite, l'onglet disparaît).
 const wide = matchMedia('(min-width: 980px)');
 let tab = 'home';
+const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
-  if (name === tab) { if (fromHistory) return; if (name !== 'home') $(name === 'tips' ? '#tips' : '#panel').scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const prev = tab; tab = name;
   $('#panel').classList.toggle('open', name === 'panel');
   $('#tips').classList.toggle('open', name === 'tips');
+  $('#settings').classList.toggle('open', name === 'settings');
+  if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
   if (name === 'tips') { tipsView = null; renderTips(); $('#tips').scrollTop = 0; }
@@ -1754,7 +1757,7 @@ function tutoSlides() {
 function tutoReviewSlides(install, ios) {
   const nOk = notifOn(), nCan = canNotify() && Notification.permission !== 'denied' && (!ios || installed());
   const notif = `<div class="tuto-art ${nOk ? 'on' : ''}">${ico('Bell')}</div><h2>les rappels</h2>
-    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans l'onglet rappels.</p>
+    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans les paramètres.</p>
     ${nOk ? `<p class="tuto-ok">${ico('Check', 'ico-inline')}rappels activés</p>`
       : nCan ? `<button class="primary tuto-act" id="tutoNotif">${ico('Bell')}activer les rappels</button>`
       : `<p class="tuto-note">${ios && !installed() ? 'possible une fois bearing ouvert depuis ton écran d’accueil.' : 'tu pourras les activer plus tard.'}</p>`}`;
@@ -1884,15 +1887,15 @@ const STEPS = [
     done: () => isOpen('dlgTip') },
   { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
     done: () => tipsView !== null },
-  { ch: 'rappels', pg: '*', sel: () => '#fabBell', t: 'les rappels', s: 'pour ne pas oublier tes tâches ni perdre ta série',
-    done: () => isOpen('dlgNotif') },
-  { ch: 'rappels', dlg: 'dlgNotif', sel: () => '#tglNotif', t: 'active-les ici', s: 'et choisis leur rythme. tu peux aussi les laisser éteints et fermer',
-    done: () => notifOn() || !isOpen('dlgNotif') },
+  { ch: 'paramètres', pg: '*', sel: () => '#tabSettings', t: 'ouvre les paramètres', s: 'ton profil, les rappels et les vibrations',
+    done: () => tab === 'settings' },
+  { ch: 'paramètres', pg: 'settings', sel: () => '#tglNotif', t: 'active les rappels ici', s: 'pour ne pas oublier tes tâches ni perdre ta série. tu peux aussi les laisser éteints et revenir à tes tâches',
+    done: () => notifOn() || tab !== 'settings' },
   { ch: 'gestes', pg: '*', sel: () => '.tab[data-tab="home"]', t: 'reviens à tes tâches', s: '',
     done: () => tab === 'home' },
   { ch: 'gestes', pg: 'home', task: 1, sel: () => tutoRow(), t: 'dernier geste : glisse ta tâche vers la gauche', s: 'ça sert à supprimer. pas d’inquiétude, elle reste là tant que tu ne touches pas la corbeille',
     done: () => !!$(tutoRow() + '.open') },
-  { ch: 'fin', pg: '*', end: true, sel: () => '#tabbar', t: 'tu connais tout bearing', s: 'bonne route ! tes tâches, ta progression, les rubriques et les rappels t’attendent ici.' },
+  { ch: 'fin', pg: '*', end: true, sel: () => '#tabbar', t: 'tu connais tout bearing', s: 'bonne route ! tes tâches, ta progression, les rubriques et les paramètres t’attendent ici.' },
 ];
 let coachRaf = 0, coachIn = -1, coachEl = null, coachLayer = null, cx = {};
 const POP = typeof HTMLElement.prototype.showPopover === 'function';
@@ -1993,34 +1996,69 @@ function notifNote() {
   return "android + chrome, app installée : ils arrivent même app fermée (heure approximative). iPhone, iPad et le reste : ils partent tant que l'app tourne en arrière-plan — iOS ne permet pas mieux sans serveur.";
 }
 
-function renderNotif() {
-  const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time);
-  $('#notifBody').innerHTML = `
-    <h2>réglages</h2>
-    <div class="switch"><span>rappels</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
-    <div class="notif-opts" ${on ? '' : 'hidden'}>
-      <div class="opt-row"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="opt-row"><label class="lbl" for="notifTime">dès</label><input type="time" id="notifTime" value="${st.time}"></div>
-      <p class="note">${times.length} ${plural(times.length, 'rappel', 'rappels')} par jour : ${times.join(' · ')}</p>
-      <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
-    </div>
-    <p class="note">${notifNote()}</p>
-    <hr>
-    <div class="switch"><span>vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
-    <p class="note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic quand tu touches une tâche, la flamme, la cloche ou le bouton d'options.</p>
-    <hr>
-    <button class="btn replay-tuto" id="replayTuto">${ico('Sparkles')}revoir le tuto</button>`;
+// ---- Paramètres : profil, rappels, vibrations, tuto, données
+function renderNotif() { if (tab === 'settings') renderSettings(); }
+function renderSettings() {
+  const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
+  const prevScroll = $('#settings').scrollTop;
+  $('#setBody').innerHTML = `
+    <header class="top"><h1 class="word"><span>paramètres</span></h1></header>
+    <section class="set-sec">
+      <h2 class="set-h">profil</h2>
+      <button class="set-card set-profile" id="setProfile">
+        <span class="me set-av" style="${p.avatar ? `background-image:url(&quot;${esc(p.avatar)}&quot;)` : ''}">${p.avatar ? '' : esc((p.name || 'V').trim().charAt(0).toUpperCase())}</span>
+        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>${p.goal ? esc(p.goal) : 'définis ton cap'} · ${esc(RANKS[i].name.toLowerCase())}</small></span>
+        ${ico('ChevronRight', 'set-go')}
+      </button>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">notifications</h2>
+      <div class="set-card">
+        <div class="switch"><span>${ico('Bell', 'set-ico')}rappels</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
+        <div class="notif-opts" ${on ? '' : 'hidden'}>
+          <div class="opt-row"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="opt-row"><label class="lbl" for="notifTime">dès</label><input type="time" id="notifTime" value="${st.time}"></div>
+          <p class="note">${times.length} ${plural(times.length, 'rappel', 'rappels')} par jour : ${times.join(' · ')}</p>
+          <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
+        </div>
+      </div>
+      <p class="note set-note">${notifNote()}</p>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">vibrations</h2>
+      <div class="set-card">
+        <div class="switch"><span>${ico('Bolt', 'set-ico')}vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
+      </div>
+      <p class="note set-note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic au moment où ton doigt touche l'écran.</p>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">aide</h2>
+      <button class="set-card set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}<span>revoir le tuto</span>${ico('ChevronRight', 'set-go')}</button>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">données</h2>
+      <div class="set-card set-list">
+        <button class="set-row" id="exportBtn">${ico('Download', 'set-ico')}<span>exporter une sauvegarde</span></button>
+        <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
+        <button class="set-row set-danger" id="resetBtn">${ico('Trash', 'set-ico')}<span>tout effacer</span></button>
+      </div>
+      <p class="note set-note">tout reste sur ton téléphone : rien n'est envoyé ailleurs.</p>
+    </section>`;
+  $('#settings').scrollTop = prevScroll;
 }
 
 function bindNotif() {
-  $('#fabBell').onclick = () => { renderNotif(); $('#dlgNotif').showModal(); };
-  const body = $('#notifBody');
+  const body = $('#setBody');
   body.addEventListener('click', async e => {
     const lv = e.target.closest('[data-level]');
-    if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderNotif(); syncSwitches(); renderList(); haptic('success'); }
+    if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
+    else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); }
     else if (e.target.closest('#tglNotif')) setNotif(!notifOn());
-    else if (e.target.closest('#replayTuto')) { $('#dlgNotif').close(); setTimeout(() => openTuto(true), 250); }
-    else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); }
+    else if (e.target.closest('#replayTuto')) openTuto(true);
+    else if (e.target.closest('#exportBtn')) exportData();
+    else if (e.target.closest('#importBtn')) $('#fileImport').click();
+    else if (e.target.closest('#resetBtn')) resetAll();
+    else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings(); }
     else if (e.target.closest('#testNotif')) {
       const msg = R.preview(buildMeta(), new Date());
       try { await showNotif(msg); toast('notification envoyée'); } catch { nope("impossible d'afficher la notification"); }
@@ -2028,7 +2066,7 @@ function bindNotif() {
   });
   body.addEventListener('change', e => {
     if (e.target.id !== 'notifTime' || !e.target.value) return;
-    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif();
+    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings();
   });
 }
 
@@ -2041,13 +2079,12 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+function resetAll() {
+  if (!confirm('Effacer définitivement toutes tes données ?')) return;
+  localStorage.removeItem(KEY); S = fresh(); S.tuto = 1; view = today(); save(); setTab('home'); render(); openProfile(true);
+}
 function bindData() {
-  $('#exportBtn').onclick = exportData;
-  $('#importBtn').onclick = () => $('#fileImport').click();
-  $('#resetBtn').onclick = () => {
-    if (!confirm('Effacer définitivement toutes tes données ?')) return;
-    localStorage.removeItem(KEY); S = fresh(); S.tuto = 1; view = today(); save(); setTab('home'); render(); openProfile(true);
-  };
+
   $('#fileImport').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -2141,7 +2178,7 @@ function checkNewDay() {
 }
 
 function init() {
-  ['#dlgProfile', '#dlgTask', '#dlgNotif', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgTip'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgAchv', '#dlgStreak', '#dlgTip'].forEach(s => wireDialog($(s)));
   $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
   $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });

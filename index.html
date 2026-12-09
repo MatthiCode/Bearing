@@ -103,17 +103,15 @@
         </div>
       </section>
 
-      <div class="data-row">
-        <button id="exportBtn">exporter</button>
-        <button id="importBtn">importer</button>
-        <button id="resetBtn">tout effacer</button>
-      </div>
     </div>
   </aside>
 </div>
 
 <!-- Rubriques : conseils de productivité (page plein écran, comme le panneau sur téléphone) -->
 <section class="page" id="tips" aria-label="Rubriques"><div class="page-inner" id="tipsBody"></div></section>
+
+<!-- Paramètres : profil, rappels, vibrations, tuto, données -->
+<section class="page" id="settings" aria-label="Paramètres"><div class="page-inner" id="setBody"></div></section>
 
 <!-- Barre de navigation flottante -->
 <nav class="tabbar" id="tabbar" aria-label="Navigation">
@@ -127,8 +125,8 @@
   <button class="tab" data-tab="panel" id="fabStats" aria-label="Progression">
     <i class="tab-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg><b id="fabNum">0</b></i><span>progrès</span>
   </button>
-  <button class="tab" id="fabBell" aria-label="Rappels">
-    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.538 0 4.816 1.606 5.348 4.087.153.714.296 1.483.409 2.275.192 1.348 1.113 2.461 2.025 3.472C21.057 14.245 19.458 16 17.556 16H6.444c-1.902 0-3.502-1.755-2.227-3.166.913-1.01 1.833-2.124 2.025-3.471.113-.792.256-1.56.41-2.275C7.182 4.607 9.461 3 12 3M12.97 17.753c.926-.001 1.388-.002 1.662.56.275.564.083.808-.3 1.296a2.97 2.97 0 0 1-2.341 1.141c-.952 0-1.8-.445-2.348-1.14-.382-.483-.573-.725-.3-1.288s.733-.565 1.655-.566z"/></svg><span>rappels</span>
+  <button class="tab" data-tab="settings" id="tabSettings" aria-label="Paramètres">
+    <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.593 0 1.309.202 1.892.412.66.238.99.948.822 1.63l-.183.746c-.098.4.114.809.47 1.016.357.207.814.184 1.112-.102l.555-.531c.508-.486 1.287-.557 1.824-.104.473.4 1.006.92 1.302 1.433.297.514.48 1.235.59 1.845.124.69-.328 1.33-1.002 1.527l-.739.215c-.396.115-.643.5-.643.913 0 .412.246.797.642.913l.741.216c.674.197 1.125.835 1 1.526-.11.61-.292 1.331-.589 1.845-.296.514-.829 1.032-1.302 1.433-.537.453-1.316.383-1.824-.103l-.555-.532c-.298-.286-.754-.31-1.112-.103-.356.207-.569.616-.47 1.016l.183.747c.167.682-.161 1.393-.822 1.63-.583.21-1.3.412-1.892.412-.594 0-1.309-.201-1.892-.411-.66-.238-.99-.949-.822-1.631l.182-.748c.098-.4-.114-.809-.47-1.015-.358-.206-.814-.183-1.112.103l-.554.532c-.508.486-1.288.556-1.824.103-.473-.4-1.006-.92-1.302-1.433-.297-.514-.48-1.235-.59-1.845-.125-.69.327-1.33 1-1.526l.74-.216c.396-.115.644-.5.644-.913 0-.412-.248-.798-.644-.913l-.74-.215c-.673-.196-1.124-.836-1-1.527.11-.61.293-1.331.59-1.845.296-.514.829-1.032 1.302-1.433.537-.453 1.316-.382 1.824.104l.554.531c.298.285.754.309 1.112.102.356-.207.568-.615.47-1.016l-.182-.746c-.167-.682.161-1.392.822-1.63.583-.21 1.298-.412 1.891-.412m0 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6" fill-rule="evenodd" clip-rule="evenodd"/></svg><span>paramètres</span>
   </button>
 </nav>
 
@@ -184,7 +182,6 @@
 <dialog id="dlgTask" class="sheet"><div class="sheet-body" id="taskBody"></div></dialog>
 
 <!-- Rappels -->
-<dialog id="dlgNotif" class="sheet"><div class="sheet-body" id="notifBody"></div></dialog>
 
 <!-- Rangs -->
 <dialog id="dlgRanks" class="sheet"><div class="sheet-body" id="ranksBody"></div></dialog>
