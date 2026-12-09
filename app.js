@@ -290,11 +290,9 @@ let S = load();
    Android/Chrome : Vibration API.
    iPhone/iPad : Safari n'a pas de vibrate(), et depuis iOS 26.5 le tic d'un <input type=checkbox switch> ne se joue
    plus quand le code le bascule : il faut que ce soit le doigt de l'utilisateur qui le touche. On glisse donc un
-   interrupteur invisible (.hx) sous les zones tapées (tâches, étapes, boutons flottants) : le vrai toucher le bascule. */
+   interrupteur invisible (.hx) dans certains boutons : le vrai toucher le bascule. */
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const CAN_VIBRATE = typeof navigator.vibrate === 'function';
-const useSwitch = () => IOS && !CAN_VIBRATE && S.settings.haptics;
-const hx = () => useSwitch() ? '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">' : '';
 // Effets sonores (sfx.js), coupables dans les paramètres.
 const sfx = (name, ...a) => { if (self.BearingSfx && S.settings.sound) BearingSfx.play(name, ...a); };
 const haptic = kind => {
@@ -303,16 +301,20 @@ const haptic = kind => {
   try { navigator.vibrate(P[kind] || P.tick); } catch {}
 };
 /* ---- Une vibration à chaque toucher ----
-   Tout ce qui se touche (boutons, liens, onglets, interrupteurs, profil…) donne un petit tic.
-   Android : un tic au clic (les actions qui ont leur propre retour le remplacent aussitôt).
-   iPhone : un interrupteur invisible est glissé dans chaque bouton, y compris ceux créés plus tard (MutationObserver).
-   Celui de « vibrations » reste en place même éteint : activer comme désactiver se sent. */
+   Android : un tic au clic pour tout ce qui se touche (les actions qui ont leur propre retour le remplacent aussitôt).
+   iPhone : l'interrupteur invisible ne va que là où il ne gêne rien. C'est un contrôle natif : posé sur une zone où
+   l'on fait défiler la page, il garde le glissé pour lui (la page ne défile plus). Et il ne doit jamais apparaître ou
+   disparaître sous le doigt pendant un toucher : Safari choisit la cible du tap au début du geste et abandonne le clic
+   si, à la fin, ce n'est plus le même élément (d'où des boutons qu'il fallait toucher plusieurs fois).
+   Il est donc posé une fois pour toutes dans la barre de navigation, les messages, les bulles du tuto et les
+   interrupteurs des paramètres (y compris celui de « vibrations », même éteint : activer comme désactiver se sent). */
 const TAP = 'button, a[href], [role="button"], [role="switch"], summary';
 const HX = '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">';
+const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip');
 function syncSwitches() {
   const ios = IOS && !CAN_VIBRATE;
   document.querySelectorAll(TAP).forEach(b => {
-    const want = ios && (S.settings.haptics || b.id === 'tglHaptics') && !b.disabled;
+    const want = ios && (S.settings.haptics || b.id === 'tglHaptics') && !b.disabled && hxSpot(b);
     const has = b.querySelector(':scope > .hx');
     if (want && !has) {
       b.insertAdjacentHTML('beforeend', HX);
@@ -321,40 +323,27 @@ function syncSwitches() {
   });
 }
 /* ---- Défiler n'est pas toucher ----
-   Un doigt qui glisse pour faire défiler la page peut partir d'un bouton. Sur iPhone, l'interrupteur invisible (.hx)
-   se bascule même quand on le fait glisser, et son « click » ouvrait alors l'élément. Règle commune : si le doigt a bougé
-   de plus de quelques pixels, le clic qui suit est ignoré (les glissés gérés à part — tâches, barre, recadrage — n'en ont pas besoin). */
+   L'interrupteur invisible se bascule même quand le doigt le traverse en glissant, et son « click » déclencherait alors
+   le bouton. Si le doigt a bougé de plus de quelques pixels, ce clic-là est ignoré. Les autres clics ne sont pas
+   concernés : le navigateur n'en envoie pas après un défilement, et un tap un peu appuyé doit rester un tap. */
 const SLOP = 10;
-let touch0 = null, slid = false, slidAt = 0, hxHost = null;
-// iPhone : l'interrupteur invisible est un contrôle natif qui garde pour lui un glissé commencé sur lui (la page ne
-// défile plus). Il ne reçoit donc jamais le début du geste (pointer-events: none) ; à la fin d'un vrai toucher, on
-// l'« arme » le temps du clic, pour que ce soit bien le doigt qui le bascule (et fasse vibrer).
-const hxOf = n => { for (; n && n !== document.body; n = n.parentElement) { const h = n.querySelector && n.querySelector(':scope > .hx'); if (h) return h; } return null; };
+let touch0 = null, slid = false, slidAt = 0;
 function guardScrollTaps() {
   const opt = { capture: true, passive: true };
-  document.addEventListener('touchstart', e => {
-    const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY }; slid = e.touches.length > 1; slidAt = 0;   // nouveau geste : l'ancien glissé ne compte plus
-    hxHost = hxOf(e.target);
-  }, opt);   // nouveau geste : l'ancien glissé ne compte plus
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY }; slid = e.touches.length > 1; slidAt = 0; }, opt);   // nouveau geste : l'ancien glissé ne compte plus
   document.addEventListener('touchmove', e => {
     if (!touch0 || slid) return;
     const t = e.touches[0];
     if (Math.hypot(t.clientX - touch0.x, t.clientY - touch0.y) > SLOP) slid = true;
   }, opt);
-  document.addEventListener('touchend', () => {
-    if (slid) slidAt = performance.now();
-    else if (hxHost && hxHost.isConnected) { const h = hxHost; h.classList.add('armed'); setTimeout(() => h.classList.remove('armed'), 450); }
-    touch0 = null; hxHost = null;
-  }, opt);
+  document.addEventListener('touchend', () => { if (slid) slidAt = performance.now(); touch0 = null; }, opt);
   document.addEventListener('touchcancel', () => { if (touch0) slidAt = performance.now(); touch0 = null; slid = false; }, opt);
   document.addEventListener('click', e => {
-    if (e.target.classList && e.target.classList.contains('armed')) setTimeout(() => e.target.classList.remove('armed'), 0);
     if (!slidAt || performance.now() - slidAt > 700) return;
+    if (!(e.target.classList && e.target.classList.contains('hx'))) return;
     slidAt = 0;
-    e.stopImmediatePropagation();                          // le bouton ne s'ouvre pas…
-    // …mais l'interrupteur invisible garde son comportement normal : le contrarier (preventDefault) perturbe son suivi
-    // du doigt sur iPhone et peut bloquer le défilement. Il est invisible : son état n'a pas d'importance.
-    if (!(e.target.classList && e.target.classList.contains('hx'))) e.preventDefault();
+    // le bouton ne réagit pas, mais l'interrupteur garde son comportement normal (le contrarier perturbe le défilement)
+    e.stopImmediatePropagation();
   }, true);
 }
 
@@ -555,7 +544,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   if (t.link) meta.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
-    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}${hx()}</li>`).join('')}</ul>` : '';
+    `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
       <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
@@ -563,7 +552,7 @@ function taskHTML(t, ds, isToday, nowHM) {
     <div class="card ${done ? 'done' : ''}">
       <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
         <div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
-        ${later}${xp}${hx()}
+        ${later}${xp}
       </div>${subs}
     </div></li>`;
 }
@@ -933,7 +922,7 @@ function addTask(title) {
 }
 
 /* ============================== Gestes sur la liste ============================== */
-let g = null, tapped = null;
+let g = null;
 const openWidth = li => li.querySelector('.trash').offsetWidth;
 function closeRows(except) {
   document.querySelectorAll('.task.open').forEach(li => { if (li !== except) li.classList.remove('open'); });
@@ -1004,11 +993,6 @@ function bindList() {
     endGesture();
     if (mode) return;                                 // appui long ou scroll : déjà traité
     if (wasOpen) { closeRows(); return; }             // un tap referme la poubelle
-    if (useSwitch()) {                                // iOS : l'interrupteur doit recevoir son `click` avant tout re-rendu
-      const mine = tapped = { id, sub };
-      setTimeout(() => { if (tapped === mine) { tapped = null; if (sub) toggleSub(id, sub); else toggleTask(id); } }, 450);   // filet : pas de clic reçu
-      return;
-    }
     if (sub) toggleSub(id, sub); else toggleTask(id);
   };
   list.addEventListener('pointerup', up);
@@ -1020,11 +1004,6 @@ function bindList() {
     if (del) return deleteTask(del.closest('.task').dataset.id);
     const lat = e.target.closest('[data-later]');
     if (lat) return postpone(lat.closest('.task').dataset.id);
-    if (tapped && e.target.closest('.hx, .card')) {
-      const { id, sub } = tapped; tapped = null;
-      // un cran plus tard : l'interrupteur doit finir son basculement (c'est lui qui déclenche le tic) avant le re-rendu
-      setTimeout(() => { if (sub) toggleSub(id, sub); else toggleTask(id); }, 0);
-    }
   });
   list.addEventListener('keydown', e => {
     const row = e.target.closest('.main-row');
