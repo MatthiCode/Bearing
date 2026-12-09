@@ -490,8 +490,8 @@ function renderProfile() {
   $('#xpGauge').setAttribute('aria-valuenow', Math.floor(pct));
   $('#xpNow').innerHTML = `<b>${S.xp.toLocaleString('fr-FR')}</b> xp`;
   $('#xpPct').textContent = next ? `${Math.floor(pct)} %` : 'max';
-  $('#xpFrom').textContent = cur.name.toLowerCase();
-  $('#xpNext').innerHTML = next ? `${next.name.toLowerCase()} <em>· encore ${(next.xp - S.xp).toLocaleString('fr-FR')} xp</em>` : 'rang maximum';
+  $('#xpFrom').textContent = next ? `encore ${(next.xp - S.xp).toLocaleString('fr-FR')} xp` : 'rang maximum atteint';
+  $('#xpNext').innerHTML = next ? `prochain rang <b>${ROMAN[i + 1]} · ${esc(next.name.toLowerCase())}</b>` : '';
 }
 
 // « bonjour Matt » sur l'écran principal, selon l'heure.
@@ -507,10 +507,7 @@ function renderStats() {
   $('#fabNum').textContent = cur;
   $('#statStreak').classList.toggle('lit', lit);
   $('#fabStats').classList.toggle('lit', lit);
-  $('#streakLabel').textContent = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
-  $('#streakBest').textContent = bestStreak();
-  const ds = today(), items = S.tasks.filter(t => occursOn(t, ds));
-  $('#todayRatio').textContent = `${items.filter(t => t.done[ds]).length}/${items.length}`;
+  $('#statStreak').title = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
 }
 
 function renderHarvest() {

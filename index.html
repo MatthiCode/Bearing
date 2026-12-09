@@ -65,28 +65,23 @@
       <div class="p-banner" id="banner"></div>
       <div class="p-id">
         <button class="avatar" id="avatar" aria-label="Modifier le profil"><span id="avatarInitial"></span></button>
-        <div class="id-text">
-          <button class="name" id="name">Voyageur</button>
-          <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">Égaré</span></button>
-        </div>
+      </div>
+      <!-- Sous la photo : le pseudo à gauche, la série (flamme + nombre) à droite -->
+      <div class="p-who">
+        <button class="name" id="name">Voyageur</button>
+        <div class="streak" id="statStreak" role="button" tabindex="0" aria-label="Série : rejouer l’animation"><svg class="pi flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg><b id="streakNow">0</b></div>
       </div>
       <div class="xp-card">
-        <div class="xp-top"><span class="xp-total" id="xpNow"><b>0</b> xp</span><span class="xp-pct" id="xpPct">0 %</span></div>
+        <div class="xp-top">
+          <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">égaré</span></button>
+          <span class="xp-pct" id="xpPct">0 %</span>
+        </div>
+        <div class="xp-total" id="xpNow"><b>0</b> xp</div>
         <div class="xp-gauge" role="progressbar" aria-label="Expérience vers le rang suivant" aria-valuemin="0" aria-valuemax="100" id="xpGauge">
           <div class="xp-gauge-fill" id="xpFill"></div>
         </div>
-        <div class="xp-ends"><span id="xpFrom">égaré</span><span id="xpNext"></span></div>
+        <div class="xp-ends"><span id="xpFrom"></span><span id="xpNext"></span></div>
       </div>
-
-      <section class="stats" aria-label="Statistiques">
-        <div class="stat stat-streak" id="statStreak" role="button" tabindex="0" aria-label="Rejouer l’animation de série">
-          <span class="stat-ico"><svg class="pi flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg></span>
-          <b id="streakNow">0</b>
-          <span class="stat-l" id="streakLabel">série</span>
-        </div>
-        <div class="stat"><span class="stat-ico" data-ico="Star"></span><b id="streakBest">0</b><span class="stat-l">record</span></div>
-        <div class="stat"><span class="stat-ico" data-ico="Check"></span><b id="todayRatio">0/0</b><span class="stat-l">aujourd'hui</span></div>
-      </section>
 
       <div class="p-links">
         <button class="p-link" id="achvBtn" aria-label="Succès">

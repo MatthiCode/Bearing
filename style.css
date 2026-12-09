@@ -210,21 +210,31 @@ small { color: var(--muted); }
 .panel { color: var(--text); }
 .panel-inner { max-width: 34rem; margin: 0 auto; }
 .p-banner { aspect-ratio: 3 / 1; border-radius: 1.3rem; background: linear-gradient(135deg, #1d1d1d, #0a0a0a) center / cover; }
-.p-id { display: flex; align-items: flex-end; gap: 1rem; padding: 0 1rem; margin-top: -2rem; position: relative; }
+.p-id { display: flex; padding: 0 1rem; margin-top: -2.4rem; position: relative; }
+.p-who { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .55rem; padding: 0 .3rem 0 1rem; }
 .avatar {
-  width: 4.2rem; height: 4.2rem; border-radius: 50%; flex: none; border: 3px solid var(--bg); background: var(--surface-2) center / cover;
+  width: 4.8rem; height: 4.8rem; border-radius: 50%; flex: none; border: 3px solid var(--bg); background: var(--surface-2) center / cover;
   display: grid; place-items: center; font-size: 1.6rem; color: var(--muted);
 }
-.id-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-bottom: .2rem; }
-.name { font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rank { display: inline-flex; align-items: center; gap: .45rem; margin-top: .3rem; padding: .25rem .7rem .25rem .3rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--soft); font-size: .85rem; }
+.name { min-width: 0; text-align: left; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank { display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .7rem .25rem .3rem; border-radius: 999px; background: var(--surface-2); border: 1px solid #2c2c2c; color: var(--text); font-size: .85rem; font-weight: 500; }
+/* Série : flamme + nombre, à droite du pseudo ; pleine de la couleur de l'app quand elle est allumée */
+.streak {
+  flex: none; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .85rem .4rem .7rem; border-radius: 999px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--muted); transition: transform .2s var(--ease), background .3s, color .3s;
+}
+.streak:active { transform: scale(.94); }
+.streak .flame { width: 1.15rem; height: 1.15rem; }
+.streak b { font-size: 1.15rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.streak.lit { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.streak.lit b { color: var(--on-accent); }
 .roman { min-width: 1.6rem; height: 1.2rem; padding: 0 .35rem; border-radius: .6rem; border: 1px solid #fff; color: #fff; font-size: .65rem; font-weight: 600; display: inline-grid; place-items: center; }
 .xp-track { height: 2px; background: #222; border-radius: 2px; overflow: hidden; }
 .xp-fill { height: 100%; width: 0; background: var(--accent); transition: width .9s var(--ease); }
 /* Jauge d'expérience : une carte avec le total, le pourcentage, une jauge épaisse crantée et les deux rangs aux bouts */
-.xp-card { margin-top: 1.4rem; padding: 1.05rem 1.15rem 1rem; border-radius: 1.3rem; background: var(--surface); border: 1px solid var(--line); }
-.xp-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
-.xp-total { font-size: .85rem; color: var(--soft); }
+.xp-card { margin-top: 1.2rem; padding: 1.05rem 1.15rem 1rem; border-radius: 1.3rem; background: var(--surface); border: 1px solid var(--line); }
+.xp-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.xp-total { margin-top: .7rem; font-size: .85rem; color: var(--soft); font-variant-numeric: tabular-nums; }
 .xp-total b { font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; color: var(--text); margin-right: .1rem; }
 .xp-pct { font-size: .8rem; font-weight: 600; color: var(--text); padding: .2rem .55rem; border-radius: 999px; background: var(--surface-2); border: 1px solid #2c2c2c; }
 .xp-gauge {
@@ -250,23 +260,8 @@ small { color: var(--muted); }
 @keyframes xp-shine { 0%, 60% { background-position: -60% 0; } 100% { background-position: 160% 0; } }
 @media (prefers-reduced-motion: reduce) { .xp-gauge-fill::after { animation: none; } }
 .xp-ends { display: flex; justify-content: space-between; gap: 1rem; margin-top: .6rem; font-size: .78rem; color: var(--soft); }
-.xp-ends em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* Statistiques : trois cartes ; la série se remplit de la couleur de l'app quand elle est allumée */
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .8rem; }
-.stat {
-  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-width: 0; padding: .9rem .9rem .85rem;
-  border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease), background .3s, color .3s;
-}
-#statStreak { cursor: pointer; }
-#statStreak:active { transform: scale(.96); }
-.stat-ico { width: 1.9rem; height: 1.9rem; margin-bottom: .45rem; border-radius: .65rem; display: grid; place-items: center; background: var(--surface-2); color: var(--soft); }
-.stat-ico svg { width: 1rem; height: 1rem; }
-.stat b { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.stat-l { font-size: .75rem; color: var(--muted); line-height: 1.25; }
-.stat .flame { width: 1.05rem; height: 1.05rem; transition: all .3s; }
-.stat.lit { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.stat.lit .stat-ico { background: color-mix(in srgb, var(--on-accent) 12%, transparent); color: var(--on-accent); }
-.stat.lit .stat-l { color: inherit; opacity: .65; }
+.xp-ends { font-variant-numeric: tabular-nums; }
+.xp-ends b { font-weight: 500; color: var(--text); }
 /* Succès et boutique : deux cartes côte à côte */
 .p-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: .6rem; }
 .p-link {
