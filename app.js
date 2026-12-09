@@ -102,8 +102,8 @@ const ACH = [
   { g: 'constance', id: 'streak365', name: 'tour du monde',    desc: '365 jours de série',                      goal: 365, val: c => c.best },
   { g: 'constance', id: 'active7',   name: 'première semaine', desc: '7 jours actifs, série ou pas',            goal: 7,   val: c => c.active },
   { g: 'constance', id: 'active30',  name: 'habitué',          desc: '30 jours actifs, série ou pas',           goal: 30,  val: c => c.active },
-  { g: 'constance', id: 'active100', name: 'fidèle au poste',  desc: '100 jours actifs, série ou pas',          goal: 100, val: c => c.active },
   { g: 'constance', id: 'active50',  name: 'cinquantaine',     desc: '50 jours actifs, série ou pas',           goal: 50,  val: c => c.active },
+  { g: 'constance', id: 'active100', name: 'fidèle au poste',  desc: '100 jours actifs, série ou pas',          goal: 100, val: c => c.active },
   { g: 'constance', id: 'active200', name: 'loup de mer',      desc: '200 jours actifs, série ou pas',          goal: 200, val: c => c.active },
   { g: 'constance', id: 'active365', name: 'une année à bord', desc: '365 jours actifs, série ou pas',          goal: 365, val: c => c.active },
   { g: 'constance', id: 'month20',   name: 'mois rempli',      desc: '20 jours actifs dans un même mois',       goal: 20,  val: c => c.monthMax },
@@ -155,7 +155,7 @@ const ACH = [
   // Rubriques : lire les fiches de conseils et les mettre en pratique.
   { g: 'rubriques', id: 'read1',    name: 'curieux',            desc: 'lis ta première fiche conseil',             goal: 1,   val: c => c.read },
   { g: 'rubriques', id: 'read5',    name: 'apprenti',           desc: 'lis 5 fiches conseils',                     goal: 5,   val: c => c.read },
-  { g: 'rubriques', id: 'read12',   name: 'studieux',           desc: 'lis 12 fiches conseils',                    goal: 12,  val: c => c.read },
+  { g: 'rubriques', id: 'read12',   name: 'assidu',             desc: 'lis 12 fiches conseils',                    goal: 12,  val: c => c.read },
   { g: 'rubriques', id: 'rubric',   name: 'spécialiste',        desc: 'lis toutes les fiches d’une rubrique',      goal: 1,   val: c => c.rubFull },
   { g: 'rubriques', id: 'readAll',  name: 'encyclopédie',       desc: 'lis toutes les fiches conseils',            goal: self.BearingTips ? BearingTips.ALL.length : 24, val: c => c.read },
   { g: 'rubriques', id: 'tried1',   name: 'mise en pratique',   desc: 'ajoute une tâche depuis une fiche',         goal: 1,   val: c => c.tried },
@@ -256,7 +256,7 @@ function sanitize(o) {
   if (o.coach && typeof o.coach === 'object') s.coach = { i: Math.max(0, Math.round(Number(o.coach.i)) || 0), t0: Number(o.coach.t0) || 0 };   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
-  // Pièces. Ancienne sauvegarde : on crédite ce qui a déjà été gagné (xp récoltée et succès).
+  // Pièces, gels de série, couleurs achetées.
   s.coins = Number.isFinite(o.coins) ? Math.round(o.coins) : 0;
   s.lastLogin = isDate(o.lastLogin) ? o.lastLogin : '';
   s.loginRun = Math.max(0, Math.round(Number(o.loginRun) || 0));
@@ -728,10 +728,11 @@ function toggleSub(id, sid) {
 
 let undo = null;
 function deleteTask(id) {
-  const i = S.tasks.findIndex(t => t.id === id); if (i < 0) return;
+  if (!task(id)) return;
   haptic('medium'); sfx('del');
   const li = $(`.task[data-id="${CSS.escape(id)}"]`);
   const finish = () => {
+    const i = S.tasks.findIndex(t => t.id === id); if (i < 0) return;   // recalculé : une autre tâche a pu partir entre-temps
     undo = { t: S.tasks[i], i };
     S.tasks.splice(i, 1); openId = null;
     save(); render();
@@ -2274,21 +2275,24 @@ function confirmBuy(label, price, icon, fn) {
 }
 
 // Gel de série : chaque jour manqué juste avant aujourd'hui (au plus FREEZE_MAX) consomme un gel, si une série était en cours.
+// Renvoie true si un message « gel utilisé » va s'afficher.
 function useFreezes() {
   if (S.premium) S.freezes = FREEZE_MAX;              // code promo : gels toujours pleins
-  if (!S.freezes) return;
+  if (!S.freezes) return false;
   const missed = [];
   let d = addDays(today(), -1);
   while (!(S.log[d] > 0) && !S.frozen[d] && d >= S.since && missed.length <= S.freezes) { missed.push(d); d = addDays(d, -1); }
-  if (!missed.length || missed.length > S.freezes || !(S.log[d] > 0 || S.frozen[d])) return;
+  if (!missed.length || missed.length > S.freezes || !(S.log[d] > 0 || S.frozen[d])) return false;
   missed.forEach(x => { S.frozen[x] = 1; });
   S.freezes = S.premium ? FREEZE_MAX : S.freezes - missed.length;
   save();
   setTimeout(() => toast(`${missed.length > 1 ? `${missed.length} gels utilisés` : 'gel utilisé'} · ta série de ${currentStreak()} ${plural(currentStreak(), 'jour', 'jours')} est sauve`), 1200);
+  return true;
 }
 
 // Pièces du jour : à la première ouverture de chaque journée (ou au passage de minuit, app ouverte).
-function dailyLogin() {
+// after : un autre message passe d'abord (gel utilisé) → celui des pièces attend son tour.
+function dailyLogin(after = false) {
   const td = today();
   if (S.lastLogin === td) return;
   S.loginRun = S.lastLogin === addDays(td, -1) ? S.loginRun + 1 : 1;
@@ -2296,7 +2300,7 @@ function dailyLogin() {
   const gain = dayCoins(S.loginRun);
   S.coins += gain; save(); renderCoins();
   if (S.tuto !== 1) return;                          // pendant le tuto : pièces créditées sans message
-  setTimeout(() => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); }, 1400);
+  setTimeout(() => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); }, after ? 5200 : 1400);
 }
 
 function redeem(code) {
@@ -2344,7 +2348,7 @@ function bindShop() {
     const th = e.target.closest('.theme[data-theme]');
     if (e.target.closest('[data-buy="freeze"]')) {
       if (S.freezes >= FREEZE_MAX) return;
-      confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; useFreezes(); toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });
+      confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
@@ -2451,7 +2455,8 @@ function exportData() {
 
 HOLDS.resetBtn = () => resetAll();
 function resetAll() {
-  localStorage.removeItem(KEY); S = fresh(); S.tuto = 1; view = today(); save(); setTab('home'); render(); openProfile(true);
+  localStorage.removeItem(KEY); try { localStorage.removeItem(FOLD_KEY); } catch {}
+  S = fresh(); S.tuto = 1; view = today(); save(); applyTheme(); setTab('home'); render(); openProfile(true);
 }
 function bindData() {
 
@@ -2461,7 +2466,7 @@ function bindData() {
     try {
       const data = sanitize(JSON.parse(await f.text()));
       if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
-      S = data; checkAchv(); save(); view = today(); render(); scheduleReminders();
+      S = data; checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
       toast('sauvegarde importée');
     } catch { nope('fichier invalide'); }
   });
@@ -2552,15 +2557,13 @@ function checkNewDay() {
   if (td === curDay) return;
   if (view === curDay) view = td;
   curDay = td;
-  useFreezes();
-  dailyLogin();
+  dailyLogin(useFreezes());
   render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
 function init() {
   applyTheme();
-  useFreezes();
-  dailyLogin();
+  dailyLogin(useFreezes());
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
@@ -2591,7 +2594,7 @@ function init() {
 
   setInterval(checkNewDay, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkNewDay(); syncMetaSoon(); } });
-  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
+  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); applyTheme(); render(); } });
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;

@@ -884,7 +884,7 @@ button.set-card.set-row { flex-direction: row; }
 .promo-note { margin: 0; }
 
 /* ---------- Appui maintenu : une jauge se remplit sous le doigt ---------- */
-.hold-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+.hold-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none;   /* un léger glissé ne doit pas lancer le défilement (et annuler l'appui) */
   background-image: linear-gradient(var(--hold-fill, rgba(0, 0, 0, .28)), var(--hold-fill, rgba(0, 0, 0, .28))); background-repeat: no-repeat; background-size: 0 100%; }
 .hold-btn.holding { animation: hold-fill var(--hold, 1500ms) linear forwards; }
 @keyframes hold-fill { to { background-size: 100% 100%; } }
