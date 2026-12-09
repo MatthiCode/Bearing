@@ -1825,14 +1825,28 @@ function renderAchv() {
   $('#achvCount').textContent = `${ACH.filter(a => S.achv[a.id]).length}/${ACH.length}`;
 }
 
+// Catégories de succès pliées : simple confort d'affichage, gardé à part de la sauvegarde.
+const FOLD_KEY = KEY + ':plis';
+function achvFolds() { try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+function toggleFold(grp) {
+  const g = grp.dataset.g, f = grp.classList.toggle('fold');
+  grp.querySelector('.a-head').setAttribute('aria-expanded', !f);
+  const all = achvFolds().filter(x => x !== g); if (f) all.push(g);
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch {}
+  sfx('toggle', !f); haptic('tick');
+}
 function openAchv() {
   const c = achCtx(), got = ACH.filter(a => S.achv[a.id]).length;
   let html = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <h1 class="sub-t">succès</h1>
     <p class="note">${got} sur ${ACH.length} débloqués</p>
     <div class="xp-track"><div class="xp-fill" style="width:${got / ACH.length * 100}%"></div></div>`;
+  const folded = achvFolds();
   [...new Set(ACH.map(a => a.g))].forEach(g => {
-    html += `<span class="sec">${g}</span><div class="achv-list">` + ACH.filter(a => a.g === g).map(a => {
+    const list = ACH.filter(a => a.g === g), n = list.filter(a => S.achv[a.id]).length, f = folded.includes(g);
+    html += `<section class="a-grp ${f ? 'fold' : ''}" data-g="${esc(g)}">
+      <button class="a-head" aria-expanded="${!f}"><span>${g}</span><small>${n}/${list.length}</small>${ico('ChevronDown')}</button>
+      <div class="a-wrap"><div class="achv-list">` + list.map(a => {
       const on = S.achv[a.id], cur = Math.min(a.val(c), a.goal);
       const bar = !on && a.goal > 1 && cur > 0 ? `<div class="a-bar"><i style="width:${cur / a.goal * 100}%"></i></div>` : '';
       const meta = on ? fmtDay(on) : a.goal > 1 ? `${cur.toLocaleString('fr-FR')}/${a.goal.toLocaleString('fr-FR')}` : '';
@@ -1840,7 +1854,7 @@ function openAchv() {
         <span class="a-ico">${ico('Check')}</span>
         <div class="a-txt"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${bar}</div>
         <span class="a-meta">${meta}</span></div>`;
-    }).join('') + '</div>';
+    }).join('') + '</div></div></section>';
   });
   $('#achvBody').innerHTML = html;
   openSub('achvPage');
@@ -2501,6 +2515,7 @@ function bindNav() {
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = openAchv;
   $('#shopBtn').onclick = openShop;
+  $('#achvBody').addEventListener('click', e => { const h = e.target.closest('.a-head'); if (h) toggleFold(h.closest('.a-grp')); });
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
   bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
