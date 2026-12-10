@@ -646,8 +646,8 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
   touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
 }
 .sf-top { flex: 1; width: 100%; max-width: 24rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-/* La flamme éteinte : un point de lumière brille au cœur dès l'ouverture. En glissant, la flamme se remplit de lumière
-   de bas en haut (--p de 0 à 1, propriété animable pour que tout reste fluide, même quand on relâche). */
+/* La flamme éteinte : un point de lumière brille au cœur dès l'ouverture. En glissant, la lumière part de ce point
+   et s'étend jusqu'à remplir la flamme (--p de 0 à 1, propriété animable pour que tout reste fluide, même quand on relâche). */
 @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
 .sf-fw { position: relative; }
 .sf-flame {
@@ -665,17 +665,17 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-base svg, .sf-fill svg { width: 100%; height: 100%; display: block; }
 .sf-base svg { color: #1f1f21; }
 .sf-fill svg { color: var(--accent); }
-.sf-fill {   /* lumière qui monte, avec un bord doux */
-  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--p) * 112% - 12%), transparent calc(var(--p) * 112% + 2%));
-  mask-image: linear-gradient(to top, #000 calc(var(--p) * 112% - 12%), transparent calc(var(--p) * 112% + 2%));
+.sf-fill {   /* la lumière part du point central et s'étend en cercle jusqu'à remplir la flamme, avec un bord doux */
+  -webkit-mask-image: radial-gradient(circle at 50% 68%, #000 calc(var(--p) * 104% - 4%), transparent calc(var(--p) * 104% + 3%));
+  mask-image: radial-gradient(circle at 50% 68%, #000 calc(var(--p) * 104% - 4%), transparent calc(var(--p) * 104% + 3%));
   filter: drop-shadow(0 0 calc(var(--p) * 1rem) color-mix(in srgb, var(--accent) 70%, transparent));
 }
 .sf-core {   /* le point de lumière : il brille dès le début, puis se fond dans la flamme pleine */
   position: absolute; left: 50%; top: 68%; width: 1.5rem; height: 1.5rem; border-radius: 50%;
-  transform: translate(-50%, -50%) scale(calc(1 + var(--p) * .9));
+  transform: translate(-50%, -50%) scale(calc(1 + var(--p) * .6));
   background: radial-gradient(circle, #fff 0 38%, color-mix(in srgb, var(--accent) 85%, #fff) 55%, transparent 72%);
   box-shadow: 0 0 1.2rem .3rem color-mix(in srgb, var(--accent) 65%, transparent), 0 0 3rem 1rem color-mix(in srgb, var(--accent) 22%, transparent);
-  opacity: calc(1 - var(--p) * .35);
+  opacity: calc(1 - var(--p) * .8);
   animation: sf-shine 1.7s ease-in-out infinite;
 }
 @keyframes sf-shine {

@@ -1812,7 +1812,7 @@ function showStreakUp(prev, n) {
   dlg.showModal();
   haptic('light');
 }
-// La flamme se remplit de lumière de bas en haut, au rythme du doigt (une image par frame, sans retard).
+// La lumière part du point central et s'étend jusqu'à remplir la flamme, au rythme du doigt (une image par frame, sans retard).
 let sfRaf = 0;
 function sfProgress(p) {
   if (!sf) return;
