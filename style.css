@@ -665,9 +665,12 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-base svg, .sf-fill svg { width: 100%; height: 100%; display: block; }
 .sf-base svg { color: #1f1f21; }
 .sf-fill svg { color: var(--accent); }
-.sf-fill {   /* la lumière part du point central et s'étend en cercle jusqu'à remplir la flamme, avec un bord doux */
+.sf-fill svg {   /* la lumière part du point central et s'étend en cercle jusqu'à remplir la flamme, avec un bord doux */
   -webkit-mask-image: radial-gradient(circle at 50% 68%, #000 calc(var(--p) * 104% - 4%), transparent calc(var(--p) * 104% + 3%));
   mask-image: radial-gradient(circle at 50% 68%, #000 calc(var(--p) * 104% - 4%), transparent calc(var(--p) * 104% + 3%));
+}
+/* Le halo est sur le conteneur, pas sur l'image masquée : sinon le masque le coupe net au bord de la flamme */
+.sf-fill {
   filter: drop-shadow(0 0 calc(var(--p) * 1rem) color-mix(in srgb, var(--accent) 70%, transparent));
 }
 .sf-core {   /* le point de lumière : il brille dès le début, puis se fond dans la flamme pleine */
@@ -693,7 +696,8 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 /* Allumée : la flamme pleine s'embrase (petit éclat), le point de lumière s'efface, l'invitation disparaît en fondu */
 .sf.lit { touch-action: auto; }
 .sf.lit .sf-flame { --p: 1; }
-.sf.lit .sf-fill { -webkit-mask-image: none; mask-image: none; animation: sf-burst .7s cubic-bezier(.2, .8, .2, 1); }
+.sf.lit .sf-fill svg { -webkit-mask-image: none; mask-image: none; }
+.sf.lit .sf-fill { animation: sf-burst .7s cubic-bezier(.2, .8, .2, 1); }
 @keyframes sf-burst { 35% { transform: scale(1.16); } }
 .sf.lit .sf-flame::before { animation: sf-flash .8s ease-out; }   /* éclat du halo à l'embrasement */
 @keyframes sf-flash { 30% { opacity: 1; transform: scale(1.35); filter: brightness(1.8); } }
