@@ -70,6 +70,8 @@
     rank() { [N[0], N[2], N[3], N[5], N[7], N[8]].forEach((f, i) => tone(f, i * .08, .6, { type: 'triangle', vol: .09, attack: .01 })); tone(N[10], .5, .9, { vol: .06, attack: .05 }); },
     achv() { tone(N[6], 0, .18, { vol: .1 }); tone(N[8], .1, .4, { vol: .1 }); },
     step() { tone(N[7], 0, .07, { vol: .06 }); },
+    knock(i = 0) { tone(180 + i * 30, 0, .08, { type: 'triangle', vol: .12, to: 120 }); hiss(0, .06, { from: 900, to: 500, vol: .03 }); },   // le coffre tremble
+    chest() { hiss(0, .5, { from: 400, to: 5000, vol: .07 }); [N[2], N[5], N[7], N[9], N[12]].forEach((f, i) => tone(f, .12 + i * .07, .8, { vol: .08, attack: .01 })); },   // le couvercle s'ouvre : souffle + carillon
     nope() { tone(196, 0, .09, { type: 'square', vol: .035 }); tone(165, .11, .13, { type: 'square', vol: .035 }); },   // « non » grave, discret
   };
 

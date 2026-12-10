@@ -12,6 +12,14 @@ const XP_TASK = 20, XP_SUB = 5;
 // Pièces : gagnées seulement en ouvrant l'app chaque jour (10, puis +2 par jour d'affilée, jusqu'à 30).
 // Le code promo PROMO débloque tout ce qui est payant.
 const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
+// Coffres : un par journée entièrement terminée, un aux paliers de série, d'autres en boutique.
+// Chaque rareté a son tirage : pièces, xp, boost d'xp ×2 (minutes) ou gel de série. L'épique donne des pièces + un autre lot.
+const CHEST = {
+  commun: { name: 'commun', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [15, 30], xp: 30, boost: 15 },
+  rare: { name: 'rare', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
+  epique: { name: 'épique', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
+};
+const CHEST_PRICE = 90, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
@@ -193,6 +201,8 @@ const fresh = () => ({
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
+  chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
+  boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
@@ -243,7 +253,7 @@ function sanitize(o) {
   s.profile = { name: str(p.name, 24), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(cleanTask).filter(Boolean);
   s.rewards = (Array.isArray(o.rewards) ? o.rewards : []).filter(r => r && typeof r.key === 'string' && Number.isFinite(r.amount) && isDate(r.date))
-    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)) }));
+    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)), got: Math.max(0, Math.round(Number(r.got) || 0)) }));
   s.xp = Math.max(0, Math.round(Number(o.xp) || 0));
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
   s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
@@ -268,7 +278,11 @@ function sanitize(o) {
   s.freezes = clamp(Math.round(Number(o.freezes) || 0), 0, FREEZE_MAX);
   if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
   if (o.goals && typeof o.goals === 'object') GOALS.forEach(g => { const v = o.goals[g.n]; if (isDate(v) || v === '-') s.goals[g.n] = v; });
-  else if (o.log) s.goals = null;                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
+  else if (o.log) s.goals = null;
+  s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
+  s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
+  const bo = o.boost || {};
+  s.boost = Number(bo.until) > Date.now() ? { x: clamp(Math.round(Number(bo.x)) || 2, 2, 3), until: Math.min(Number(bo.until), Date.now() + 864e5) } : { x: 1, until: 0 };                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
   s.shop = (Array.isArray(o.shop) ? o.shop : []).filter(x => x && typeof x.title === 'string' && x.title.trim())
     .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
@@ -414,7 +428,7 @@ function addReward(key, tid, amount, label, ds) {
 function removeReward(key) {
   const i = S.rewards.findIndex(r => r.key === key);
   if (i < 0) return;
-  if (S.rewards[i].claimed) { S.xp = Math.max(0, S.xp - S.rewards[i].amount); S.coins -= S.rewards[i].coins || 0; }   // pièces reprises (même si déjà dépensées)
+  if (S.rewards[i].claimed) { S.xp = Math.max(0, S.xp - (S.rewards[i].got || S.rewards[i].amount)); S.coins -= S.rewards[i].coins || 0; }   // pièces reprises (même si déjà dépensées)
   S.rewards.splice(i, 1);
 }
 
@@ -517,10 +531,10 @@ function renderStats() {
 
 function renderHarvest() {
   const pend = S.rewards.filter(r => !r.claimed), sum = pend.reduce((a, r) => a + r.amount, 0);
-  const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0);
+  const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0), m = boostX();
   $('#harvest').innerHTML = sum ? `
     <button class="harvest" data-claim="all" style="--hold:${HOLD_MS}ms">
-      <span>récolter <b>+${sum} xp</b>${st ? ` <small>· série +${st}</small>` : ''}</span>
+      <span>récolter <b>+${sum * m} xp</b>${m > 1 ? ` <em class="hv-boost">${ico('Bolt')}×${m}</em>` : ''}${st ? ` <small>· série +${st * m}</small>` : ''}</span>
       <small>maintiens ${(HOLD_MS / 1000).toLocaleString('fr-FR')} s</small>
     </button>` : '';
 }
@@ -553,7 +567,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
     `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
-      <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend}</span></button>` : '';
+      <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend * boostX()}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
     <button class="trash" data-del aria-label="Supprimer">${ico('Trash')}</button>
     <div class="card ${done ? 'done' : ''}">
@@ -673,7 +687,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderBoost(); renderChest(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -711,12 +725,14 @@ function fx(el, text) {
 // Première action du jour : la série prend +1 → popup animée (une fois par jour).
 // Sinon, petit mot d'encouragement si la journée est entièrement terminée.
 function cheerAfter(litBefore, ds) {
+  const won = dayChest(ds);                            // journée terminée : un coffre (ouvert juste après la série, s'il y en a une)
   if (!litBefore && S.log[ds] > 0) {                   // à chaque fois que la journée s'allume (plus de limite par jour)
     const prev = streakAt(addDays(ds, -1)), n = streakAt(ds);
     setTimeout(() => showStreakUp(prev, n), calm.matches ? 0 : 650);   // on laisse d'abord le trait rayer la tâche
     return true;
   }
   const items = S.tasks.filter(t => occursOn(t, ds));
+  if (won) { maybeChest(calm.matches ? 0 : 700); return true; }
   if (items.length && items.every(t => t.done[ds])) { toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200); return true; }
   return false;
 }
@@ -1109,8 +1125,8 @@ function bindHold() {
 function claim(scope, el) {
   const list = S.rewards.filter(r => !r.claimed && (scope === 'all' || r.tid === scope));
   if (!list.length) return;
-  const sum = list.reduce((a, r) => a + r.amount, 0), before = rankIndex(S.xp);
-  list.forEach(r => { r.claimed = true; });
+  const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m, before = rankIndex(S.xp);
+  list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // boost : l'xp doublée est retirée telle quelle si on décoche
   fx(el, `+${sum} xp`);
   S.xp += sum;
   save(); render();
@@ -1772,8 +1788,8 @@ function goalsReady() {
 function reachGoals(n) {
   goalsReady();
   const got = GOALS.filter(g => n >= g.n && !S.goals[g.n]);
-  got.forEach(g => { S.goals[g.n] = today(); S.coins += g.c; });
-  if (got.length) { save(); renderCoins(); }
+  got.forEach(g => { S.goals[g.n] = today(); S.coins += g.c; if (giveChest(g.n >= 30 ? 'epique' : 'rare')) chestAuto = true; });
+  if (got.length) { save(); renderCoins(); renderChest(); }
   return got;
 }
 let streakT, sf = null;
@@ -1783,7 +1799,7 @@ function showStreakUp(prev, n) {
     : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
   const ng = nextGoal(n);
   const goal = got.length
-    ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))}</small></span></div>`
+    ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : `coffre ${CHEST[got[0].n >= 30 ? 'epique' : 'rare'].name}`}</small></span></div>`
     : ng ? `<div class="sf-goal">${ico('Flame')}<span><b>prochain palier : ${ng.n} jours</b><small>encore ${ng.n - n} ${plural(ng.n - n, 'jour', 'jours')} · +${coinTxt(ng.c)}</small></span></div>` : '';
   const body = $('#streakBody');
   body.className = 'sf';
@@ -1878,7 +1894,169 @@ function bindStreakUp() {
   body.addEventListener('pointercancel', up);
   dlg.addEventListener('keydown', e => { if (sf && !sf.lit && ['Enter', ' ', 'ArrowUp'].includes(e.key)) { e.preventDefault(); sfLight(); } });
   body.addEventListener('click', e => { if (e.target.closest('#streakOk')) dlg.close(); });
-  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); });
+  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); maybeChest(300); });
+}
+
+/* ============================== Coffres & boost d'xp ============================== */
+// Boost d'xp : toutes les récoltes sont multipliées tant qu'il dure (cumulable, 24 h au plus).
+const boostX = () => S.boost.until > Date.now() ? S.boost.x : 1;
+function addBoost(min, x = 2) {
+  const now = Date.now(), from = boostX() > 1 ? S.boost.until : now;
+  S.boost = { x, until: Math.min(from + min * 60000, now + 864e5) };
+}
+function fmtLeft(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + pad(m % 60) : ''}`;
+}
+function renderBoost() {
+  const c = $('#boostChip'), m = boostX();
+  c.hidden = m < 2;
+  if (m > 1) { c.innerHTML = `${ico('Bolt')}×${m} · ${fmtLeft(S.boost.until - Date.now())}`; c.title = `boost d'xp ×${m}`; }
+}
+// Toutes les 15 s : le compte à rebours avance ; à la fin du boost, tout revient à ×1.
+function tickBoost() {
+  if (!S.boost.until) return;
+  if (S.boost.until <= Date.now()) { S.boost = { x: 1, until: 0 }; save(); render(); toast('boost d’xp terminé'); }
+  else renderBoost();
+}
+
+// Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
+const chestIco = (cls = '') => `<svg class="chest-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10V8.5A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5V10"/><rect x="3" y="10" width="18" height="10" rx="2.2"/><path d="M8 4.5V20M16 4.5V20"/><rect x="10" y="8.5" width="4" height="5" rx="1" fill="currentColor"/></svg>`;
+let chestAuto = false, ch = null, chT = [];
+const rollRarity = () => { const r = Math.random(); return r < .07 ? 'epique' : r < .32 ? 'rare' : 'commun'; };
+function giveChest(rar) {
+  if (S.chests.length >= CHEST_MAX) return false;
+  S.chests.push(rar); return true;
+}
+// Coffre de la journée : une fois par jour, quand toutes les tâches du jour sont cochées.
+function dayChest(ds) {
+  if (ds !== today() || S.chestDay === ds) return false;
+  const items = S.tasks.filter(t => occursOn(t, ds));
+  if (!items.length || !items.every(t => t.done[ds])) return false;
+  S.chestDay = ds;
+  if (!giveChest(rollRarity())) return false;
+  chestAuto = true; save(); renderChest();
+  return true;
+}
+// Ouverture automatique d'un coffre gagné, quand rien d'autre n'est affiché (pas pendant le tuto).
+function maybeChest(delay = 0) {
+  if (!chestAuto || !S.chests.length || S.tuto !== 1) return;
+  setTimeout(() => {
+    if (!chestAuto || document.querySelector('dialog[open]')) return;
+    chestAuto = false; openChest();
+  }, delay);
+}
+function renderChest() {
+  const n = S.chests.length, b = $('#chestBtn');
+  b.classList.toggle('ready', n > 0);
+  b.innerHTML = n ? `
+    <span class="cc-ico">${chestIco()}${n > 1 ? `<em>${n}</em>` : ''}</span>
+    <span class="cc-txt"><b>${n > 1 ? `${n} coffres à ouvrir` : `coffre ${CHEST[S.chests[0]].name} à ouvrir`}</b><small>pièces, gels, xp ou boost ×2</small></span>
+    <span class="cc-go">ouvrir</span>` : `
+    <span class="cc-ico">${chestIco()}</span>
+    <span class="cc-txt"><b>coffre du jour</b><small>${S.chestDay === today() ? 'récupéré · reviens demain' : 'termine toutes tes tâches du jour'}</small></span>`;
+}
+
+// Tirage d'un coffre : liste de lots { k, n }.
+function lootOf(rar) {
+  const c = CHEST[rar], pick = () => {
+    let r = Math.random() * c.roll.reduce((a, x) => a + x[1], 0);
+    for (const [k, w] of c.roll) { if ((r -= w) < 0) return k; }
+    return c.roll[0][0];
+  };
+  const coins = () => ({ k: 'coins', n: c.coins[0] + Math.round(Math.random() * (c.coins[1] - c.coins[0]) / 5) * 5 });
+  const one = k => k === 'coins' ? coins() : k === 'xp' ? { k, n: c.xp } : k === 'boost' ? { k, n: c.boost } : { k, n: 1 };
+  return c.extra ? [coins(), one(pick())] : [one(pick())];
+}
+// Les lots sont versés tout de suite (gel de série en trop → pièces).
+function applyLoot(list) {
+  return list.map(l => {
+    if (l.k === 'freeze' && (S.premium || S.freezes >= FREEZE_MAX)) l = { k: 'coins', n: FREEZE_PRICE, conv: true };
+    if (l.k === 'coins') S.coins += l.n;
+    else if (l.k === 'xp') S.xp += l.n;
+    else if (l.k === 'boost') { l.more = boostX() > 1; addBoost(l.n); }
+    else if (l.k === 'freeze') { S.freezes++; l.used = useFreezes(); }
+    return l;
+  });
+}
+function lootHTML(l, i) {
+  const [icon, title, note] = l.k === 'coins' ? ['Coin', `+${l.n.toLocaleString('fr-FR')} pièces`, l.conv ? 'tes gels sont au max : changé en pièces' : 'à dépenser dans la boutique']
+    : l.k === 'xp' ? ['Star', `+${l.n} xp`, 'directement sur ta jauge']
+    : l.k === 'boost' ? ['Bolt', `xp ×2 · ${l.n} min`, l.more ? 'ajouté à ton boost en cours' : 'toutes tes récoltes comptent double']
+    : ['Snow', 'gel de série', l.used ? 'utilisé tout de suite : ta série est sauve' : `protège ta série un jour · ${S.freezes}/${FREEZE_MAX}`];
+  return `<div class="loot lk-${l.k}" style="--i:${i}"><i>${ico(icon)}</i><span><b>${title}</b><small>${note}</small></span></div>`;
+}
+
+function openChest() {
+  if (!S.chests.length) return;
+  const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');
+  chT.forEach(clearTimeout); chT = [];
+  body.className = `ch ${rar}`;
+  const face = cls => `<i class="${cls}"></i>`;
+  const sparks = Array.from({ length: 10 }, (_, i) => `<i class="ch-sp" style="--a:${i * 36 + 12}deg;--r:${7 + (i % 3) * 1.6}rem;--t:${(i * .37) % 2}s"></i>`).join('');
+  body.innerHTML = `
+    <div class="ch-top">
+      <span class="ch-rar">${CHEST[rar].name}</span>
+      <p class="ch-sub">${S.chests.length > 1 ? `${S.chests.length} coffres à ouvrir` : 'coffre à ouvrir'}</p>
+    </div>
+    <div class="ch-stage" id="chStage" role="button" tabindex="0" aria-label="Ouvrir le coffre">
+      <i class="ch-rays"></i><i class="ch-glow"></i>${sparks}
+      <div class="ch-bob"><div class="ch-tilt"><div class="chest" id="chChest">
+        <div class="cb">${face('fr')}${face('bk')}${face('sl')}${face('sr')}${face('bt')}${face('in')}<i class="lock"></i></div>
+        <div class="cl">${face('fr')}${face('bk')}${face('sl')}${face('sr')}${face('tp')}${face('un')}</div>
+      </div></div></div>
+      <i class="ch-beam"></i><i class="ch-shadow"></i>
+    </div>
+    <p class="ch-hint">touche pour ouvrir</p>
+    <div class="ch-loot" id="chLoot"></div>
+    <div class="ch-btns" id="chBtns"></div>`;
+  ch = { rar, open: false, rank: rankIndex(S.xp) };
+  if (!dlg.open) dlg.showModal();
+  haptic('light');
+}
+// Toucher : le coffre tremble trois fois, le couvercle saute, la lumière jaillit, puis les lots sortent.
+function crackChest() {
+  if (!ch || ch.open) return;
+  ch.open = true;
+  const body = $('#chestBody'), fast = calm.matches;
+  S.chests.shift();
+  const loot = applyLoot(lootOf(ch.rar));
+  save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
+  body.classList.add('shake');
+  [0, 160, 320].forEach((t, i) => chT.push(setTimeout(() => { haptic('tick'); sfx('knock', i); }, fast ? 0 : t)));
+  chT.push(setTimeout(() => {
+    body.classList.add('open');
+    haptic('success'); sfx('chest');
+    chT.push(setTimeout(() => {
+      $('#chLoot').innerHTML = loot.map(lootHTML).join('');
+      const left = S.chests.length;
+      $('#chBtns').innerHTML = left
+        ? `<button class="pill solid wide" id="chNext">ouvrir le suivant · ${left}</button><button class="ghost" id="chLater">plus tard</button>`
+        : `<button class="pill solid wide" id="chOk">continuer</button>`;
+      body.classList.add('loot-on');
+      if (loot.some(l => l.k === 'coins')) chT.push(setTimeout(() => sfx('harvest'), fast ? 0 : 350));
+      achv(1600);
+    }, fast ? 0 : 520));
+  }, fast ? 0 : 560));
+}
+function bindChest() {
+  const dlg = $('#dlgChest'), body = $('#chestBody');
+  body.addEventListener('click', e => {
+    if (e.target.closest('#chNext')) return openChest();
+    if (e.target.closest('#chOk, #chLater')) return dlg.close();
+    if (ch && !ch.open) crackChest();                    // toucher n'importe où ouvre le coffre
+  });
+  dlg.addEventListener('keydown', e => { if (ch && !ch.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); crackChest(); } });
+  dlg.addEventListener('close', () => {
+    chT.forEach(clearTimeout); chT = [];
+    const r0 = ch ? ch.rank : rankIndex(S.xp), r1 = rankIndex(S.xp);
+    ch = null; render();
+    if (r1 > r0) setTimeout(() => showRankUp(r1), 300);
+  });
+  $('#chestBtn').addEventListener('click', () => {
+    if (S.chests.length) { sfx('tab'); return openChest(); }
+    toast(S.chestDay === today() ? 'coffre du jour déjà récupéré · reviens demain' : 'termine toutes tes tâches du jour pour gagner un coffre', 'boutique', openShop);
+  });
 }
 
 // ---- Page « série » (en touchant la série) : flamme, compteur, semaine, record, gels et paliers.
@@ -1903,7 +2081,7 @@ function renderStreakPage() {
       const done = !!S.goals[g.n], now = !done && ng && g.n === ng.n;
       return `<div class="sp-goal ${done ? 'done' : ''} ${now ? 'now' : ''}">
         <b>${g.n} jours</b>
-        <span>${done ? `${ico('Check')}${S.goals[g.n] === '-' ? 'déjà franchi' : 'atteint'}` : now ? `encore ${g.n - cur} ${plural(g.n - cur, 'jour', 'jours')} · <em>${ico('Coin')}+${g.c}</em>` : `<em>${ico('Coin')}+${g.c}</em>`}</span>
+        <span>${done ? `${ico('Check')}${S.goals[g.n] === '-' ? 'déjà franchi' : 'atteint'}` : now ? `encore ${g.n - cur} ${plural(g.n - cur, 'jour', 'jours')} · <em>${ico('Coin')}+${g.c}</em>` : `<em>${ico('Coin')}+${g.c}</em>`}${done ? '' : `<em class="sp-chest">${chestIco()}</em>`}</span>
       </div>`;
     }).join('')}</div>`;
 }
@@ -2493,6 +2671,20 @@ function renderShop() {
     ${S.premium ? `<p class="promo-on">${ico('Sparkles')}code Freebearing actif · tout est offert</p>` : ''}
     <p class="note">+${COIN_DAY} pièces chaque jour où tu ouvres l'app, +${COIN_STEP} par jour d'affilée (jusqu'à ${COIN_DAY_MAX})${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}</p>
 
+    <span class="sec">bonus</span>
+    <div class="shop-list">
+      <div class="shop-item">
+        <i class="si-ico bolt">${ico('Bolt')}</i>
+        <div class="si-txt"><b>boost d'xp ×2</b><small>${boostX() > 1 ? `actif · encore ${fmtLeft(S.boost.until - Date.now())} · cumulable` : `toutes tes récoltes d'xp comptent double pendant ${fmtLeft(BOOST_MIN * 60000)}`}</small></div>
+        ${price(BOOST_PRICE, 'data-buy="boost"')}
+      </div>
+      <div class="shop-item">
+        <i class="si-ico box">${chestIco()}</i>
+        <div class="si-txt"><b>coffre mystère</b><small>commun, rare ou épique · pièces, gel, xp ou boost</small></div>
+        ${S.chests.length >= CHEST_MAX ? '<span class="si-tag">au max</span>' : price(CHEST_PRICE, 'data-buy="chest"')}
+      </div>
+    </div>
+
     <span class="sec">protection</span>
     <div class="shop-list">
       <div class="shop-item">
@@ -2519,6 +2711,11 @@ function bindShop() {
     if (e.target.closest('[data-buy="freeze"]')) {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
+    } else if (e.target.closest('[data-buy="boost"]')) {
+      confirmBuy(`un boost d'xp ×2 · ${fmtLeft(BOOST_MIN * 60000)}`, BOOST_PRICE, ico('Bolt', 'ico-big'), () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
+    } else if (e.target.closest('[data-buy="chest"]')) {
+      if (S.chests.length >= CHEST_MAX) return;
+      confirmBuy('un coffre mystère', CHEST_PRICE, chestIco('ico-big'), () => { giveChest(rollRarity()); setTimeout(openChest, calm.matches ? 0 : 350); });
     } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
@@ -2733,8 +2930,8 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak'].forEach(s => wireDialog($(s)));
-  bindStreakUp();
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest'].forEach(s => wireDialog($(s)));
+  bindStreakUp(); bindChest();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
@@ -2759,6 +2956,7 @@ function init() {
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 
   setInterval(checkNewDay, 30000);
+  setInterval(tickBoost, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkNewDay(); syncMetaSoon(); } });
   window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); applyTheme(); render(); } });
 

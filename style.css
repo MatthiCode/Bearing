@@ -766,6 +766,168 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sp-goal.done { opacity: .55; }
 .sp-goal.done span { color: var(--text); }
 
+.sp-goal em.sp-chest { color: var(--soft); }
+
+/* ---- Boost d'xp : pastille dans la carte d'xp et sur le bouton « récolter » */
+.xp-side { display: inline-flex; align-items: center; gap: .4rem; }
+.boost { display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-variant-numeric: tabular-nums; animation: boost-pulse 2.4s ease-in-out infinite; }
+.boost[hidden] { display: none; }
+.boost svg { width: .8rem; height: .8rem; }
+@keyframes boost-pulse { 50% { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 18%, transparent); } }
+.hv-boost { display: inline-flex; align-items: center; gap: .1rem; font-style: normal; font-weight: 700; font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); vertical-align: .08em; }
+.hv-boost svg { width: .7rem; height: .7rem; }
+.si-ico.bolt { color: var(--accent); }
+
+/* ---- Carte « coffres » du panneau progression */
+.chest-card {
+  width: 100%; margin-top: .6rem; display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; text-align: left;
+  border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); transition: transform .15s, border-color .2s;
+}
+.chest-card:active { transform: scale(.98); }
+.cc-ico { position: relative; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .85rem; display: grid; place-items: center; background: var(--surface-2); border: 1px solid #2c2c2c; color: var(--muted); }
+.cc-ico svg { width: 1.25rem; height: 1.25rem; }
+.cc-ico em { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: .68rem; font-weight: 700; background: var(--text); color: var(--bg); }
+.cc-txt { flex: 1; min-width: 0; display: grid; gap: .1rem; }
+.cc-txt b { font-weight: 600; font-size: .98rem; }
+.cc-txt small { font-size: .78rem; color: var(--muted); }
+.cc-go { flex: none; font-size: .82rem; font-weight: 600; padding: .45rem .85rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.chest-card.ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 60%); }
+.chest-card.ready .cc-ico { color: var(--on-accent); background: var(--accent); border-color: transparent; animation: cc-wiggle 3.2s ease-in-out infinite; }
+@keyframes cc-wiggle { 0%, 80%, 100% { transform: none; } 84% { transform: rotate(-9deg) scale(1.06); } 88% { transform: rotate(8deg) scale(1.06); } 92% { transform: rotate(-5deg); } 96% { transform: rotate(3deg); } }
+.si-ico .chest-ico, .buy-big .chest-ico { color: var(--accent); }
+.si-ico .chest-ico { width: 1.25rem; height: 1.25rem; }
+.buy-big .chest-ico { width: 1.8rem; height: 1.8rem; }
+
+/* ---- Coffre plein écran : rareté, coffre en 3D (CSS), « touche pour ouvrir », tremblement, couvercle, lumière, lots */
+dialog.chest-full { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: var(--bg); }
+dialog.chest-full::backdrop { background: var(--bg); }
+dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
+.ch {
+  /* Couleurs par rareté : face avant, côtés, fond, dessus, ferrures */
+  --c1: #3b3b3b; --c2: #2b2b2b; --c3: #1c1c1c; --ct: #4a4a4a; --band: #a6a6a6; --glow: #fff;
+  --w: 10rem; --h: 5.4rem; --d: 6.8rem; --lh: 2.7rem;
+  position: relative; height: 100%; display: flex; flex-direction: column; align-items: center;
+  padding: max(env(safe-area-inset-top), 2rem) 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); text-align: center;
+  user-select: none; -webkit-user-select: none; overflow: hidden; touch-action: manipulation; color: var(--text);
+}
+.ch.rare { --c1: color-mix(in srgb, var(--accent) 78%, #000); --c2: color-mix(in srgb, var(--accent) 58%, #000); --c3: color-mix(in srgb, var(--accent) 35%, #000); --ct: var(--accent); --band: color-mix(in srgb, var(--accent) 22%, #000); --glow: var(--accent); }
+.ch.epique { --c1: #161616; --c2: #0e0e0e; --c3: #080808; --ct: #222; --band: var(--accent); --glow: var(--accent); }
+.ch-top { margin-top: 2.5vh; display: flex; flex-direction: column; align-items: center; gap: .55rem; transition: transform .5s var(--ease); }
+.ch-rar { font-size: .82rem; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; padding: .45rem 1rem .45rem 1.28rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+.ch.rare .ch-rar { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.ch.epique .ch-rar { background: #000; color: var(--accent); border-color: var(--accent); box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent) 45%, transparent); }
+.ch-sub { font-size: .85rem; color: var(--muted); }
+
+.ch-stage { position: relative; flex: 1; width: 100%; max-height: 24rem; min-height: 15rem; display: grid; place-items: center; perspective: 42rem; cursor: pointer; outline: none; transition: flex .6s var(--ease); }
+.ch-bob, .ch-tilt, .chest, .cb, .cl { transform-style: preserve-3d; }
+.ch-bob { animation: ch-bob 2.6s ease-in-out infinite; }
+@keyframes ch-bob { 50% { transform: translateY(-.55rem); } }
+.ch-tilt { transform: rotateX(-22deg) rotateY(-30deg); animation: ch-sway 5s ease-in-out infinite; }
+@keyframes ch-sway { 50% { transform: rotateX(-22deg) rotateY(-14deg); } }
+.chest { position: relative; width: var(--w); height: calc(var(--h) + var(--lh)); }
+.cb, .cl { position: absolute; left: 0; width: var(--w); }
+.cb { bottom: 0; height: var(--h); }
+.cl { top: 0; height: var(--lh); transform-origin: 50% 100% calc(var(--d) / -2); transition: transform .7s cubic-bezier(.25, 1.6, .45, 1); }
+.chest i { position: absolute; display: block; }
+/* Faces : planches (lignes fines), deux ferrures verticales, bord métallique */
+.chest .fr, .chest .bk { left: 0; top: 0; width: 100%; height: 100%; }
+.cb .fr, .cl .fr { transform: translateZ(calc(var(--d) / 2)); }
+.cb .bk, .cl .bk { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
+.chest .sl, .chest .sr { top: 0; height: 100%; width: var(--d); left: calc((var(--w) - var(--d)) / 2); }
+.chest .sl { transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
+.chest .sr { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
+.cb .bt, .cb .in { left: 0; width: 100%; height: var(--d); top: calc((var(--h) - var(--d)) / 2); }
+.cb .bt { transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); background: var(--c3); }
+.cb .in { transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 1.1rem)); background: radial-gradient(closest-side, #fff, var(--glow) 45%, color-mix(in srgb, var(--glow) 30%, #000)); opacity: 0; transition: opacity .3s; }
+.cl .tp, .cl .un { left: 0; width: 100%; height: var(--d); top: calc((var(--lh) - var(--d)) / 2); }
+.cl .tp { transform: rotateX(90deg) translateZ(calc(var(--lh) / 2)); }
+.cl .un { transform: rotateX(-90deg) translateZ(calc(var(--lh) / 2)); background: var(--c3); }
+.chest .fr, .chest .bk, .cl .tp {
+  background:
+    linear-gradient(90deg, transparent 15%, var(--band) 15% 25%, transparent 25% 75%, var(--band) 75% 85%, transparent 85%),
+    repeating-linear-gradient(0deg, transparent 0 1.05rem, rgba(0, 0, 0, .22) 1.05rem 1.15rem),
+    var(--c1);
+  box-shadow: inset 0 0 0 .24rem var(--band);
+}
+.chest .bk { background-color: var(--c3); }
+.cl .tp { background-color: var(--ct); }
+.chest .sl, .chest .sr { background: repeating-linear-gradient(0deg, transparent 0 1.05rem, rgba(0, 0, 0, .25) 1.05rem 1.15rem), var(--c2); box-shadow: inset 0 0 0 .24rem var(--band); }
+.cl .fr { border-radius: .35rem .35rem 0 0; }
+/* Serrure : sur la face avant, à cheval sur le couvercle */
+.cb .lock { left: calc(50% - 1.05rem); top: -1.15rem; width: 2.1rem; height: 2.5rem; border-radius: .45rem .45rem .7rem .7rem; transform: translateZ(calc(var(--d) / 2 + 2px)); background: linear-gradient(160deg, color-mix(in srgb, var(--band) 70%, #fff), var(--band)); box-shadow: 0 .15rem .3rem rgba(0, 0, 0, .45); }
+.cb .lock::after { content: ""; position: absolute; left: 50%; top: 42%; width: .42rem; height: .8rem; margin-left: -.21rem; border-radius: .21rem .21rem .08rem .08rem; background: var(--c3); }
+.ch.epique .chest .fr, .ch.epique .chest .sl, .ch.epique .chest .sr, .ch.epique .cl .tp { box-shadow: inset 0 0 0 .24rem var(--band), inset 0 0 1.4rem color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* Lumière derrière le coffre, rayons, étincelles, ombre au sol */
+.ch-glow, .ch-rays, .ch-beam, .ch-shadow, .ch-sp { position: absolute; pointer-events: none; }
+.ch-glow { width: 17rem; height: 17rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 30%, transparent), transparent); opacity: .55; transition: opacity .4s, transform .6s var(--ease); }
+.ch.commun .ch-glow { opacity: .25; }
+.ch-rays {
+  width: 34rem; height: 34rem; border-radius: 50%; opacity: 0; transform: scale(.4);
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--glow) 26%, transparent) 0 7deg, transparent 7deg 22deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 100%); mask-image: radial-gradient(closest-side, #000 20%, transparent 100%);
+  transition: opacity .5s, transform .9s cubic-bezier(.2, .8, .2, 1);
+}
+.ch-beam { bottom: 50%; left: 50%; width: 7rem; height: 16rem; margin-left: -3.5rem; opacity: 0; transform-origin: 50% 100%; transform: scaleY(.2);
+  background: linear-gradient(to top, color-mix(in srgb, var(--glow) 70%, #fff), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 35% 65%, transparent); mask-image: linear-gradient(90deg, transparent, #000 35% 65%, transparent);
+  clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0); filter: blur(4px); transition: opacity .35s, transform .6s cubic-bezier(.2, .8, .2, 1); }
+.ch-shadow { bottom: calc(50% - 6rem); width: 10rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .7), transparent); animation: ch-shadow 2.6s ease-in-out infinite; }
+@keyframes ch-shadow { 50% { transform: scale(.88); opacity: .7; } }
+.ch-sp { left: 50%; top: 50%; width: .5rem; height: .5rem; margin: -.25rem; background: var(--glow); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(calc(var(--a) * -1)); opacity: 0; animation: ch-twinkle 2s var(--t) ease-in-out infinite; }
+.ch.commun .ch-sp { display: none; }
+.ch.epique .ch-sp { width: .7rem; height: .7rem; }
+@keyframes ch-twinkle { 0%, 100% { opacity: 0; scale: .4; } 50% { opacity: .9; scale: 1; } }
+
+.ch-hint { margin: .6rem 0 1.2rem; font-size: 1.05rem; font-weight: 600; color: var(--text); animation: ch-hint 1.8s ease-in-out infinite; transition: opacity .25s; }
+@keyframes ch-hint { 50% { opacity: .45; } }
+.ch-loot { width: 100%; max-width: 24rem; display: grid; gap: .55rem; }
+.ch-btns { width: 100%; max-width: 24rem; display: grid; gap: .2rem; margin-top: 1rem; }
+.ch-btns:empty, .ch-loot:empty { display: none; }
+
+/* Tremblement (trois coups) puis ouverture */
+.ch.shake .ch-bob, .ch.shake .ch-tilt { animation: none; }
+.ch.shake .chest { animation: ch-shake .56s ease-in-out; }
+@keyframes ch-shake {
+  0%, 100% { transform: none; }
+  10% { transform: rotateZ(-7deg) scale(1.04); } 20% { transform: rotateZ(6deg); } 29% { transform: none; }
+  39% { transform: rotateZ(8deg) scale(1.07); } 49% { transform: rotateZ(-7deg); } 58% { transform: none; }
+  68% { transform: rotateZ(-9deg) scale(1.1); } 78% { transform: rotateZ(9deg) scale(1.1); } 90% { transform: translateY(.3rem) scale(1.12, .92); }
+}
+.ch.open .chest { animation: ch-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes ch-pop { 0% { transform: translateY(.3rem) scale(1.12, .9); } 100% { transform: none; } }
+.ch.open .cl { transform: rotateX(118deg); }
+.ch.open .cb .in { opacity: 1; }
+.ch.open .ch-rays { opacity: 1; transform: scale(1); animation: ch-spin 14s linear infinite; }
+@keyframes ch-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+.ch.open .ch-glow { opacity: 1; transform: scale(1.25); }
+.ch.open .ch-beam { opacity: .85; transform: none; }
+.ch.open .ch-sp { display: block; }
+.ch.open .ch-hint, .ch.open .ch-sub { opacity: 0; animation: none; }
+.ch-sub { transition: opacity .3s; }
+.ch.open .ch-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: var(--glow); pointer-events: none; animation: ch-flash .6s ease-out forwards; }
+@keyframes ch-flash { from { opacity: .55; } to { opacity: 0; } }
+.ch.loot-on .ch-hint { display: none; }
+.ch.loot-on .ch-stage { flex: .8; min-height: 13rem; }
+
+/* Lots : ils jaillissent du coffre, l'un après l'autre */
+.loot { display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; text-align: left; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line);
+  animation: loot-in .55s calc(var(--i) * .16s) cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes loot-in { from { opacity: 0; transform: translateY(-4rem) scale(.6); } }
+.loot i { flex: none; width: 2.6rem; height: 2.6rem; border-radius: .85rem; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.loot.lk-freeze i { background: #9fd8ff; color: #0a2030; }
+.loot i svg { width: 1.25rem; height: 1.25rem; }
+.loot span { display: grid; gap: .1rem; }
+.loot b { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+.loot small { font-size: .8rem; color: var(--muted); }
+.ch-btns .pill { animation: loot-in .45s .35s both; }
+.ch-btns .ghost { justify-self: center; animation: sf-in .4s .5s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .cl { transition: none; }
+}
+
 /* Invitation « ajoute bearing à ton écran d'accueil » */
 .pop-body .ico-big { width: 1.8rem; height: 1.8rem; color: #fff; }
 .steps { margin: .5rem 0 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: .55rem; text-align: left; width: 100%; font-size: .9rem; color: var(--soft); }

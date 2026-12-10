@@ -74,7 +74,7 @@
       <div class="xp-card">
         <div class="xp-top">
           <button class="rank" id="rank"><span class="roman" id="rankRoman">I</span><span id="rankName">égaré</span></button>
-          <span class="xp-pct" id="xpPct">0 %</span>
+          <span class="xp-side"><span class="boost" id="boostChip" hidden></span><span class="xp-pct" id="xpPct">0 %</span></span>
         </div>
         <div class="xp-total" id="xpNow"><b>0</b> xp</div>
         <div class="xp-gauge" role="progressbar" aria-label="Expérience vers le rang suivant" aria-valuemin="0" aria-valuemax="100" id="xpGauge">
@@ -82,6 +82,9 @@
         </div>
         <div class="xp-ends"><span id="xpFrom"></span><span id="xpNext"></span></div>
       </div>
+
+      <!-- Coffres : un par journée terminée, d'autres aux paliers de série et en boutique -->
+      <button class="chest-card" id="chestBtn"></button>
 
       <div class="p-links">
         <button class="p-link" id="achvBtn" aria-label="Succès">
@@ -224,6 +227,7 @@
 <dialog id="dlgAsk" class="pop"><div class="pop-body" id="askBody"></div></dialog>
 <dialog id="dlgRankUp" class="pop"><div class="pop-body" id="rankUpBody"></div></dialog>
 <dialog id="dlgStreak" class="streak-full" aria-label="Série"><div class="sf" id="streakBody"></div></dialog>
+<dialog id="dlgChest" class="chest-full" aria-label="Coffre"><div class="ch" id="chestBody"></div></dialog>
 
 <!-- Tuto de première ouverture -->
 <dialog id="dlgTuto" class="tuto" aria-label="Découvrir bearing"><div class="tuto-body" id="tutoBody"></div></dialog>
