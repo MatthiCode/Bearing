@@ -885,15 +885,35 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-btns { width: 100%; max-width: 24rem; display: grid; gap: .2rem; margin-top: 1rem; }
 .ch-btns:empty, .ch-loot:empty { display: none; }
 
-/* Tremblement (trois coups) puis ouverture */
+/* Coups successifs (--k de 0 à 1) : sursaut de plus en plus fort, lumière qui filtre sous le couvercle, puis ouverture */
+.ch { --k: 0; }
+.ch-dots { display: flex; justify-content: center; gap: .45rem; margin: -.6rem 0 1.2rem; transition: opacity .25s; }
+.ch-dots i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--line); transition: background .2s, transform .3s cubic-bezier(.2, 1.8, .4, 1); }
+.ch-dots i.on { background: var(--glow); transform: scale(1.3); }
+.ch.commun .ch-dots i.on { background: var(--text); }
+.ch-glow { opacity: calc(.55 + var(--k) * .45); transform: scale(calc(1 + var(--k) * .3)); }
+.ch.commun .ch-glow { opacity: calc(.25 + var(--k) * .55); }
+.cb .fr::before {   /* fente de lumière entre la caisse et le couvercle */
+  content: ""; position: absolute; left: .3rem; right: .3rem; top: -.05rem; height: .2rem; border-radius: 999px;
+  background: #fff; box-shadow: 0 0 .6rem .2rem var(--glow), 0 0 1.6rem .4rem color-mix(in srgb, var(--glow) 60%, transparent);
+  opacity: var(--k); transition: opacity .25s;
+}
+.ch.hit .chest { animation: ch-hit .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ch-hit {
+  0% { transform: translateY(.25rem) scale(calc(1 + var(--k) * .08), calc(1 - var(--k) * .08)); }
+  30% { transform: translateY(calc(var(--k) * -1.2rem)) rotateZ(calc(var(--k) * -9deg)); }
+  60% { transform: rotateZ(calc(var(--k) * 7deg)); }
+  100% { transform: none; }
+}
+.ch.hit .cl { animation: ch-lid .38s ease-out; }
+@keyframes ch-lid { 30% { transform: rotateX(calc(var(--k) * 22deg)); } }
 .ch.shake .ch-bob, .ch.shake .ch-tilt { animation: none; }
-.ch.shake .chest { animation: ch-shake .56s ease-in-out; }
+.ch.shake .chest { animation: ch-shake .3s ease-in-out; }
 @keyframes ch-shake {
   0%, 100% { transform: none; }
-  10% { transform: rotateZ(-7deg) scale(1.04); } 20% { transform: rotateZ(6deg); } 29% { transform: none; }
-  39% { transform: rotateZ(8deg) scale(1.07); } 49% { transform: rotateZ(-7deg); } 58% { transform: none; }
-  68% { transform: rotateZ(-9deg) scale(1.1); } 78% { transform: rotateZ(9deg) scale(1.1); } 90% { transform: translateY(.3rem) scale(1.12, .92); }
+  25% { transform: rotateZ(-10deg) scale(1.1); } 55% { transform: rotateZ(10deg) scale(1.12); } 85% { transform: translateY(.3rem) scale(1.14, .9); }
 }
+.ch.open .ch-dots { opacity: 0; }
 .ch.open .chest { animation: ch-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes ch-pop { 0% { transform: translateY(.3rem) scale(1.12, .9); } 100% { transform: none; } }
 .ch.open .cl { transform: rotateX(118deg); }
@@ -907,7 +927,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-sub { transition: opacity .3s; }
 .ch.open .ch-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: var(--glow); pointer-events: none; animation: ch-flash .6s ease-out forwards; }
 @keyframes ch-flash { from { opacity: .55; } to { opacity: 0; } }
-.ch.loot-on .ch-hint { display: none; }
+.ch.loot-on .ch-hint, .ch.loot-on .ch-dots { display: none; }
 .ch.loot-on .ch-stage { flex: .8; min-height: 13rem; }
 
 /* Lots : ils jaillissent du coffre, l'un après l'autre */
@@ -924,7 +944,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-btns .ghost { justify-self: center; animation: sf-in .4s .5s both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.hit .chest, .ch.hit .cl, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
   .cl { transition: none; }
 }
 

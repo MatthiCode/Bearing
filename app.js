@@ -19,6 +19,7 @@ const CHEST = {
   rare: { name: 'rare', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
   epique: { name: 'épique', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
 };
+const CHEST_TAPS = { commun: 3, rare: 4, epique: 5 };   // touchers pour ouvrir
 const CHEST_PRICE = 90, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
@@ -2007,14 +2008,30 @@ function openChest() {
       </div></div></div>
       <i class="ch-beam"></i><i class="ch-shadow"></i>
     </div>
-    <p class="ch-hint">touche pour ouvrir</p>
+    <p class="ch-hint" id="chHint">touche pour ouvrir</p>
+    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS[rar])}</div>
     <div class="ch-loot" id="chLoot"></div>
     <div class="ch-btns" id="chBtns"></div>`;
-  ch = { rar, open: false, rank: rankIndex(S.xp) };
+  ch = { rar, open: false, taps: 0, need: CHEST_TAPS[rar], rank: rankIndex(S.xp) };
+  body.style.setProperty('--k', 0);
   if (!dlg.open) dlg.showModal();
   haptic('light');
 }
-// Toucher : le coffre tremble trois fois, le couvercle saute, la lumière jaillit, puis les lots sortent.
+// Il faut toucher plusieurs fois : à chaque coup le coffre sursaute un peu plus fort et la lumière filtre davantage
+// sous le couvercle. Au dernier, il saute : le couvercle s'ouvre, la lumière jaillit, puis les lots sortent.
+function tapChest() {
+  if (!ch || ch.open) return;
+  const body = $('#chestBody');
+  ch.taps++;
+  const k = ch.taps / ch.need;
+  body.style.setProperty('--k', k.toFixed(3));
+  body.querySelectorAll('.ch-dots i').forEach((d, i) => d.classList.toggle('on', i < ch.taps));
+  if (ch.taps >= ch.need) return crackChest();
+  const left = ch.need - ch.taps;
+  $('#chHint').textContent = left === 1 ? 'encore une fois !' : `continue · encore ${left}`;
+  body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
+  haptic(k > .5 ? 'medium' : 'light'); sfx('knock', ch.taps - 1);
+}
 function crackChest() {
   if (!ch || ch.open) return;
   ch.open = true;
@@ -2022,8 +2039,8 @@ function crackChest() {
   S.chests.shift();
   const loot = applyLoot(lootOf(ch.rar));
   save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
-  body.classList.add('shake');
-  [0, 160, 320].forEach((t, i) => chT.push(setTimeout(() => { haptic('tick'); sfx('knock', i); }, fast ? 0 : t)));
+  body.classList.remove('hit'); body.classList.add('shake');
+  haptic('medium'); sfx('knock', ch.need);
   chT.push(setTimeout(() => {
     body.classList.add('open');
     haptic('success'); sfx('chest');
@@ -2037,16 +2054,16 @@ function crackChest() {
       if (loot.some(l => l.k === 'coins')) chT.push(setTimeout(() => sfx('harvest'), fast ? 0 : 350));
       achv(1600);
     }, fast ? 0 : 520));
-  }, fast ? 0 : 560));
+  }, fast ? 0 : 300));
 }
 function bindChest() {
   const dlg = $('#dlgChest'), body = $('#chestBody');
   body.addEventListener('click', e => {
     if (e.target.closest('#chNext')) return openChest();
     if (e.target.closest('#chOk, #chLater')) return dlg.close();
-    if (ch && !ch.open) crackChest();                    // toucher n'importe où ouvre le coffre
+    if (ch && !ch.open) tapChest();                      // toucher n'importe où frappe le coffre
   });
-  dlg.addEventListener('keydown', e => { if (ch && !ch.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); crackChest(); } });
+  dlg.addEventListener('keydown', e => { if (ch && !ch.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapChest(); } });
   dlg.addEventListener('close', () => {
     chT.forEach(clearTimeout); chT = [];
     const r0 = ch ? ch.rank : rankIndex(S.xp), r1 = rankIndex(S.xp);
