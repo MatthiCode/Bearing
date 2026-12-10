@@ -1808,13 +1808,13 @@ function showStreakUp(prev, n) {
     <div class="sf-top">
       <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
         <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><i class="sf-core"></i>
-      </div></div>
+      </div>
+      <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div></div>
       <div class="sf-ask">
         <p class="sf-hint">glisse vers le haut pour allumer ta série</p>
         <span class="sf-arrow">${ico('ChevronDown')}</span>
       </div>
       <div class="sf-done">
-        <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')} !</p>
         ${weekRow(true)}
         <p class="sf-msg">${esc(msg)}</p>
@@ -2001,10 +2001,10 @@ function openChest() {
       <p class="ch-sub">${S.chests.length > 1 ? `${S.chests.length} coffres à ouvrir` : 'coffre à ouvrir'}</p>
     </div>
     <div class="ch-stage" id="chStage" role="button" tabindex="0" aria-label="Ouvrir le coffre">
-      <i class="ch-rays"></i><i class="ch-glow"></i>${sparks}
+      <i class="ch-rays"></i><i class="ch-glow"></i><i class="ch-aura"></i>${sparks}
       <div class="ch-bob"><div class="ch-tilt"><div class="chest" id="chChest">
         <div class="cb">${face('fr')}${face('bk')}${face('sl')}${face('sr')}${face('bt')}${face('in')}<i class="lock"></i></div>
-        <div class="cl">${face('fr')}${face('bk')}${face('sl')}${face('sr')}${face('tp')}${face('un')}</div>
+        <div class="cl">${face('fr')}${face('bk')}${face('sl')}${face('sr')}<i class="tp"><b class="emb"></b></i>${face('un')}</div>
       </div></div></div>
       <i class="ch-beam"></i><i class="ch-shadow"></i>
     </div>
