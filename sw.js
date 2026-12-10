@@ -2,7 +2,7 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v79';
+const VERSION = 'bearing-v80';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
@@ -50,6 +50,15 @@ async function remind() {
   if (!meta.enabled) return;
   const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (open.some(c => c.visibilityState === 'visible')) return;          // tu es déjà dans l'app
+  // Dimanche à partir de midi : le récap de la semaine est prêt (une fois par dimanche).
+  const now = new Date(), ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (now.getDay() === 0 && now.getHours() >= 12 && meta.recapSent !== ymd) {
+    await writeMeta({ recapSent: ymd });
+    await self.registration.showNotification('ta semaine en bref est prête', {
+      body: 'tes chiffres de la semaine t’attendent dans bearing', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-recap',
+    });
+    return;
+  }
   const d = R.due(meta, new Date());
   if (!d) return;
   await writeMeta({ lastSlot: d.key });

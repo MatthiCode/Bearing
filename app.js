@@ -204,6 +204,7 @@ const fresh = () => ({
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
+  xpLog: {}, recapSeen: '',                         // xp récoltée par jour (pour le récap) · lundi du dernier récap vu
   chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
@@ -284,6 +285,9 @@ function sanitize(o) {
   else if (o.log) s.goals = null;
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
+  const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
+  for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
+  s.recapSeen = isDate(o.recapSeen) ? o.recapSeen : '';
   const bo = o.boost || {};
   s.boost = Number(bo.until) > Date.now() ? { x: clamp(Math.round(Number(bo.x)) || 2, 2, 3), until: Math.min(Number(bo.until), Date.now() + 864e5) } : { x: 1, until: 0 };                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
@@ -1131,7 +1135,7 @@ function claim(scope, el) {
   const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m, before = rankIndex(S.xp);
   list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // boost : l'xp doublée est retirée telle quelle si on décoche
   fx(el, `+${sum} xp`);
-  S.xp += sum;
+  S.xp += sum; S.xpLog[today()] = (S.xpLog[today()] || 0) + sum;
   save(); render();
   const x = $('#xpNow'); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump');
   const after = rankIndex(S.xp);
@@ -1982,7 +1986,7 @@ function applyLoot(list) {
   return list.map(l => {
     if (l.k === 'freeze' && (S.premium || S.freezes >= FREEZE_MAX)) l = { k: 'coins', n: FREEZE_PRICE, conv: true };
     if (l.k === 'coins') S.coins += l.n;
-    else if (l.k === 'xp') S.xp += l.n;
+    else if (l.k === 'xp') { S.xp += l.n; S.xpLog[today()] = (S.xpLog[today()] || 0) + l.n; }
     else if (l.k === 'boost') { l.more = boostX() > 1; addBoost(l.n); }
     else if (l.k === 'freeze') { S.freezes++; l.used = useFreezes(); }
     return l;
@@ -2581,6 +2585,7 @@ function bindCoach() {
 
 // À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
 function askOnOpen() {
+  if (recapDue()) return openRecap();                   // dimanche midi : le récap passe avant les invitations
   if (!installed()) askInstall(); else askNotif();
 }
 
@@ -2947,9 +2952,238 @@ function bindNav() {
   heat.addEventListener('mouseover', e => { const c = e.target.closest('[data-d]'); if (c) heatInfo(c); });
 }
 
-let lateShown = isLate();
+/* ============================== Récap de la semaine ============================== */
+// Chaque dimanche à midi : un récap plein écran façon « story » (on touche pour avancer) avec les chiffres de la semaine.
+// Avant dimanche midi, c'est la semaine précédente qui est résumée.
+const DAY_FULL = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const recapReady = () => { const d = new Date(); return d.getDay() === 0 && d.getHours() >= 12; };
+function recapMonday() {
+  const td = today(), mon = addDays(td, -((parse(td).getDay() + 6) % 7));
+  return recapReady() ? mon : addDays(mon, -7);
+}
+function weekLabel(mon) {
+  const a = parse(mon), b = parse(addDays(mon, 6)), d = x => x.getDate() === 1 ? '1er' : x.getDate();
+  const m = x => x.toLocaleDateString('fr-FR', { month: 'long' });
+  return a.getMonth() === b.getMonth() ? `du ${d(a)} au ${d(b)} ${m(b)}` : `du ${d(a)} ${m(a)} au ${d(b)} ${m(b)}`;
+}
+// Profil de la semaine : une petite étiquette qui résume ta façon d'avancer.
+const CAT_PERSONA = {
+  sport: ['en mouvement', 'le sport a mené ta semaine. ton corps te dit merci.'],
+  sante: ['en pleine forme', 'tu as pris soin de toi en priorité. c’est la base de tout.'],
+  etudes: ['tête bien pleine', 'tu as nourri ton cerveau cette semaine. ça finit toujours par payer.'],
+  travail: ['plein régime', 'le travail a avancé, tâche après tâche. solide.'],
+  maison: ['nid douillet', 'ton chez-toi a eu droit à de l’attention. on s’y sent mieux.'],
+  social: ['bien entouré', 'tu as fait de la place aux autres. c’est précieux.'],
+  finances: ['comptes au carré', 'tes finances ont été tenues. ton futur toi apprécie.'],
+  perso: ['temps pour soi', 'tu t’es accordé du temps à toi. continue.'],
+};
+function recapData(mon) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), end = days[6], td = today();
+  const per = days.map(ds => S.log[ds] || 0), total = per.reduce((a, b) => a + b, 0);
+  const prevTotal = Array.from({ length: 7 }, (_, i) => S.log[addDays(mon, i - 7)] || 0).reduce((a, b) => a + b, 0);
+  const active = per.filter(Boolean).length, best = per.indexOf(Math.max(...per));
+  const inWeek = ds => ds >= mon && ds <= end;
+  const cats = {}, tasks = [];
+  S.tasks.forEach(t => {
+    const n = Object.keys(t.done).filter(inWeek).length;
+    if (!n) return;
+    if (t.cat) cats[t.cat] = (cats[t.cat] || 0) + n;
+    tasks.push({ title: t.title, n });
+  });
+  const topCat = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
+  const topTask = tasks.sort((a, b) => b.n - a.n)[0];
+  const xp = days.reduce((a, ds) => a + (S.xpLog[ds] || 0), 0);
+  const read = Object.values(S.read).filter(inWeek).length, ach = Object.values(S.achv).filter(inWeek).length, frz = days.filter(ds => S.frozen[ds]).length;
+  const streak = end >= td ? currentStreak() : streakAt(end);
+  const weekend = per[5] + per[6];
+  const persona = !total ? ['en pause', 'une semaine calme. la prochaine est une page blanche : à toi de l’écrire.']
+    : active === 7 ? ['l’inarrêtable', '7 jours sur 7. rien ne t’a arrêté cette semaine.']
+    : total >= 4 && weekend / total >= .5 ? ['guerrier du week-end', 'tu as gardé le meilleur pour la fin : ton week-end a tout porté.']
+    : active <= 3 && per[best] >= 4 ? ['le sprinteur', 'peu de jours, mais de grosses journées. quand tu t’y mets, tu fonces.']
+    : topCat && CAT_PERSONA[topCat[0]] ? CAT_PERSONA[topCat[0]]
+    : active >= 5 ? ['le régulier', 'presque tous les jours au rendez-vous. c’est comme ça qu’on avance.']
+    : ['en route', 'chaque tâche cochée compte. la semaine prochaine, vise un jour de plus.'];
+  return { mon, days, per, total, prevTotal, active, best, topCat, topTask, xp, read, ach, frz, streak, persona };
+}
+
+let rc = null;   // récap ouvert : { slides, i, d }
+function recapSlides(d) {
+  const kinds = ['intro', 'total'];
+  if (d.total) kinds.push('days', 'chart');
+  if (d.topCat || (d.topTask && d.topTask.n > 1)) kinds.push('top');
+  if (d.xp || d.read || d.ach || d.frz) kinds.push('extra');
+  kinds.push('persona', 'end');
+  return kinds;
+}
+function recapSlideHTML(k, d) {
+  const max = Math.max(1, ...d.per), num = (v, cls = '') => `<b class="rc-num ${cls}" data-to="${v}">0</b>`;
+  const diff = d.prevTotal ? Math.round((d.total - d.prevTotal) / d.prevTotal * 100) : null;
+  switch (k) {
+    case 'intro': return `
+      <p class="rc-k">bearing · récap</p>
+      <h2 class="rc-big">ta semaine<br>en bref</h2>
+      <p class="rc-sub">${weekLabel(d.mon)}</p>
+      <p class="rc-tap">touche pour continuer</p>`;
+    case 'total': return d.total ? `
+      <p class="rc-k">cette semaine, tu as terminé</p>
+      ${num(d.total, 'xl')}
+      <p class="rc-big s">${plural(d.total, 'tâche', 'tâches')}</p>
+      <p class="rc-chip">${diff === null ? 'ta première semaine résumée' : diff > 0 ? `↑ ${diff} % par rapport à la semaine d’avant` : diff < 0 ? `↓ ${-diff} % par rapport à la semaine d’avant` : 'autant que la semaine d’avant'}</p>` : `
+      <p class="rc-k">cette semaine</p>
+      <h2 class="rc-big">c’était calme</h2>
+      <p class="rc-sub">aucune tâche cochée. pas grave : une nouvelle semaine commence, et une seule tâche suffit pour rallumer la flamme.</p>`;
+    case 'days': return `
+      <p class="rc-k">tu as été là</p>
+      <p class="rc-big">${num(d.active, 'in')} ${plural(d.active, 'jour', 'jours')}<span class="rc-of"> sur 7</span></p>
+      <div class="rc-week">${d.per.map((v, i) => `<i class="${v ? 'on' : ''}" style="--i:${i}"><span>${DAY_L[i]}</span></i>`).join('')}</div>
+      <p class="rc-sub">${d.streak ? `ta série en est à <b>${d.streak} ${plural(d.streak, 'jour', 'jours')}</b>` : 'ta série est à rallumer'}${d.frz ? ` · ${d.frz} ${plural(d.frz, 'gel utilisé', 'gels utilisés')}` : ''}</p>`;
+    case 'chart': return `
+      <p class="rc-k">ton meilleur jour</p>
+      <h2 class="rc-big">${DAY_FULL[d.best]}</h2>
+      <p class="rc-sub">${d.per[d.best]} ${plural(d.per[d.best], 'tâche terminée', 'tâches terminées')}</p>
+      <div class="rc-bars" role="img" aria-label="Tâches terminées par jour, du lundi au dimanche : ${d.per.join(', ')}">${d.per.map((v, i) => `
+        <div class="rc-bar ${i === d.best ? 'best' : ''}" style="--h:${(v / max * 100).toFixed(1)}%;--i:${i}" title="${DAY_FULL[i]} · ${v} ${plural(v, 'tâche', 'tâches')}">
+          ${i === d.best ? `<em>${v}</em>` : ''}<i></i><span>${DAY_L[i]}</span></div>`).join('')}
+      </div>`;
+    case 'top': {
+      const c = d.topCat && CAT[d.topCat[0]];
+      return `
+      ${c ? `<p class="rc-k">ta catégorie phare</p>
+      <div class="rc-cat">${ico(c.ico)}</div>
+      <h2 class="rc-big">${c.name}</h2>
+      <p class="rc-sub">${d.topCat[1]} ${plural(d.topCat[1], 'tâche', 'tâches')} ${c.name === 'santé' ? 'pour ta santé' : 'dans cette catégorie'}</p>` : ''}
+      ${d.topTask && d.topTask.n > 1 ? `<div class="rc-card"><small>ta tâche la plus cochée</small><b>${esc(d.topTask.title)}</b><span>${d.topTask.n} fois cette semaine</span></div>` : ''}`;
+    }
+    case 'extra': return `
+      <p class="rc-k">et aussi</p>
+      <div class="rc-grid">
+        ${d.xp ? `<div>${ico('Star')}${num(d.xp)}<span>xp récoltée</span></div>` : ''}
+        ${d.read ? `<div>${ico('Lightbulb')}${num(d.read)}<span>${plural(d.read, 'fiche lue', 'fiches lues')}</span></div>` : ''}
+        ${d.ach ? `<div>${ico('Crown')}${num(d.ach)}<span>${plural(d.ach, 'succès débloqué', 'succès débloqués')}</span></div>` : ''}
+        ${d.frz ? `<div>${ico('Snow')}${num(d.frz)}<span>${plural(d.frz, 'gel utilisé', 'gels utilisés')}</span></div>` : ''}
+      </div>`;
+    case 'persona': return `
+      <p class="rc-k">ton profil de la semaine</p>
+      <h2 class="rc-big rc-persona">${d.persona[0]}</h2>
+      <p class="rc-sub">${d.persona[1]}</p>`;
+    case 'end': return `
+      <p class="rc-k">${weekLabel(d.mon)}</p>
+      <div class="rc-sum">
+        <div class="rc-sum-head"><span class="me rc-av" style="${S.profile.avatar ? `background-image:url(&quot;${esc(S.profile.avatar)}&quot;)` : ''}">${S.profile.avatar ? '' : esc((S.profile.name || 'V').trim().charAt(0).toUpperCase())}</span><b>${esc(S.profile.name || 'Voyageur')}</b><em>${d.persona[0]}</em></div>
+        <div class="rc-sum-grid">
+          <div><b>${d.total}</b><span>${plural(d.total, 'tâche', 'tâches')}</span></div>
+          <div><b>${d.active}/7</b><span>jours actifs</span></div>
+          <div><b>${d.streak}</b><span>jours de série</span></div>
+          <div><b>${d.total ? DAY_FULL[d.best].slice(0, 3) + '.' : '—'}</b><span>meilleur jour</span></div>
+        </div>
+      </div>
+      <div class="rc-btns"><button class="pill solid wide" id="rcShare">${ico('Upload')}partager</button><button class="ghost" id="rcClose">fermer</button></div>`;
+  }
+  return '';
+}
+function openRecap(mon = recapMonday()) {
+  const d = recapData(mon), slides = recapSlides(d), dlg = $('#dlgRecap');
+  rc = { d, slides, i: -1 };
+  $('#recapBody').innerHTML = `
+    <div class="rc-bars-top">${slides.map(() => '<i><b></b></i>').join('')}</div>
+    <button class="rc-x" id="rcX" aria-label="Fermer">${ico('Cross')}</button>
+    ${slides.map((k, i) => { const t = k === 'end' ? 0 : i % 3; return `<section class="rc-slide rc-${k} rc-t${t}" data-i="${i}" data-t="${t}">${recapSlideHTML(k, d)}</section>`; }).join('')}`;
+  if (recapReady() && mon === recapMonday()) { S.recapSeen = mon; save(); writeMeta({ recapSent: today() }); renderRecapBtn(); }
+  if (!dlg.open) dlg.showModal();
+  recapGo(0);
+}
+function recapGo(i) {
+  if (!rc) return;
+  if (i < 0) i = 0;
+  if (i >= rc.slides.length) return $('#dlgRecap').close();
+  rc.i = i;
+  const body = $('#recapBody');
+  body.dataset.t = body.querySelector(`.rc-slide[data-i="${i}"]`).dataset.t;   // couleur de la page : la barre du haut et la croix suivent
+  body.classList.remove('paused');
+  body.querySelectorAll('.rc-slide').forEach((s, j) => { s.classList.toggle('on', j === i); s.classList.toggle('past', j < i); });
+  body.querySelectorAll('.rc-bars-top i').forEach((b, j) => { b.className = j < i ? 'done' : j === i ? 'run' : ''; });
+  const bar = body.querySelectorAll('.rc-bars-top i')[i];
+  if (bar && i < rc.slides.length - 1) { void bar.offsetWidth; } else if (bar) bar.className = 'done';
+  // Les nombres comptent jusqu'à leur valeur
+  body.querySelectorAll(`.rc-slide[data-i="${i}"] .rc-num`).forEach(el => {
+    const to = Number(el.dataset.to) || 0, t0 = performance.now(), dur = calm.matches ? 0 : 900;
+    const step = now => { const p = dur ? Math.min(1, (now - t0) / dur) : 1; el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString('fr-FR'); if (p < 1 && rc) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  haptic('tick'); sfx(i === rc.slides.length - 1 ? 'achv' : 'pass', i);
+}
+function recapText() {
+  const d = rc.d;
+  return `ma semaine sur bearing (${weekLabel(d.mon)}) : ${d.total} ${plural(d.total, 'tâche', 'tâches')} · ${d.active}/7 jours actifs · série de ${d.streak} ${plural(d.streak, 'jour', 'jours')} · profil : ${d.persona[0]}`;
+}
+function bindRecap() {
+  const dlg = $('#dlgRecap'), body = $('#recapBody');
+  let down = 0, held = false, holdT;
+  body.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    down = performance.now(); held = false;
+    holdT = setTimeout(() => { held = true; body.classList.add('paused'); }, 220);   // appui long : pause
+  });
+  const release = () => { clearTimeout(holdT); if (held) body.classList.remove('paused'); };
+  body.addEventListener('pointerup', release);
+  body.addEventListener('pointercancel', release);
+  body.addEventListener('click', async e => {
+    if (e.target.closest('#rcX, #rcClose')) return dlg.close();
+    if (e.target.closest('#rcShare')) {
+      const text = recapText();
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('récap copié'); } } catch {}
+      return;
+    }
+    if (held || !rc) return;
+    if (e.target.closest('.rc-end')) return;                  // dernière page : seuls ses boutons agissent
+    recapGo(e.clientX < innerWidth * .3 ? rc.i - 1 : rc.i + 1);
+  });
+  // La barre du haut se remplit : à la fin, page suivante
+  body.addEventListener('animationend', e => { if (rc && e.target.matches('.rc-bars-top i.run b')) recapGo(rc.i + 1); });
+  dlg.addEventListener('keydown', e => {
+    if (!rc) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); recapGo(rc.i + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); recapGo(rc.i - 1); }
+  });
+  dlg.addEventListener('close', () => { rc = null; });
+  $('#recapBtn').addEventListener('click', () => { sfx('tab'); openRecap(); });
+}
+function renderRecapBtn() {
+  const mon = recapMonday(), fresh = recapReady() && S.recapSeen !== mon;
+  const b = $('#recapBtn');
+  b.classList.toggle('ready', fresh);
+  b.innerHTML = `<span class="cc-ico">${ico('Sparkles')}</span>
+    <span class="cc-txt"><b>${recapReady() ? 'ta semaine en bref' : 'ta semaine dernière'}</b><small>${weekLabel(mon)}</small></span>
+    ${fresh ? '<span class="cc-go">voir</span>' : ico('ChevronRight', 'rc-go')}`;
+}
+// Ouverture automatique : dimanche à partir de midi, une fois par semaine, si l'app est ouverte et que rien d'autre n'est affiché.
+const recapDue = () => recapReady() && S.tuto === 1 && S.recapSeen !== recapMonday() && Object.keys(S.log).length > 0;   // jamais rien coché : pas de récap
+function maybeRecap() {
+  if (!recapDue() || document.hidden || document.querySelector('dialog[open]')) return;
+  openRecap();
+}
+// Notification du dimanche midi (si les rappels sont activés et l'app en arrière-plan).
+let recapT;
+function scheduleRecap() {
+  clearTimeout(recapT);
+  const now = new Date(), at = new Date(now);
+  at.setDate(now.getDate() + ((7 - now.getDay()) % 7)); at.setHours(12, 0, 5, 0);
+  if (at <= now) at.setDate(at.getDate() + 7);
+  recapT = setTimeout(async () => {
+    renderRecapBtn();
+    if (document.hidden && notifOn()) {
+      const meta = await readMeta();
+      if (meta.recapSent !== today()) { await writeMeta({ recapSent: today() }); try { await showNotif({ title: 'ta semaine en bref est prête', body: 'tes chiffres de la semaine t’attendent dans bearing' }, 'recap'); } catch {} }
+    } else maybeRecap();
+    scheduleRecap();
+  }, Math.min(at - now, 2 ** 31 - 1));
+}
+
+let lateShown = isLate(), recapWas = recapReady();
 function checkNewDay() {
   renderHello();
+  if (recapReady() !== recapWas) { recapWas = recapReady(); renderRecapBtn(); }
+  maybeRecap();
   if (isLate() !== lateShown) { lateShown = isLate(); if (view === today()) renderList(); }   // 21 h : les flèches apparaissent
   const td = today();
   if (td === curDay) return;
@@ -2966,8 +3200,8 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest'].forEach(s => wireDialog($(s)));
-  bindStreakUp(); bindChest();
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
+  bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
