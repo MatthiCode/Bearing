@@ -1789,7 +1789,9 @@ function showStreakUp(prev, n) {
   body.className = 'sf';
   body.innerHTML = `
     <div class="sf-top">
-      <div class="sf-flame" id="sfFlame">${ico('Flame')}<i class="sf-core"></i></div>
+      <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
+        <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><i class="sf-core"></i>
+      </div></div>
       <div class="sf-ask">
         <p class="sf-hint">glisse vers le haut pour allumer ta série</p>
         <span class="sf-arrow">${ico('ChevronDown')}</span>
@@ -1810,44 +1812,65 @@ function showStreakUp(prev, n) {
   dlg.showModal();
   haptic('light');
 }
+// La flamme se remplit de lumière de bas en haut, au rythme du doigt (une image par frame, sans retard).
+let sfRaf = 0;
 function sfProgress(p) {
   if (!sf) return;
   sf.p = p;
-  $('#sfFlame').style.setProperty('--p', p.toFixed(3));
-  const step = Math.floor(p * 5);
+  if (!sfRaf) sfRaf = requestAnimationFrame(() => { sfRaf = 0; if (sf) $('#sfFlame').style.setProperty('--p', sf.p.toFixed(4)); });
+  const step = Math.floor(p * 6);
   if (step > sf.step) { haptic('tick'); sfx('charge', p); }
   sf.step = step;
 }
+// Allumage : la flamme finit de se remplir, s'embrase, puis remonte doucement pour laisser place au compteur.
 function sfLight() {
   if (!sf || sf.lit) return;
   sf.lit = true;
-  const body = $('#streakBody');
-  $('#sfFlame').style.setProperty('--p', 1);
-  body.classList.add('lit');
-  haptic('success'); sfx('streak');
+  const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
+  body.classList.remove('drag');
+  $('#sfFlame').style.setProperty('--p', 1);              // fin du remplissage (transition douce de --p)
   clearTimeout(streakT);
-  streakT = setTimeout(() => {                       // le chiffre bascule, la journée se coche
-    if (!$('#dlgStreak').open) return;
-    body.classList.add('go');
-    setTimeout(() => { haptic('rank'); if (sf && sf.got.length) { sfx('harvest'); } }, 500);
-  }, calm.matches ? 0 : 450);
+  streakT = setTimeout(() => {
+    if (!sf) return;
+    body.classList.add('lit');                             // embrasement
+    haptic('success'); sfx('streak');
+    streakT = setTimeout(() => {
+      if (!sf) return;
+      const y0 = fw.getBoundingClientRect().top;           // la flamme glisse vers sa nouvelle place (FLIP)
+      body.classList.add('show');
+      const dy = y0 - fw.getBoundingClientRect().top;
+      if (!fast && dy) {
+        fw.style.transition = 'none'; fw.style.transform = `translateY(${dy}px)`;
+        void fw.offsetWidth;
+        fw.style.transition = 'transform .7s cubic-bezier(.2, .8, .2, 1)'; fw.style.transform = '';
+      }
+      streakT = setTimeout(() => {                         // le chiffre bascule, la journée se coche
+        if (!sf) return;
+        body.classList.add('go');
+        setTimeout(() => { haptic('rank'); if (sf && sf.got.length) sfx('harvest'); }, 500);
+      }, fast ? 0 : 450);
+    }, fast ? 0 : 750);
+  }, fast ? 0 : 260);
 }
 function bindStreakUp() {
   const dlg = $('#dlgStreak'), body = $('#streakBody'), DIST = 150;
   body.addEventListener('pointerdown', e => {
     if (!sf || sf.lit) return;
     sf.y0 = e.clientY; sf.pid = e.pointerId;
+    body.classList.add('drag');                            // pendant le geste, la flamme suit le doigt sans transition
     try { body.setPointerCapture(e.pointerId); } catch {}
   });
   body.addEventListener('pointermove', e => {
     if (!sf || sf.lit || sf.y0 === null || e.pointerId !== sf.pid) return;
-    sfProgress(clamp((sf.y0 - e.clientY) / DIST, 0, 1));
+    const raw = clamp((sf.y0 - e.clientY) / DIST, 0, 1);
+    sfProgress(1 - (1 - raw) * (1 - raw) * .35 - (1 - raw) * .65);   // un peu plus vif au début du geste
     if (sf.p >= 1) { sf.y0 = null; sfLight(); }
   });
   const up = () => {
     if (!sf || sf.lit || sf.y0 === null) return;
     sf.y0 = null;
-    if (sf.p > .75) return sfLight();
+    body.classList.remove('drag');                         // relâché trop tôt : la lumière redescend doucement
+    if (sf.p > .7) return sfLight();
     if (sf.p < .05) { body.classList.remove('nudge'); void body.offsetWidth; body.classList.add('nudge'); }   // simple toucher : la flèche montre le geste
     sfProgress(0);
   };
@@ -1855,7 +1878,7 @@ function bindStreakUp() {
   body.addEventListener('pointercancel', up);
   dlg.addEventListener('keydown', e => { if (sf && !sf.lit && ['Enter', ' ', 'ArrowUp'].includes(e.key)) { e.preventDefault(); sfLight(); } });
   body.addEventListener('click', e => { if (e.target.closest('#streakOk')) dlg.close(); });
-  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'nudge'); if (sub === 'streakPage') renderStreakPage(); });
+  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); });
 }
 
 // ---- Page « série » (en touchant la série) : flamme, compteur, semaine, record, gels et paliers.

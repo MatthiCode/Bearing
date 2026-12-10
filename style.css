@@ -646,23 +646,42 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
   touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
 }
 .sf-top { flex: 1; width: 100%; max-width: 24rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-/* La flamme éteinte, avec une braise au cœur qui grossit à mesure qu'on glisse (--p de 0 à 1) */
+/* La flamme éteinte : un point de lumière brille au cœur dès l'ouverture. En glissant, la flamme se remplit de lumière
+   de bas en haut (--p de 0 à 1, propriété animable pour que tout reste fluide, même quand on relâche). */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+.sf-fw { position: relative; }
 .sf-flame {
-  --p: 0; position: relative; width: 8rem; height: 8rem; display: grid; place-items: center;
-  transform: translateY(calc(var(--p) * -1.2rem)) scale(calc(1 + var(--p) * .18)); transition: transform .35s var(--ease);
+  --p: 0; position: relative; width: 8.5rem; height: 8.5rem;
+  transform: translateY(calc(var(--p) * -1rem)) scale(calc(1 + var(--p) * .12));
+  transition: --p .55s cubic-bezier(.2, .8, .2, 1);
 }
-.sf-flame::before {   /* halo */
-  content: ""; position: absolute; inset: -5rem; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
-  opacity: calc(.25 + var(--p) * .75); transition: opacity .35s;
+.sf.drag .sf-flame { transition: none; }
+.sf-flame::before {   /* halo qui grandit avec la lumière */
+  content: ""; position: absolute; inset: -5.5rem; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+  opacity: calc(.18 + var(--p) * .82); transform: scale(calc(.75 + var(--p) * .35));
 }
-.sf-flame > svg { position: relative; width: 100%; height: 100%; color: #232325; transition: color .5s var(--ease), filter .5s; }
-.sf-core {
-  position: absolute; left: 50%; top: 66%; width: 2.2rem; height: 2.2rem; border-radius: 50%; transform: translate(-50%, -50%) scale(calc(.55 + var(--p) * .7));
-  background: radial-gradient(circle, #fff 0 32%, var(--accent) 60%, transparent 72%); box-shadow: 0 0 1.4rem color-mix(in srgb, var(--accent) 70%, transparent);
-  animation: sf-ember 1.8s ease-in-out infinite; transition: transform .35s var(--ease), opacity .4s;
+.sf-base, .sf-fill { position: absolute; inset: 0; display: block; }
+.sf-base svg, .sf-fill svg { width: 100%; height: 100%; display: block; }
+.sf-base svg { color: #1f1f21; }
+.sf-fill svg { color: var(--accent); }
+.sf-fill {   /* lumière qui monte, avec un bord doux */
+  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--p) * 112% - 12%), transparent calc(var(--p) * 112% + 2%));
+  mask-image: linear-gradient(to top, #000 calc(var(--p) * 112% - 12%), transparent calc(var(--p) * 112% + 2%));
+  filter: drop-shadow(0 0 calc(var(--p) * 1rem) color-mix(in srgb, var(--accent) 70%, transparent));
 }
-@keyframes sf-ember { 50% { filter: brightness(1.25); } }
+.sf-core {   /* le point de lumière : il brille dès le début, puis se fond dans la flamme pleine */
+  position: absolute; left: 50%; top: 68%; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(calc(1 + var(--p) * .9));
+  background: radial-gradient(circle, #fff 0 38%, color-mix(in srgb, var(--accent) 85%, #fff) 55%, transparent 72%);
+  box-shadow: 0 0 1.2rem .3rem color-mix(in srgb, var(--accent) 65%, transparent), 0 0 3rem 1rem color-mix(in srgb, var(--accent) 22%, transparent);
+  opacity: calc(1 - var(--p) * .35);
+  animation: sf-shine 1.7s ease-in-out infinite;
+}
+@keyframes sf-shine {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 1rem .2rem color-mix(in srgb, var(--accent) 55%, transparent), 0 0 2.4rem .6rem color-mix(in srgb, var(--accent) 18%, transparent); }
+  50% { filter: brightness(1.35); box-shadow: 0 0 1.6rem .5rem color-mix(in srgb, var(--accent) 80%, transparent), 0 0 4rem 1.4rem color-mix(in srgb, var(--accent) 30%, transparent); }
+}
 .sf-ask { margin-top: 2.4rem; display: flex; flex-direction: column; align-items: center; gap: .9rem; transition: opacity .3s, transform .3s; }
 .sf-hint { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
 .sf-arrow { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--soft); animation: sf-up 1.6s var(--ease) infinite; }
@@ -671,16 +690,24 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf.nudge .sf-arrow { animation: sf-nudge .6s var(--ease); }
 @keyframes sf-nudge { 30% { transform: translateY(-1.3rem) scale(1.1); color: var(--text); } }
 .sf-ok { width: 100%; max-width: 24rem; opacity: 0; pointer-events: none; transition: opacity .4s .9s; }
-/* Allumée : la flamme prend la couleur de l'app, l'invitation laisse place au compteur et à la semaine */
+/* Allumée : la flamme pleine s'embrase (petit éclat), le point de lumière s'efface, l'invitation disparaît en fondu */
 .sf.lit { touch-action: auto; }
-.sf.lit .sf-flame { --p: 1; transform: scale(.8); margin-top: -1rem; }
-.sf.lit .sf-flame > svg { color: var(--accent); filter: drop-shadow(0 0 1.2rem color-mix(in srgb, var(--accent) 60%, transparent)); animation: su-flame 1.6s ease-in-out .3s infinite; transform-origin: 50% 90%; }
-.sf.lit .sf-core { opacity: 0; }
-@keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.06, 1.1) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
-.sf.lit .sf-ask { display: none; }
+.sf.lit .sf-flame { --p: 1; }
+.sf.lit .sf-fill { -webkit-mask-image: none; mask-image: none; animation: sf-burst .7s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sf-burst { 35% { transform: scale(1.16); } }
+.sf.lit .sf-flame::before { animation: sf-flash .8s ease-out; }   /* éclat du halo à l'embrasement */
+@keyframes sf-flash { 30% { opacity: 1; transform: scale(1.35); filter: brightness(1.8); } }
+.sf.lit .sf-core { opacity: 0; transition: opacity .5s; }
+.sf.lit .sf-ask { opacity: 0; transform: translateY(.6rem); pointer-events: none; }
+/* Puis le compteur et la semaine arrivent ; la flamme, plus petite, continue de danser */
+.sf.show .sf-ask { display: none; }
+.sf.show .sf-flame { transform: scale(.78); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.sf.show .sf-fill svg { animation: su-flame 1.8s ease-in-out .4s infinite; transform-origin: 50% 90%; }
+@keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.05, 1.09) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
 .sf-done { display: none; width: 100%; flex-direction: column; align-items: center; }
-.sf.lit .sf-done { display: flex; animation: sf-in .4s var(--ease); }
-.sf.lit .sf-ok { opacity: 1; pointer-events: auto; }
+.sf.show .sf-done { display: flex; animation: sf-rise .6s cubic-bezier(.2, .8, .2, 1) .1s both; }
+@keyframes sf-rise { from { opacity: 0; transform: translateY(1.4rem); } }
+.sf.show .sf-ok { opacity: 1; pointer-events: auto; transition-delay: .5s; }
 .sf-count { height: 6rem; line-height: 6rem; }
 .su-roll { display: block; height: 6rem; overflow: hidden; }
 .su-roll b { display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); transition: transform .6s cubic-bezier(.5, -.3, .2, 1.4); font-variant-numeric: tabular-nums; }
@@ -711,7 +738,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-goal.won { border-color: var(--accent); }
 .sf-goal.won > svg { color: var(--accent); }
 .sf-goal.won small { color: var(--text); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .sf.lit .sf-flame > svg, .su-roll b, .sf-arrow, .sf-core { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sf.show .sf-fill svg, .sf.lit .sf-fill, .su-roll b, .sf-arrow, .sf-core { animation: none; transition: none; } }
 
 /* ---------- Page « série » ---------- */
 .sp-hero { display: flex; align-items: center; gap: 1.2rem; margin-top: 2rem; }
