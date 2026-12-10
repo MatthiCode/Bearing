@@ -1776,7 +1776,7 @@ function weekRow(anim) {
   const td = today(), mon = addDays(td, -((parse(td).getDay() + 6) % 7));
   return `<div class="wk">${DAY_L.map((l, i) => {
     const ds = addDays(mon, i), st = ds > td ? 'next' : S.log[ds] > 0 ? 'done' : S.frozen[ds] ? 'frz' : 'miss';
-    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}</i></div>`;
+    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}" style="--i:${i}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}</i></div>`;
   }).join('')}</div>`;
 }
 const nextGoal = n => GOALS.find(g => g.n > n);
@@ -1804,14 +1804,21 @@ function showStreakUp(prev, n) {
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : ng ? `<div class="sf-goal">${ico('Flame')}<span><b>prochain palier : ${ng.n} jours</b><small>encore ${ng.n - n} ${plural(ng.n - n, 'jour', 'jours')} · +${coinTxt(ng.c)}</small></span></div>` : '';
+  // Particules : étincelles à l'embrasement, braises qui montent ensuite, confettis pour un palier.
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const sparks = Array.from({ length: 18 }, (_, i) => `<i class="${i % 3 ? '' : 'star'}" style="--a:${(i * 20 + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(5, 9.5).toFixed(1)}rem;--s:${rnd(.25, .6).toFixed(2)}rem;--t:${rnd(0, .12).toFixed(2)}s"></i>`).join('');
+  const embers = Array.from({ length: 9 }, (_, i) => `<i style="--x:${rnd(-2.6, 2.6).toFixed(1)}rem;--dx:${rnd(-2, 2).toFixed(1)}rem;--du:${rnd(1.8, 3).toFixed(1)}s;--t:${(i * .33).toFixed(2)}s;--s:${rnd(.2, .4).toFixed(2)}rem"></i>`).join('');
+  const confetti = milestone ? `<div class="sf-confetti" aria-hidden="true">${Array.from({ length: 46 }, (_, i) => `<i class="c${i % 4}" style="--x:${rnd(0, 100).toFixed(1)}%;--r:${rnd(-540, 540).toFixed(0)}deg;--dx:${rnd(-4, 4).toFixed(1)}rem;--du:${rnd(2.2, 3.6).toFixed(2)}s;--t:${rnd(0, .7).toFixed(2)}s;--w:${rnd(.35, .7).toFixed(2)}rem"></i>`).join('')}</div>` : '';
   const body = $('#streakBody');
   body.className = 'sf';
   body.innerHTML = `
     <div class="sf-top">
       <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
-        <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><i class="sf-core"></i>
+        <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><span class="sf-inner">${ico('Flame')}</span><i class="sf-core"></i>
+        <i class="sf-ring"></i><i class="sf-ring two"></i>
+        <span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
       </div>
-      <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div></div>
+      <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span>${n > prev ? `<em class="sf-plus">+${n - prev}</em>` : ''}</div></div>
       <div class="sf-ask">
         <p class="sf-hint">glisse vers le haut pour allumer ta série</p>
         <span class="sf-arrow">${ico('ChevronDown')}</span>
@@ -1823,7 +1830,7 @@ function showStreakUp(prev, n) {
         ${goal}
       </div>
     </div>
-    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>`;
+    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${confetti}`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
