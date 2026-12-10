@@ -976,6 +976,16 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 }
 .ch.hit .cl { animation: ch-lid .38s ease-out; }
 @keyframes ch-lid { 30% { transform: rotateX(calc(var(--k) * 22deg)); } }
+/* Montée de rareté : éclair, anneau de lumière, le coffre jaillit dans sa nouvelle matière, la pastille saute */
+.ch.up .chest { animation: ch-up .65s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes ch-up { 0% { transform: scale(.6) rotateY(-50deg); } 55% { transform: scale(1.14) rotateY(8deg); } 100% { transform: none; } }
+.ch.up .ch-rar { animation: rar-pop .6s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes rar-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.25); } }
+.ch.up .ch-stage::before { content: ""; position: absolute; left: 50%; top: 50%; width: 5rem; height: 5rem; margin: -2.5rem; border-radius: 50%; border: .3rem solid var(--glow); box-shadow: 0 0 1.5rem var(--glow); pointer-events: none; opacity: 0; animation: ch-ring .8s ease-out; }
+@keyframes ch-ring { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(4.5); } }
+.ch.up:not(.open) .ch-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: var(--glow); pointer-events: none; animation: ch-flash .5s ease-out forwards; }
+.ch.up .ch-hint { animation: rar-pop .5s cubic-bezier(.2, 1.8, .4, 1); color: var(--glow); }
+.ch.commun.up .ch-hint { color: var(--text); }
 .ch.shake .ch-bob, .ch.shake .ch-tilt { animation: none; }
 .ch.shake .chest { animation: ch-shake .3s ease-in-out; }
 @keyframes ch-shake {
@@ -1013,7 +1023,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-btns .ghost { justify-self: center; animation: sf-in .4s .5s both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.hit .chest, .ch.hit .cl, .ch-aura, .ch.epique .cb .fr::after, .ch.epique .cb .lock::before, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.hit .chest, .ch.hit .cl, .ch.up .chest, .ch.up .ch-rar, .ch.up .ch-stage::before, .ch.up .ch-hint, .ch-aura, .ch.epique .cb .fr::after, .ch.epique .cb .lock::before, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
   .cl { transition: none; }
 }
 

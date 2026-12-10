@@ -19,7 +19,9 @@ const CHEST = {
   rare: { name: 'rare', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
   epique: { name: 'épique', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
 };
-const CHEST_TAPS = { commun: 3, rare: 4, epique: 5 };   // touchers pour ouvrir
+// Tout coffre commence commun. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
+// il a une chance de monter d'un cran (commun → rare → épique).
+const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
 const CHEST_PRICE = 90, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
@@ -1789,7 +1791,7 @@ function goalsReady() {
 function reachGoals(n) {
   goalsReady();
   const got = GOALS.filter(g => n >= g.n && !S.goals[g.n]);
-  got.forEach(g => { S.goals[g.n] = today(); S.coins += g.c; if (giveChest(g.n >= 30 ? 'epique' : 'rare')) chestAuto = true; });
+  got.forEach(g => { S.goals[g.n] = today(); S.coins += g.c; if (giveChest()) chestAuto = true; });
   if (got.length) { save(); renderCoins(); renderChest(); }
   return got;
 }
@@ -1800,7 +1802,7 @@ function showStreakUp(prev, n) {
     : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
   const ng = nextGoal(n);
   const goal = got.length
-    ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : `coffre ${CHEST[got[0].n >= 30 ? 'epique' : 'rare'].name}`}</small></span></div>`
+    ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : ng ? `<div class="sf-goal">${ico('Flame')}<span><b>prochain palier : ${ng.n} jours</b><small>encore ${ng.n - n} ${plural(ng.n - n, 'jour', 'jours')} · +${coinTxt(ng.c)}</small></span></div>` : '';
   const body = $('#streakBody');
   body.className = 'sf';
@@ -1924,10 +1926,9 @@ function tickBoost() {
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
 const chestIco = (cls = '') => `<svg class="chest-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10V8.5A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5V10"/><rect x="3" y="10" width="18" height="10" rx="2.2"/><path d="M8 4.5V20M16 4.5V20"/><rect x="10" y="8.5" width="4" height="5" rx="1" fill="currentColor"/></svg>`;
 let chestAuto = false, ch = null, chT = [];
-const rollRarity = () => { const r = Math.random(); return r < .07 ? 'epique' : r < .32 ? 'rare' : 'commun'; };
-function giveChest(rar) {
+function giveChest() {
   if (S.chests.length >= CHEST_MAX) return false;
-  S.chests.push(rar); return true;
+  S.chests.push('commun'); return true;
 }
 // Coffre de la journée : une fois par jour, quand toutes les tâches du jour sont cochées.
 function dayChest(ds) {
@@ -1935,7 +1936,7 @@ function dayChest(ds) {
   const items = S.tasks.filter(t => occursOn(t, ds));
   if (!items.length || !items.every(t => t.done[ds])) return false;
   S.chestDay = ds;
-  if (!giveChest(rollRarity())) return false;
+  if (!giveChest()) return false;
   chestAuto = true; save(); renderChest();
   return true;
 }
@@ -1952,7 +1953,7 @@ function renderChest() {
   b.classList.toggle('ready', n > 0);
   b.innerHTML = n ? `
     <span class="cc-ico">${chestIco()}${n > 1 ? `<em>${n}</em>` : ''}</span>
-    <span class="cc-txt"><b>${n > 1 ? `${n} coffres à ouvrir` : `coffre ${CHEST[S.chests[0]].name} à ouvrir`}</b><small>pièces, gels, xp ou boost ×2</small></span>
+    <span class="cc-txt"><b>${n > 1 ? `${n} coffres à ouvrir` : 'un coffre à ouvrir'}</b><small>touche-le pour le faire monter en rareté</small></span>
     <span class="cc-go">ouvrir</span>` : `
     <span class="cc-ico">${chestIco()}</span>
     <span class="cc-txt"><b>coffre du jour</b><small>${S.chestDay === today() ? 'récupéré · reviens demain' : 'termine toutes tes tâches du jour'}</small></span>`;
@@ -1990,14 +1991,14 @@ function lootHTML(l, i) {
 
 function openChest() {
   if (!S.chests.length) return;
-  const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');
+  const rar = 'commun', body = $('#chestBody'), dlg = $('#dlgChest');   // toujours commun au départ
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
   const face = cls => `<i class="${cls}"></i>`;
   const sparks = Array.from({ length: 10 }, (_, i) => `<i class="ch-sp" style="--a:${i * 36 + 12}deg;--r:${7 + (i % 3) * 1.6}rem;--t:${(i * .37) % 2}s"></i>`).join('');
   body.innerHTML = `
     <div class="ch-top">
-      <span class="ch-rar">${CHEST[rar].name}</span>
+      <span class="ch-rar" id="chRar">${CHEST[rar].name}</span>
       <p class="ch-sub">${S.chests.length > 1 ? `${S.chests.length} coffres à ouvrir` : 'coffre à ouvrir'}</p>
     </div>
     <div class="ch-stage" id="chStage" role="button" tabindex="0" aria-label="Ouvrir le coffre">
@@ -2009,10 +2010,10 @@ function openChest() {
       <i class="ch-beam"></i><i class="ch-shadow"></i>
     </div>
     <p class="ch-hint" id="chHint">touche pour ouvrir</p>
-    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS[rar])}</div>
+    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS)}</div>
     <div class="ch-loot" id="chLoot"></div>
     <div class="ch-btns" id="chBtns"></div>`;
-  ch = { rar, open: false, taps: 0, need: CHEST_TAPS[rar], rank: rankIndex(S.xp) };
+  ch = { rar, open: false, taps: 0, need: CHEST_TAPS, rank: rankIndex(S.xp) };
   body.style.setProperty('--k', 0);
   if (!dlg.open) dlg.showModal();
   haptic('light');
@@ -2027,10 +2028,21 @@ function tapChest() {
   body.style.setProperty('--k', k.toFixed(3));
   body.querySelectorAll('.ch-dots i').forEach((d, i) => d.classList.toggle('on', i < ch.taps));
   if (ch.taps >= ch.need) return crackChest();
-  const left = ch.need - ch.taps;
-  $('#chHint').textContent = left === 1 ? 'encore une fois !' : `continue · encore ${left}`;
-  body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
+  const left = ch.need - ch.taps, more = left === 1 ? 'encore une fois !' : `encore ${left}`;
+  if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) return upgradeChest(more);
+  $('#chHint').textContent = left === 1 ? more : `continue · ${more}`;
+  body.classList.remove('hit', 'up'); void body.offsetWidth; body.classList.add('hit');
   haptic(k > .5 ? 'medium' : 'light'); sfx('knock', ch.taps - 1);
+}
+// Le coffre monte d'un cran : éclair, il change de matière et grandit, la pastille de rareté saute.
+function upgradeChest(more) {
+  const body = $('#chestBody');
+  ch.rar = CHEST_NEXT[ch.rar];
+  body.classList.remove('hit', 'up', 'commun', 'rare', 'epique'); void body.offsetWidth;
+  body.classList.add(ch.rar, 'up');
+  $('#chRar').textContent = CHEST[ch.rar].name;
+  $('#chHint').textContent = `coffre ${CHEST[ch.rar].name} ! · ${more}`;
+  haptic('success'); sfx('up', ch.rar === 'epique');
 }
 function crackChest() {
   if (!ch || ch.open) return;
@@ -2697,7 +2709,7 @@ function renderShop() {
       </div>
       <div class="shop-item">
         <i class="si-ico box">${chestIco()}</i>
-        <div class="si-txt"><b>coffre mystère</b><small>commun, rare ou épique · pièces, gel, xp ou boost</small></div>
+        <div class="si-txt"><b>coffre mystère</b><small>commence commun, peut devenir rare ou épique à chaque toucher</small></div>
         ${S.chests.length >= CHEST_MAX ? '<span class="si-tag">au max</span>' : price(CHEST_PRICE, 'data-buy="chest"')}
       </div>
     </div>
@@ -2732,7 +2744,7 @@ function bindShop() {
       confirmBuy(`un boost d'xp ×2 · ${fmtLeft(BOOST_MIN * 60000)}`, BOOST_PRICE, ico('Bolt', 'ico-big'), () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
     } else if (e.target.closest('[data-buy="chest"]')) {
       if (S.chests.length >= CHEST_MAX) return;
-      confirmBuy('un coffre mystère', CHEST_PRICE, chestIco('ico-big'), () => { giveChest(rollRarity()); setTimeout(openChest, calm.matches ? 0 : 350); });
+      confirmBuy('un coffre mystère', CHEST_PRICE, chestIco('ico-big'), () => { giveChest(); setTimeout(openChest, calm.matches ? 0 : 350); });
     } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
