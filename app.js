@@ -12,6 +12,8 @@ const XP_TASK = 20, XP_SUB = 5;
 // Pièces : gagnées seulement en ouvrant l'app chaque jour (10, puis +2 par jour d'affilée, jusqu'à 30).
 // Le code promo PROMO débloque tout ce qui est payant.
 const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
+// Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
+const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
@@ -191,6 +193,7 @@ const fresh = () => ({
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
   read: {},                                         // fiches de conseils lues : id → date
+  goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '' },
@@ -264,6 +267,8 @@ function sanitize(o) {
   s.promoFz = clamp(Math.round(Number(o.promoFz) || 0), 0, FREEZE_MAX);   // gels achetés avant le code promo (rendus s'il est désactivé)
   s.freezes = clamp(Math.round(Number(o.freezes) || 0), 0, FREEZE_MAX);
   if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
+  if (o.goals && typeof o.goals === 'object') GOALS.forEach(g => { const v = o.goals[g.n]; if (isDate(v) || v === '-') s.goals[g.n] = v; });
+  else if (o.log) s.goals = null;                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
   s.shop = (Array.isArray(o.shop) ? o.shop : []).filter(x => x && typeof x.title === 'string' && x.title.trim())
     .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
@@ -668,7 +673,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -1745,31 +1750,141 @@ function showRankUp(i) {
   haptic('rank'); sfx('rank');
 }
 
-// ---- Série +1
-let streakT;
+// ---- Série : façon « allume ta flamme ». La journée s'allume → plein écran : on glisse vers le haut pour allumer
+// la flamme, puis le compteur passe de n-1 à n, la semaine se coche, et un palier atteint rapporte ses pièces.
+const DAY_L = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+function weekRow(anim) {
+  const td = today(), mon = addDays(td, -((parse(td).getDay() + 6) % 7));
+  return `<div class="wk">${DAY_L.map((l, i) => {
+    const ds = addDays(mon, i), st = ds > td ? 'next' : S.log[ds] > 0 ? 'done' : S.frozen[ds] ? 'frz' : 'miss';
+    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}</i></div>`;
+  }).join('')}</div>`;
+}
+const nextGoal = n => GOALS.find(g => g.n > n);
+// Sauvegarde d'avant les paliers (ou importée) : ceux déjà franchis sont marqués, sans pièces.
+function goalsReady() {
+  if (S.goals) return;
+  S.goals = {}; const best = bestStreak();
+  GOALS.forEach(g => { if (best >= g.n) S.goals[g.n] = '-'; });
+  save();
+}
+// Paliers atteints par la série en cours : pièces versées une seule fois.
+function reachGoals(n) {
+  goalsReady();
+  const got = GOALS.filter(g => n >= g.n && !S.goals[g.n]);
+  got.forEach(g => { S.goals[g.n] = today(); S.coins += g.c; });
+  if (got.length) { save(); renderCoins(); }
+  return got;
+}
+let streakT, sf = null;
 function showStreakUp(prev, n) {
-  const milestone = R.MILESTONES.includes(n);
-  const msg = milestone ? R.cheer('streak', { name: S.profile.name, n }, n)
+  const got = reachGoals(n), milestone = R.MILESTONES.includes(n) || got.length;
+  const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
+  const ng = nextGoal(n);
+  const goal = got.length
+    ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))}</small></span></div>`
+    : ng ? `<div class="sf-goal">${ico('Flame')}<span><b>prochain palier : ${ng.n} jours</b><small>encore ${ng.n - n} ${plural(ng.n - n, 'jour', 'jours')} · +${coinTxt(ng.c)}</small></span></div>` : '';
   const body = $('#streakBody');
+  body.className = 'sf';
   body.innerHTML = `
-    <div class="su-flame">${ico('Flame')}</div>
-    <div class="su-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span><i class="su-plus">+1</i></div>
-    <p class="su-label">${plural(n, 'jour de série', 'jours de série')}</p>
-    <p class="su-msg">${esc(msg)}</p>
-    <button class="primary" id="streakOk">continuer</button>`;
+    <div class="sf-top">
+      <div class="sf-flame" id="sfFlame">${ico('Flame')}<i class="sf-core"></i></div>
+      <div class="sf-ask">
+        <p class="sf-hint">glisse vers le haut pour allumer ta série</p>
+        <span class="sf-arrow">${ico('ChevronDown')}</span>
+      </div>
+      <div class="sf-done">
+        <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
+        <p class="sf-label">${plural(n, 'jour de série', 'jours de série')} !</p>
+        ${weekRow(true)}
+        <p class="sf-msg">${esc(msg)}</p>
+        ${goal}
+      </div>
+    </div>
+    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
-  dlg.classList.toggle('milestone', milestone);
+  dlg.classList.toggle('milestone', !!milestone);
+  sf = { p: 0, y0: null, step: 0, got };
   dlg.showModal();
-  haptic('success');
-  clearTimeout(streakT);
-  streakT = setTimeout(() => {                      // le chiffre bascule, puis étincelles autour du compteur
-    if (!dlg.open) return;
-    body.classList.add('go');
-    setTimeout(() => { haptic('rank'); sfx('streak'); }, 450);
-  }, 650);
+  haptic('light');
 }
+function sfProgress(p) {
+  if (!sf) return;
+  sf.p = p;
+  $('#sfFlame').style.setProperty('--p', p.toFixed(3));
+  const step = Math.floor(p * 5);
+  if (step > sf.step) { haptic('tick'); sfx('charge', p); }
+  sf.step = step;
+}
+function sfLight() {
+  if (!sf || sf.lit) return;
+  sf.lit = true;
+  const body = $('#streakBody');
+  $('#sfFlame').style.setProperty('--p', 1);
+  body.classList.add('lit');
+  haptic('success'); sfx('streak');
+  clearTimeout(streakT);
+  streakT = setTimeout(() => {                       // le chiffre bascule, la journée se coche
+    if (!$('#dlgStreak').open) return;
+    body.classList.add('go');
+    setTimeout(() => { haptic('rank'); if (sf && sf.got.length) { sfx('harvest'); } }, 500);
+  }, calm.matches ? 0 : 450);
+}
+function bindStreakUp() {
+  const dlg = $('#dlgStreak'), body = $('#streakBody'), DIST = 150;
+  body.addEventListener('pointerdown', e => {
+    if (!sf || sf.lit) return;
+    sf.y0 = e.clientY; sf.pid = e.pointerId;
+    try { body.setPointerCapture(e.pointerId); } catch {}
+  });
+  body.addEventListener('pointermove', e => {
+    if (!sf || sf.lit || sf.y0 === null || e.pointerId !== sf.pid) return;
+    sfProgress(clamp((sf.y0 - e.clientY) / DIST, 0, 1));
+    if (sf.p >= 1) { sf.y0 = null; sfLight(); }
+  });
+  const up = () => {
+    if (!sf || sf.lit || sf.y0 === null) return;
+    sf.y0 = null;
+    if (sf.p > .75) return sfLight();
+    if (sf.p < .05) { body.classList.remove('nudge'); void body.offsetWidth; body.classList.add('nudge'); }   // simple toucher : la flèche montre le geste
+    sfProgress(0);
+  };
+  body.addEventListener('pointerup', up);
+  body.addEventListener('pointercancel', up);
+  dlg.addEventListener('keydown', e => { if (sf && !sf.lit && ['Enter', ' ', 'ArrowUp'].includes(e.key)) { e.preventDefault(); sfLight(); } });
+  body.addEventListener('click', e => { if (e.target.closest('#streakOk')) dlg.close(); });
+  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'nudge'); if (sub === 'streakPage') renderStreakPage(); });
+}
+
+// ---- Page « série » (en touchant la série) : flamme, compteur, semaine, record, gels et paliers.
+function renderStreakPage() {
+  goalsReady();
+  const cur = currentStreak(), lit = S.log[today()] > 0 && cur > 0, ng = nextGoal(cur);
+  const msg = lit ? 'ta flamme est allumée aujourd’hui.' : cur ? 'coche une tâche aujourd’hui pour garder ta série.' : 'coche une tâche pour allumer ta flamme.';
+  $('#streakPageBody').innerHTML = `
+    <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
+    <div class="sp-hero ${lit ? 'lit' : ''}">
+      <div class="sp-flame">${ico('Flame')}</div>
+      <div class="sp-num"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
+    </div>
+    <p class="sp-msg">${msg}</p>
+    <div class="sp-card">${weekRow(false)}</div>
+    <div class="sp-facts">
+      <span><b>${bestStreak()}</b> ${plural(bestStreak(), 'jour', 'jours')} de record</span>
+      <span>${ico('Snow')}<b>${S.premium ? '∞' : S.freezes}</b> ${plural(S.premium ? 2 : S.freezes, 'gel', 'gels')} de série</span>
+    </div>
+    <h2 class="rub-title">paliers de série</h2>
+    <div class="sp-goals">${GOALS.map(g => {
+      const done = !!S.goals[g.n], now = !done && ng && g.n === ng.n;
+      return `<div class="sp-goal ${done ? 'done' : ''} ${now ? 'now' : ''}">
+        <b>${g.n} jours</b>
+        <span>${done ? `${ico('Check')}${S.goals[g.n] === '-' ? 'déjà franchi' : 'atteint'}` : now ? `encore ${g.n - cur} ${plural(g.n - cur, 'jour', 'jours')} · <em>${ico('Coin')}+${g.c}</em>` : `<em>${ico('Coin')}+${g.c}</em>`}</span>
+      </div>`;
+    }).join('')}</div>`;
+}
+function openStreakPage() { renderStreakPage(); openSub('streakPage'); }
 
 /* ============================== Succès ============================== */
 // Heure de la dernière action : « aube » et « veilleur » en dépendent.
@@ -2128,8 +2243,8 @@ const STEPS = [
     done: () => !isOpen('dlgProfile') },
   { ch: 'progrès', pg: '*', sel: () => '#fabStats', t: 'ouvre tes progrès', s: 'le chiffre, c’est ta série en cours',
     skip: () => wide.matches, done: () => tab === 'panel' },
-  { ch: 'progrès', pg: 'panel', sel: () => '#statStreak', t: 'ta série : touche-la', s: 'chaque jour avec au moins une tâche cochée l’allonge',
-    done: () => isOpen('dlgStreak') },
+  { ch: 'progrès', pg: 'panel', sel: () => '#statStreak', t: 'ta série : touche-la', s: 'chaque jour avec au moins une tâche cochée l’allonge. des paliers rapportent des pièces',
+    done: () => sub === 'streakPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#rank', t: 'ton rang : touche-le', s: 'l’xp que tu récoltes te fait monter de rang',
     done: () => isOpen('dlgRanks') },
   { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${ACH.length} à débloquer, touche pour les voir`,
@@ -2556,13 +2671,8 @@ function bindNav() {
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
   bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
-  const replayStreak = () => {
-    const cur = currentStreak();
-    if (!(S.log[today()] > 0)) { nope(cur ? 'coche une tâche aujourd’hui pour faire grimper ta série' : 'coche une tâche pour allumer la flamme', $('#statStreak')); return; }
-    showStreakUp(cur - 1, cur);
-  };
-  $('#statStreak').onclick = replayStreak;
-  $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); replayStreak(); } };
+  $('#statStreak').onclick = openStreakPage;
+  $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStreakPage(); } };
   document.querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); haptic('tick'); }; });
   wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); });
   addEventListener('resize', () => placePill(true));
@@ -2601,8 +2711,8 @@ function init() {
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
   ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak'].forEach(s => wireDialog($(s)));
-  $('#streakBody').addEventListener('click', e => { if (e.target.closest('#streakOk')) $('#dlgStreak').close(); });
-  $('#dlgStreak').addEventListener('close', () => $('#streakBody').classList.remove('go'));
+  bindStreakUp();
+  goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
   $('#askBody').addEventListener('click', async e => {
     if (e.target.closest('#askNo') || e.target.closest('#installOk')) $('#dlgAsk').close();

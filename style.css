@@ -635,23 +635,109 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 
 .pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
 
-/* Popup « série +1 » : la flamme s'allume, le chiffre bascule de n-1 à n, un +1 s'envole. */
-.streak-up .pop-body { gap: .35rem; padding-top: 2.2rem; }
-.su-flame { width: 4.6rem; height: 4.6rem; display: grid; place-items: center; }
-.su-flame svg { width: 100%; height: 100%; color: #2c2c2e; transition: all .5s var(--ease); }
-.go .su-flame svg { color: #fff; filter: drop-shadow(0 0 .9rem rgba(255, 255, 255, .55)); animation: su-flame 1.6s ease-in-out .2s infinite; transform-origin: 50% 90%; }
+/* ---------- Série : plein écran « glisse vers le haut pour allumer ta flamme » ---------- */
+dialog.streak-full { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: var(--bg); }
+dialog.streak-full::backdrop { background: var(--bg); }
+dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
+@keyframes sf-in { from { opacity: 0; } }
+.sf {
+  position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: max(env(safe-area-inset-top), 2rem) 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); text-align: center;
+  touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
+}
+.sf-top { flex: 1; width: 100%; max-width: 24rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* La flamme éteinte, avec une braise au cœur qui grossit à mesure qu'on glisse (--p de 0 à 1) */
+.sf-flame {
+  --p: 0; position: relative; width: 8rem; height: 8rem; display: grid; place-items: center;
+  transform: translateY(calc(var(--p) * -1.2rem)) scale(calc(1 + var(--p) * .18)); transition: transform .35s var(--ease);
+}
+.sf-flame::before {   /* halo */
+  content: ""; position: absolute; inset: -5rem; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+  opacity: calc(.25 + var(--p) * .75); transition: opacity .35s;
+}
+.sf-flame > svg { position: relative; width: 100%; height: 100%; color: #232325; transition: color .5s var(--ease), filter .5s; }
+.sf-core {
+  position: absolute; left: 50%; top: 66%; width: 2.2rem; height: 2.2rem; border-radius: 50%; transform: translate(-50%, -50%) scale(calc(.55 + var(--p) * .7));
+  background: radial-gradient(circle, #fff 0 32%, var(--accent) 60%, transparent 72%); box-shadow: 0 0 1.4rem color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: sf-ember 1.8s ease-in-out infinite; transition: transform .35s var(--ease), opacity .4s;
+}
+@keyframes sf-ember { 50% { filter: brightness(1.25); } }
+.sf-ask { margin-top: 2.4rem; display: flex; flex-direction: column; align-items: center; gap: .9rem; transition: opacity .3s, transform .3s; }
+.sf-hint { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.sf-arrow { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--soft); animation: sf-up 1.6s var(--ease) infinite; }
+.sf-arrow svg { width: 1.1rem; height: 1.1rem; transform: rotate(180deg); }
+@keyframes sf-up { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-.7rem); } }
+.sf.nudge .sf-arrow { animation: sf-nudge .6s var(--ease); }
+@keyframes sf-nudge { 30% { transform: translateY(-1.3rem) scale(1.1); color: var(--text); } }
+.sf-ok { width: 100%; max-width: 24rem; opacity: 0; pointer-events: none; transition: opacity .4s .9s; }
+/* Allumée : la flamme prend la couleur de l'app, l'invitation laisse place au compteur et à la semaine */
+.sf.lit { touch-action: auto; }
+.sf.lit .sf-flame { --p: 1; transform: scale(.8); margin-top: -1rem; }
+.sf.lit .sf-flame > svg { color: var(--accent); filter: drop-shadow(0 0 1.2rem color-mix(in srgb, var(--accent) 60%, transparent)); animation: su-flame 1.6s ease-in-out .3s infinite; transform-origin: 50% 90%; }
+.sf.lit .sf-core { opacity: 0; }
 @keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.06, 1.1) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
-.su-count { position: relative; height: 4.2rem; line-height: 4.2rem; }
-.su-roll { display: block; height: 4.2rem; overflow: hidden; }
-.su-roll b { display: block; font-size: 3.8rem; font-weight: 700; letter-spacing: -.04em; transition: transform .6s cubic-bezier(.5, -.3, .2, 1.4); font-variant-numeric: tabular-nums; }
+.sf.lit .sf-ask { display: none; }
+.sf-done { display: none; width: 100%; flex-direction: column; align-items: center; }
+.sf.lit .sf-done { display: flex; animation: sf-in .4s var(--ease); }
+.sf.lit .sf-ok { opacity: 1; pointer-events: auto; }
+.sf-count { height: 6rem; line-height: 6rem; }
+.su-roll { display: block; height: 6rem; overflow: hidden; }
+.su-roll b { display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); transition: transform .6s cubic-bezier(.5, -.3, .2, 1.4); font-variant-numeric: tabular-nums; }
 .go .su-roll b { transform: translateY(-100%); }
-.su-plus { position: absolute; right: -1.8rem; top: .2rem; font-style: normal; font-weight: 500; font-size: 1.1rem; opacity: 0; }
-.go .su-plus { animation: su-plus 1.3s var(--ease) .15s forwards; }
-@keyframes su-plus { 0% { opacity: 0; transform: translateY(1rem) scale(.6); } 25% { opacity: 1; transform: translateY(0) scale(1.15); } 70% { opacity: 1; transform: translateY(-.6rem) scale(1); } 100% { opacity: 0; transform: translateY(-1.8rem); } }
-.su-label { font-size: .95rem; color: var(--soft) !important; }
-.su-msg { font-size: .88rem; max-width: 15rem; }
-.streak-up.milestone .pop-body { box-shadow: 0 0 5rem rgba(255, 255, 255, .25); }
-@media (prefers-reduced-motion: reduce) { .go .su-flame svg, .su-roll b, .go .su-plus { animation: none; transition: none; } }
+.sf-label { margin: .4rem 0 0; font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+.sf-msg { margin: 1.2rem 0 0; max-width: 18rem; font-size: .9rem; color: var(--muted); line-height: 1.5; }
+/* Semaine : un rond par jour, coché quand une tâche a été faite */
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: .35rem; width: 100%; max-width: 21rem; margin-top: 1.8rem; }
+.wk-d { display: flex; flex-direction: column; align-items: center; gap: .45rem; }
+.wk-d span { font-size: .75rem; font-weight: 600; color: var(--muted); }
+.wk-d.today span { color: var(--accent); }
+.wk-d i { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--on-accent); }
+.wk-d i svg { width: 1rem; height: 1rem; }
+.wk-d.done i { background: var(--accent); }
+.wk-d.frz i { background: #1d2a33; color: #8fc3e0; }
+.wk-d.next i { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.wk-d.pop i { background: var(--surface-2); }
+.wk-d.pop i svg { opacity: 0; }
+.go .wk-d.pop i { background: var(--accent); animation: wk-pop .5s var(--ease) .35s both; }
+.go .wk-d.pop i svg { opacity: 1; transition: opacity .2s .5s; }
+@keyframes wk-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } }
+/* Palier : atteint (pièces gagnées) ou prochain */
+.sf-goal { display: flex; align-items: center; gap: .8rem; width: 100%; max-width: 21rem; margin-top: 1.6rem; padding: .85rem 1rem; text-align: left; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); }
+.sf-goal > svg { width: 1.3rem; height: 1.3rem; flex: none; color: var(--soft); }
+.sf-goal span { display: flex; flex-direction: column; gap: .1rem; }
+.sf-goal b { font-size: .95rem; font-weight: 600; }
+.sf-goal small { font-size: .8rem; color: var(--muted); }
+.sf-goal.won { border-color: var(--accent); }
+.sf-goal.won > svg { color: var(--accent); }
+.sf-goal.won small { color: var(--text); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sf.lit .sf-flame > svg, .su-roll b, .sf-arrow, .sf-core { animation: none; transition: none; } }
+
+/* ---------- Page « série » ---------- */
+.sp-hero { display: flex; align-items: center; gap: 1.2rem; margin-top: 2rem; }
+.sp-flame { width: 4.6rem; height: 4.6rem; flex: none; display: grid; place-items: center; }
+.sp-flame svg { width: 100%; height: 100%; color: #2c2c2e; }
+.sp-hero.lit .sp-flame svg { color: var(--accent); filter: drop-shadow(0 0 .9rem color-mix(in srgb, var(--accent) 55%, transparent)); }
+.sp-num { display: flex; flex-direction: column; }
+.sp-num b { font-size: 4rem; font-weight: 700; letter-spacing: -.05em; line-height: .95; font-variant-numeric: tabular-nums; }
+.sp-hero.lit .sp-num b { color: var(--accent); }
+.sp-num span { font-size: 1rem; font-weight: 600; color: var(--soft); }
+.sp-msg { margin: 1rem 0 0; font-size: .9rem; color: var(--muted); }
+.sp-card { margin-top: 1.2rem; padding: 1.1rem .8rem 1.2rem; border-radius: 1.3rem; background: var(--surface); border: 1px solid var(--line); }
+.sp-card .wk { margin: 0 auto; }
+.sp-facts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+.sp-facts span { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .8rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .8rem; color: var(--soft); }
+.sp-facts b { color: var(--text); font-weight: 600; }
+.sp-facts svg { width: .95rem; height: .95rem; color: #8fc3e0; }
+.sp-goals { display: grid; gap: .55rem; }
+.sp-goal { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.05rem 1.15rem; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); }
+.sp-goal b { font-size: 1.05rem; font-weight: 700; }
+.sp-goal span { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.sp-goal em { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; font-weight: 600; color: var(--text); }
+.sp-goal svg { width: .95rem; height: .95rem; }
+.sp-goal.now { border-color: var(--accent); }
+.sp-goal.done { opacity: .55; }
+.sp-goal.done span { color: var(--text); }
 
 /* Invitation « ajoute bearing à ton écran d'accueil » */
 .pop-body .ico-big { width: 1.8rem; height: 1.8rem; color: #fff; }
