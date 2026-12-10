@@ -3077,7 +3077,7 @@ function recapSlideHTML(k, d) {
           <div><b>${d.total ? DAY_FULL[d.best].slice(0, 3) + '.' : '—'}</b><span>meilleur jour</span></div>
         </div>
       </div>
-      <div class="rc-btns"><button class="pill solid wide" id="rcShare">${ico('Upload')}partager</button><button class="ghost" id="rcClose">fermer</button></div>`;
+      <div class="rc-btns"><button class="pill solid wide" id="rcShare">${ico('Upload')}partager en story</button><p class="rc-hint">une image est créée : choisis instagram dans le menu de partage</p><button class="ghost" id="rcClose">fermer</button></div>`;
   }
   return '';
 }
@@ -3110,7 +3110,76 @@ function recapGo(i) {
     const step = now => { const p = dur ? Math.min(1, (now - t0) / dur) : 1; el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString('fr-FR'); if (p < 1 && rc) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
+  if (i >= rc.slides.length - 2 && !rc.fileP) rc.fileP = recapImage(rc.d).then(f => { if (rc) rc.file = f; return f; }).catch(() => null);   // l'image se prépare en avance
   haptic('tick'); sfx(i === rc.slides.length - 1 ? 'achv' : 'pass', i);
+}
+// Image à poster en story (Instagram, etc.) : 1080 × 1920, dessinée sur un canvas aux couleurs de l'app.
+// Préparée dès l'arrivée sur la dernière page : au toucher, le partage part tout de suite (Safari exige un geste direct).
+async function recapImage(d) {
+  const W = 1080, H = 1920, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const bg = v('--bg') || '#000', acc = v('--accent') || '#fff', onAcc = v('--on-accent') || '#000', surf = v('--surface') || '#121212', surf2 = v('--surface-2') || '#1b1b1b', muted = '#8a8a8e';
+  const F = 'Collab Sans, system-ui, sans-serif';
+  try { await Promise.all([700, 600, 500].map(w => document.fonts.load(`${w} 40px "Collab Sans"`))); } catch {}
+  const font = (w, s) => { x.font = `${w} ${s}px ${F}`; };
+  const glow = (cx, cy, r, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, acc); g.addColorStop(1, 'transparent'); x.globalAlpha = a; x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); x.globalAlpha = 1; };
+  const rrect = (X, Y, w, h, r, fill) => { x.beginPath(); x.roundRect(X, Y, w, h, r); x.fillStyle = fill; x.fill(); };
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  glow(W - 120, 260, 620, .38); glow(120, H - 200, 560, .22);
+  // En-tête
+  x.textBaseline = 'alphabetic'; x.fillStyle = muted; font(600, 40); x.fillText('bearing · récap de la semaine', 90, 230);
+  x.fillStyle = '#fff'; font(700, 128); x.fillText('ma semaine', 90, 370); x.fillText('en bref', 90, 495);
+  x.fillStyle = muted; font(500, 46); x.fillText(weekLabel(d.mon), 90, 580);
+  // Profil : photo (ou initiale), pseudo, profil de la semaine
+  const ay = 720, ar = 70;
+  x.save(); x.beginPath(); x.arc(90 + ar, ay, ar, 0, Math.PI * 2); x.closePath(); x.fillStyle = surf2; x.fill(); x.clip();
+  let drew = false;
+  if (S.profile.avatar) {
+    try { const im = new Image(); im.src = S.profile.avatar; await im.decode(); x.drawImage(im, 90, ay - ar, ar * 2, ar * 2); drew = true; } catch {}
+  }
+  if (!drew) { x.fillStyle = '#fff'; font(600, 64); x.textAlign = 'center'; x.fillText((S.profile.name || 'V').trim().charAt(0).toUpperCase(), 90 + ar, ay + 22); x.textAlign = 'left'; }
+  x.restore();
+  x.fillStyle = '#fff'; font(700, 54); x.fillText(S.profile.name || 'Voyageur', 260, ay - 8);
+  x.fillStyle = muted; font(500, 38); x.fillText('profil de la semaine', 260, ay + 48);
+  // Le profil en grand, sur un aplat de la couleur de l'app
+  font(700, 96);
+  const pw = Math.min(W - 180, x.measureText(d.persona[0]).width + 110);
+  rrect(90, 840, pw, 170, 85, acc);
+  x.fillStyle = onAcc; x.fillText(d.persona[0], 145, 958);
+  // Les quatre chiffres
+  const tiles = [[String(d.total), plural(d.total, 'tâche terminée', 'tâches terminées')], [`${d.active}/7`, 'jours actifs'],
+    [String(d.streak), plural(d.streak, 'jour de série', 'jours de série')], [d.total ? DAY_FULL[d.best] : '—', 'meilleur jour']];
+  tiles.forEach(([val, lab], i) => {
+    const tx = 90 + (i % 2) * 460, ty = 1060 + Math.floor(i / 2) * 230;
+    rrect(tx, ty, 440, 210, 44, surf);
+    x.fillStyle = '#fff'; font(700, val.length > 6 ? 72 : 96); x.fillText(val, tx + 44, ty + 118);
+    x.fillStyle = muted; font(500, 34); x.fillText(lab, tx + 44, ty + 174);
+  });
+  // Les 7 jours en barres (le meilleur en couleur)
+  const max = Math.max(1, ...d.per), bx = 90, by = 1760, bw = (W - 180 - 6 * 22) / 7, bh = 140;
+  x.fillStyle = muted; font(600, 34); x.fillText('jour par jour', 90, 1575);
+  d.per.forEach((n, i) => {
+    const h = Math.max(10, n / max * bh), X = bx + i * (bw + 22);
+    x.beginPath(); x.roundRect(X, by - h, bw, h, [12, 12, 0, 0]); x.fillStyle = i === d.best && d.total ? acc : 'rgba(255,255,255,.16)'; x.fill();
+    x.fillStyle = muted; font(600, 32); x.textAlign = 'center'; x.fillText(DAY_L[i], X + bw / 2, by + 46); x.textAlign = 'left';
+  });
+  x.fillStyle = muted; font(500, 34); x.textAlign = 'center'; x.fillText('fait avec bearing', W / 2, H - 45); x.textAlign = 'left';
+  return new Promise(res => c.toBlob(b => res(b ? new File([b], `bearing-semaine-${d.mon}.png`, { type: 'image/png' }) : null), 'image/png'));
+}
+async function shareRecap() {
+  const file = rc && (rc.file || await rc.fileP);
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch {}
+    return;
+  }
+  if (file) {                                              // pas de partage de fichier : on enregistre l'image
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('image enregistrée · publie-la en story depuis instagram');
+    return;
+  }
+  try { await navigator.clipboard.writeText(recapText()); toast('récap copié'); } catch {}
 }
 function recapText() {
   const d = rc.d;
@@ -3129,11 +3198,7 @@ function bindRecap() {
   body.addEventListener('pointercancel', release);
   body.addEventListener('click', async e => {
     if (e.target.closest('#rcX, #rcClose')) return dlg.close();
-    if (e.target.closest('#rcShare')) {
-      const text = recapText();
-      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('récap copié'); } } catch {}
-      return;
-    }
+    if (e.target.closest('#rcShare')) return shareRecap();
     if (held || !rc) return;
     if (e.target.closest('.rc-end')) return;                  // dernière page : seuls ses boutons agissent
     recapGo(e.clientX < innerWidth * .3 ? rc.i - 1 : rc.i + 1);

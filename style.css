@@ -1489,6 +1489,7 @@ button.set-card.set-row { flex-direction: row; }
 .rc-btns { display: grid; gap: .3rem; width: 100%; margin-top: 1.4rem; }
 .rc-btns .pill svg { width: 1rem; height: 1rem; margin-right: .4rem; }
 .rc-btns .ghost { justify-self: center; }
+.rc-hint { margin: .2rem 0 0; text-align: center; font-size: .78rem; color: var(--muted); }
 .rc-t1 .rc-sum { color: var(--text); }
 
 /* Ligne « récap » du panneau progression */
