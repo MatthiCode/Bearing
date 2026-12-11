@@ -784,7 +784,9 @@ function toast(msg, label, fn, ms = 3600, no = false) {
   // Le bouton est une petite pastille noire ; pour « annuler », un anneau s'y vide avec le temps qui reste.
   const ring = label === 'annuler' ? `<svg class="t-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="7.5"/><circle class="run" cx="10" cy="10" r="7.5" pathLength="100" style="animation-duration:${ms}ms"/></svg>` : '';
   t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button class="t-btn">${ring}${esc(label)}</button>` : ''}`;
-  if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
+  if (label) t.querySelector('button').onclick = e => { e.stopPropagation(); fn(); t.classList.remove('show'); };
+  // Un message qui mène quelque part (voir, ouvrir…) se touche en entier ; « annuler » reste sur son bouton.
+  t.onclick = label && label !== 'annuler' ? () => { fn(); t.classList.remove('show'); } : null;
   t.classList.add('show');
   if (POP && document.querySelector('dialog[open]')) {          // au-dessus d'une fiche ouverte (couche supérieure)
     try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch {}
@@ -2467,8 +2469,11 @@ function announceDist(list, delay, tries = 0) {
     if (document.querySelector('dialog[open]') && tries < 20) return announceDist(list, 1200, tries + 1);
     const last = list[list.length - 1], n = list.filter(x => x.chest).length;
     haptic('success'); sfx('up', last.lv >= last.d.tiers.length);
-    const gain = [n && `+${n} ${plural(n, 'coffre', 'coffres')}`, list.length > n && `+${(list.length - n) * 50} pièces`].filter(Boolean).join(' · ');
-    toast(`${list.length === 1 ? `${last.d.name} · niveau ${last.lv}` : `${list.length} niveaux de distinction`} · ${gain}`, 'voir', () => openAchv(last.d.id), 5000);
+    const gain = [n > 1 && `${n} coffres`, list.length > n && `+${(list.length - n) * 50} pièces`].filter(Boolean).join(' · ');   // un seul coffre : « ouvrir » suffit
+    // Un coffre gagné : toucher le message l'ouvre tout de suite (sinon il s'ouvre seul juste après).
+    const open = () => { chestAuto = false; if (S.chests.length && !$('#dlgChest').open) openChest(); };
+    toast(`${list.length === 1 ? `${last.d.name} · niveau ${last.lv}` : `${list.length} niveaux de distinction`}${gain ? ` · ${gain}` : ''}`,
+      n ? 'ouvrir' : 'voir', n ? open : () => openAchv(last.d.id), 5000);
     if (n) { chestAuto = true; renderChest(); maybeChest(5200); }
   }, delay);
 }
