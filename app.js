@@ -1294,7 +1294,7 @@ function claim(scope, el) {
   save(); render();
   const x = $('#xpNow'); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump');
   const after = rankIndex(S.xp);
-  if (after > before) setTimeout(() => showRankUp(after), 900);
+  if (after > before) setTimeout(() => showRankUp(after, before), 900);
   achv(after > before ? 1800 : 1200);
 }
 
@@ -1939,12 +1939,68 @@ function openRanks() {
   $('#dlgRanks').showModal();
 }
 
-function showRankUp(i) {
-  $('#rankUpBody').innerHTML = `
-    <div class="big rank-big">${RANKS[i].name}</div><p>nouveau rang</p><h3>${rankLabel(i)}</h3>
-    <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
-  $('#dlgRankUp').showModal();
-  haptic('rank'); sfx('rank');
+/* ---- Passage de rang : montée en puissance ----
+   L'ancienne lettre se charge d'énergie et se fissure, éclate en morceaux, puis la nouvelle s'abat avec une onde de choc.
+   Chaque palier a son métal : bronze (F à D), argent (C, B), or (A), prisme (S et au-delà). Plus le rang est haut,
+   plus il y a d'étincelles. Tout se joue seul ; un toucher passe directement à la fin. */
+const rankTier = i => i <= 2 ? 'bronze' : i <= 4 ? 'argent' : i === 5 ? 'or' : 'prisme';
+const TIER_NAME = { bronze: 'palier bronze', argent: 'palier argent', or: 'palier or', prisme: 'palier prisme' };
+const rankBadge = (i, cls = '') => `<span class="rb rb-${rankTier(i)} ${cls}" style="--len:${RANKS[i].name.length}"><span class="rb-in"><b>${RANKS[i].name}</b></span></span>`;
+let ru = null, ruT = [];
+function showRankUp(i, from = i - 1) {
+  from = clamp(from, 0, i - 1);
+  const rnd = (a, b) => a + Math.random() * (b - a), pow = i / (RANKS.length - 1);
+  const into = Array.from({ length: 22 }, (_, k) => `<i style="--a:${(k * 16.4 + rnd(-6, 6)).toFixed(0)}deg;--d:${rnd(7, 11).toFixed(1)}rem;--t:${rnd(0, .9).toFixed(2)}s;--s:${rnd(.18, .36).toFixed(2)}rem"></i>`).join('');
+  const cracks = ['M50 50 L41 34 L44 22 L36 8', 'M50 50 L63 41 L74 44 L90 33', 'M50 50 L57 64 L53 76 L61 93', 'M50 50 L36 57 L24 53 L9 63', 'M50 50 L58 30 L68 20', 'M50 50 L40 70 L28 84']
+    .map((d, k) => `<path d="${d}" pathLength="100" style="--k:${k}"/>`).join('');
+  const P = [[0, 0], [50, 0], [100, 0], [100, 50], [100, 100], [50, 100], [0, 100], [0, 50]];
+  const shards = P.map((a, k) => {
+    const b = P[(k + 1) % 8], mx = (a[0] + b[0]) / 2 - 50, my = (a[1] + b[1]) / 2 - 50, len = Math.hypot(mx, my) || 1;
+    return `<span class="ru-shard" style="clip-path:polygon(50% 50%, ${a[0]}% ${a[1]}%, ${b[0]}% ${b[1]}%);--dx:${(mx / len * rnd(8, 12)).toFixed(1)}rem;--dy:${(my / len * rnd(8, 12) + 2).toFixed(1)}rem;--r:${rnd(-140, 140).toFixed(0)}deg">${rankBadge(from)}</span>`;
+  }).join('');
+  const sparks = Array.from({ length: 16 + i * 3 }, (_, k) => `<i class="${k % 3 ? '' : 'star'}" style="--a:${(k * (360 / (16 + i * 3)) + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(7, 13).toFixed(1)}rem;--s:${rnd(.22, .5).toFixed(2)}rem;--t:${rnd(0, .1).toFixed(2)}s"></i>`).join('');
+  const embers = Array.from({ length: 8 + i }, (_, k) => `<i style="--x:${rnd(-9, 9).toFixed(1)}rem;--dx:${rnd(-2, 2).toFixed(1)}rem;--du:${rnd(2.4, 4).toFixed(1)}s;--t:${(k * .3).toFixed(2)}s;--s:${rnd(.15, .32).toFixed(2)}rem"></i>`).join('');
+  const body = $('#rankUpBody'), tier = rankTier(i);
+  body.className = `ru rb-${tier}`;
+  body.style.setProperty('--pow', pow.toFixed(2));
+  body.innerHTML = `
+    <div class="ru-flash"></div>
+    <div class="ru-stage" aria-hidden="true">
+      <div class="ru-rays"></div><div class="ru-glow"></div>
+      <i class="ru-wave"></i><i class="ru-wave two"></i>
+      <div class="ru-into">${into}</div>
+      <div class="ru-old">${rankBadge(from)}<svg class="ru-cracks rb-${rankTier(from)}" viewBox="0 0 100 100">${cracks}</svg></div>
+      <div class="ru-shards">${shards}</div>
+      <div class="ru-new">${rankBadge(i)}</div>
+      <div class="ru-sparks">${sparks}</div><div class="ru-embers">${embers}</div>
+    </div>
+    <div class="ru-txt">
+      <p class="ru-kick">nouveau rang</p>
+      <h2>rang <b>${RANKS[i].name}</b></h2>
+      <p class="ru-tier">${TIER_NAME[tier]}</p>
+      <p class="ru-xp">${S.xp.toLocaleString('fr-FR')} xp · continue sur ta lancée</p>
+    </div>
+    <button class="pill solid wide ru-ok" id="rankUpOk">continuer</button>`;
+  const dlg = $('#dlgRankUp');
+  if (!dlg.open) dlg.showModal();
+  ru = { done: false };
+  ruT.forEach(clearTimeout); ruT = [];
+  const at = (ms, fn) => ruT.push(setTimeout(() => { if (ru) fn(); }, ms));
+  if (calm.matches) { body.classList.add('charge', 'burst', 'land', 'done'); ru.done = true; haptic('rank'); sfx('rank'); return; }
+  requestAnimationFrame(() => body.classList.add('charge'));
+  // L'énergie monte : vibrations et grondement de plus en plus forts.
+  [0, 230, 450, 650, 830, 990, 1130, 1250, 1350].forEach((ms, k, a) => at(ms, () => { const p = k / (a.length - 1); haptic([Math.round(6 + p * 26)]); sfx('rise', p); }));
+  at(1450, () => { body.classList.add('burst'); haptic([70]); sfx('shatter'); });                        // la lettre éclate
+  at(1800, () => { body.classList.add('land'); haptic([90, 50, 40, 50, 25]); sfx('slam'); });              // la nouvelle s'abat
+  at(1950, () => sfx('rank'));
+  at(2500, () => { body.classList.add('done'); ru.done = true; haptic('success'); });
+}
+// Toucher pendant l'animation : on passe à la fin.
+function skipRankUp() {
+  if (!ru || ru.done) return;
+  ruT.forEach(clearTimeout); ruT = [];
+  $('#rankUpBody').classList.add('charge', 'burst', 'land', 'done', 'skip');
+  ru.done = true; haptic('success');
 }
 
 // ---- Série : façon « allume ta flamme ». La journée s'allume → plein écran : on glisse vers le haut pour allumer
@@ -2276,7 +2332,7 @@ function bindChest() {
     chT.forEach(clearTimeout); chT = [];
     const r0 = ch ? ch.rank : rankIndex(S.xp), r1 = rankIndex(S.xp);
     ch = null; render();
-    if (r1 > r0) setTimeout(() => showRankUp(r1), 300);
+    if (r1 > r0) setTimeout(() => showRankUp(r1, r0), 300);
   });
   $('#chestBtn').addEventListener('click', () => {
     if (S.chests.length) { sfx('tab'); return openChest(); }
@@ -3481,7 +3537,8 @@ function init() {
       if (notifOn()) toast('rappels activés au maximum');
     }
   });
-  $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); });
+  $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); else skipRankUp(); });
+  $('#dlgRankUp').addEventListener('close', () => { ruT.forEach(clearTimeout); ruT = []; ru = null; });
   guardScrollTaps(); syncSwitches(); watchTaps();
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });   // icônes des éléments fixes de la page

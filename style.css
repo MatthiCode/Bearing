@@ -632,7 +632,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 @keyframes pop-in { from { transform: scale(.88) translateY(.8rem); opacity: 0; } }
 .pop-body { background: var(--sheet); border: 1px solid var(--accent); border-radius: 1.6rem; padding: 2rem 1.4rem 1.4rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .5rem; box-shadow: 0 0 4rem rgba(255, 255, 255, .12); }
 .pop-body .big { width: 4.2rem; height: 4.2rem; border-radius: 50%; border: 1px solid var(--accent); display: grid; place-items: center; font-size: 1.2rem; font-weight: 600; }
-.pop-body .rank-big { font-size: 1.7rem; font-weight: 800; letter-spacing: -.04em; color: var(--accent); }
 .roman { font-weight: 800; letter-spacing: -.02em; }
 .pop-body h3 { margin: .4rem 0 0; font-size: 1.8rem; font-weight: 600; letter-spacing: -.02em; }
 .pop-body p { margin: 0; color: var(--muted); }
@@ -1545,4 +1544,122 @@ button.set-card.set-row { flex-direction: row; }
 
 @media (prefers-reduced-motion: reduce) {
   .rc-slide::before, .rc-slide::after, .rc-slide.on > *, .rc-slide.on .rc-week i, .rc-slide.on .rc-bar i, .rc-slide.on .rc-grid div, .rc-slide.on .rc-persona, .rc-slide.on .rc-cat, .rc-tap { animation: none !important; }
+}
+
+/* ============================== Passage de rang ============================== */
+/* Métaux par palier : --g dégradé de la lettre et du cadre, --c couleur de la lumière. */
+.rb-bronze { --g: linear-gradient(135deg, #ffd9b3 0%, #d08a52 30%, #7a4220 58%, #c98552 80%, #f5c898 100%); --c: #e8965a; }
+.rb-argent { --g: linear-gradient(135deg, #ffffff 0%, #c9d1dc 28%, #6f7a89 55%, #d6dde7 78%, #ffffff 100%); --c: #dfe8f5; }
+.rb-or     { --g: linear-gradient(135deg, #fff6cf 0%, #ffd24d 30%, #a8710a 58%, #f4c23e 80%, #fff0b0 100%); --c: #ffcf4a; }
+.rb-prisme { --g: linear-gradient(120deg, #ff7a9a, #ffd36b, #7dffb6, #6bcaff, #c08bff, #ff7a9a, #ffd36b); --c: #c9a8ff; }
+
+/* Le badge : un hexagone de métal, la lettre gravée dedans. */
+.rb { --sz: 9rem; position: relative; display: grid; place-items: center; width: var(--sz); height: var(--sz);
+  background: var(--g); background-size: 220% 220%; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+.rb-in { position: absolute; inset: .45rem; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #1d1d22, #08080a 75%);
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+.rb b { font-size: calc(var(--sz) * (.52 - var(--len) * .09)); font-weight: 900; letter-spacing: -.05em; line-height: 1;
+  background: var(--g); background-size: 220% 220%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 .6rem color-mix(in srgb, var(--c) 55%, transparent)); }
+.rb-prisme, .rb-prisme b { animation: ru-prism 3s linear infinite; }
+@keyframes ru-prism { to { background-position: 220% 0; } }
+
+dialog.rank-full { background: #000; }
+dialog.rank-full::backdrop { background: #000; }
+.ru { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem;
+  padding: 2rem 1.5rem calc(2rem + env(safe-area-inset-bottom)); overflow: hidden; outline: none; color: var(--text); user-select: none; -webkit-user-select: none; }
+.ru-stage { position: relative; width: 100%; height: 22rem; display: grid; grid-template: 100% / 100%; place-items: center; }   /* piste fixe : les grands rayons débordent des deux côtés, la lettre reste au centre */
+.ru-stage > * { grid-area: 1 / 1; }
+
+/* lueur, rayons, ondes */
+.ru-glow { width: 16rem; height: 16rem; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent), transparent 65%);
+  opacity: .25; transform: scale(.6); filter: blur(.5rem); transition: opacity 1.4s ease-in, transform 1.4s ease-in; }
+.ru.charge .ru-glow { opacity: .8; transform: scale(1.15); }
+.ru.land .ru-glow { opacity: .6; transform: scale(1.5); transition: opacity .3s, transform .5s var(--ease); }
+.ru-rays { width: 40rem; height: 40rem; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 60%, transparent) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, .6) 25%, transparent 58%); mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, .6) 25%, transparent 58%); }
+.ru.land .ru-rays { opacity: calc(.35 + var(--pow) * .35); transition: opacity .6s; animation: ru-spin 22s linear infinite; }
+@keyframes ru-spin { to { transform: rotate(360deg); } }
+.ru-wave { width: 8rem; height: 8rem; border-radius: 50%; border: 3px solid var(--c); opacity: 0; }
+.ru.land .ru-wave { animation: ru-wave .9s cubic-bezier(.1, .7, .3, 1) both; }
+.ru.land .ru-wave.two { animation-delay: .14s; border-width: 1.5px; }
+@keyframes ru-wave { from { transform: scale(.6); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+
+/* l'énergie converge vers la lettre pendant la charge */
+.ru-into { position: relative; width: 0; height: 0; }
+.ru-into i { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 .5rem var(--c); opacity: 0; }
+.ru.charge:not(.burst) .ru-into i { animation: ru-into .75s var(--t) ease-in infinite; }
+@keyframes ru-into { from { transform: rotate(var(--a)) translateX(var(--d)) scale(.4); opacity: 0; } 30% { opacity: 1; } to { transform: rotate(var(--a)) translateX(1.5rem) scale(1); opacity: 0; } }
+
+/* l'ancienne lettre : apparaît, tremble de plus en plus, se fissure */
+.ru-old { position: relative; opacity: 0; transform: scale(.7); }
+.ru.charge .ru-old { opacity: 1; transform: none; transition: opacity .3s, transform .4s var(--ease); animation: ru-shake 1.45s ease-in both; }
+.ru.burst .ru-old { visibility: hidden; }
+@keyframes ru-shake {
+  0%, 20% { translate: 0 0; } 30% { translate: -1px 1px; } 40% { translate: 2px -1px; } 50% { translate: -2px 2px; } 58% { translate: 3px -2px; }
+  66% { translate: -4px 1px; } 72% { translate: 4px 3px; } 78% { translate: -5px -3px; } 84% { translate: 6px 2px; } 90% { translate: -7px -2px; } 95% { translate: 7px 3px; } 100% { translate: -6px 0; } }
+.ru-old .rb { transition: filter 1.4s ease-in; }
+.ru.charge .ru-old .rb { filter: brightness(1.5) drop-shadow(0 0 1.2rem var(--c)); }
+.ru-cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 5px var(--c)); }
+.ru-cracks path { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.ru.charge .ru-cracks path { animation: ru-crack .3s calc(.45s + var(--k) * .16s) ease-out forwards; }
+@keyframes ru-crack { to { stroke-dashoffset: 0; } }
+
+/* l'éclatement : éclair, morceaux qui volent */
+.ru-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 42%, #fff 0, color-mix(in srgb, var(--c) 80%, #fff) 22%, transparent 70%); }
+.ru.burst .ru-flash { animation: ru-flash .7s ease-out both; }
+@keyframes ru-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.ru-shards { position: relative; width: 9rem; height: 9rem; }
+.ru-shard { position: absolute; inset: 0; opacity: 0; }
+.ru.burst .ru-shard { animation: ru-shard .85s cubic-bezier(.15, .7, .4, 1) both; }
+@keyframes ru-shard { 0% { opacity: 1; transform: none; filter: brightness(2); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.6); filter: brightness(1); } }
+
+/* la nouvelle lettre s'abat : grosse et floue, elle tombe, écrase, rebondit */
+.ru-new { opacity: 0; }
+.ru.land .ru-new { animation: ru-slam .62s cubic-bezier(.5, 0, .2, 1) both; }
+@keyframes ru-slam { 0% { opacity: 0; transform: scale(3.2) translateY(-1.5rem); filter: blur(10px); } 55% { opacity: 1; transform: scale(.88); filter: blur(0); }
+  75% { transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+.ru-new .rb { --sz: 10rem; filter: drop-shadow(0 0 1.4rem color-mix(in srgb, var(--c) 70%, transparent)); }
+.ru.done .ru-new { animation: ru-float 3.2s ease-in-out infinite; opacity: 1; }
+@keyframes ru-float { 50% { transform: translateY(-.45rem); } }
+.ru.land .ru-stage { animation: ru-quake .5s .3s; }
+@keyframes ru-quake { 15% { translate: 0 6px; } 30% { translate: -5px -4px; } 45% { translate: 4px 3px; } 60% { translate: -3px 1px; } 80% { translate: 2px -1px; } }
+
+/* étincelles à l'impact, braises qui montent ensuite */
+.ru-sparks, .ru-embers { position: relative; width: 0; height: 0; }
+.ru-sparks i { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--c); box-shadow: 0 0 .6rem var(--c); opacity: 0; }
+.ru-sparks i.star { background: #fff; border-radius: 1px; transform: rotate(45deg); }
+.ru.land .ru-sparks i { animation: ru-spark 1s calc(.25s + var(--t)) cubic-bezier(.1, .8, .3, 1) both; }
+@keyframes ru-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(2rem) scale(1.2); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(.2); } }
+.ru-embers i { position: absolute; left: var(--x); top: 4rem; width: var(--s); height: var(--s); border-radius: 50%; background: var(--c); box-shadow: 0 0 .5rem var(--c); opacity: 0; }
+.ru.done .ru-embers i { animation: ru-ember var(--du) var(--t) ease-out infinite; }
+@keyframes ru-ember { 0% { opacity: 0; transform: none; } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -14rem); } }
+
+/* le texte et le bouton arrivent à la fin */
+.ru-txt { text-align: center; min-height: 8.5rem; }
+.ru-txt > * { opacity: 0; transform: translateY(.8rem); }
+.ru.done .ru-txt > * { opacity: 1; transform: none; transition: opacity .5s, transform .6s var(--ease); }
+.ru.done .ru-txt > :nth-child(2) { transition-delay: .08s; }
+.ru.done .ru-txt > :nth-child(3) { transition-delay: .18s; }
+.ru.done .ru-txt > :nth-child(4) { transition-delay: .28s; }
+.ru-kick { margin: 0; font-size: .8rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.ru-txt h2 { margin: .35rem 0 0; font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; }
+.ru-txt h2 b { font-weight: 900; background: var(--g); background-size: 220% 220%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rb-prisme .ru-txt h2 b { animation: ru-prism 3s linear infinite; }
+.ru-tier { margin: .4rem 0 0; display: inline-block; padding: .3rem .8rem; border-radius: 999px; font-size: .8rem; font-weight: 600;
+  color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.ru-xp { margin: .8rem 0 0; color: var(--muted); font-size: .95rem; }
+.ru-ok { max-width: 24rem; opacity: 0; pointer-events: none; }
+.ru.done .ru-ok { opacity: 1; pointer-events: auto; transition: opacity .4s .45s; }
+.ru.skip *, .ru.skip *::before { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }
+.ru.skip .ru-new { animation: ru-float 3.2s ease-in-out infinite !important; }
+.ru.skip .ru-rays { animation: ru-spin 22s linear infinite !important; }
+.ru.skip .ru-embers i { animation: ru-ember var(--du) var(--t) ease-out infinite !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ru *, .ru *::before { animation: none !important; transition: none !important; }
+  .ru .ru-new, .ru .ru-txt > *, .ru .ru-ok { opacity: 1; transform: none; }
 }
