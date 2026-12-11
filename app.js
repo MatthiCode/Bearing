@@ -586,10 +586,11 @@ function renderStats() {
 function renderHarvest() {
   const pend = S.rewards.filter(r => !r.claimed), sum = pend.reduce((a, r) => a + r.amount, 0);
   const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0), m = boostX();
+  // Deux fois le même contenu : la copie pleine (.hv-on) se dévoile de gauche à droite pendant l'appui.
+  const row = `<span class="hv-ico">${ico('Sparkles')}</span><b>+${(sum * m).toLocaleString('fr-FR')}</b><span class="hv-u">xp</span>${m > 1 ? `<em class="hv-boost">${ico('Bolt')}×${m}</em>` : ''}`;
   $('#harvest').innerHTML = sum ? `
-    <button class="harvest" data-claim="all" style="--hold:${HOLD_MS}ms">
-      <span>récolter <b>+${sum * m} xp</b>${m > 1 ? ` <em class="hv-boost">${ico('Bolt')}×${m}</em>` : ''}${st ? ` <small>· série +${st * m}</small>` : ''}</span>
-      <small>maintiens ${(HOLD_MS / 1000).toLocaleString('fr-FR')} s</small>
+    <button class="harvest" data-claim="all" style="--hold:${HOLD_MS}ms" aria-label="Récolter ${sum * m} xp : maintenir appuyé">
+      <span class="hv-row">${row}</span><span class="hv-row hv-on" aria-hidden="true">${row}</span>
     </button>` : '';
 }
 

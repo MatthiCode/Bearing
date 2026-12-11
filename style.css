@@ -137,21 +137,29 @@ small { color: var(--muted); }
 
 /* ---------- Récolte d'XP ---------- */
 .harvest {
-  position: relative; overflow: hidden; width: 100%; margin-top: 1.4rem;
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: .95rem 1.3rem; border-radius: 999px; border: 1px solid #333; color: var(--text);
+  position: relative; overflow: hidden; width: 100%; margin-top: 1.4rem; height: 3.7rem;
+  display: flex; align-items: center; justify-content: center; gap: .45rem;
+  border-radius: 999px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--text);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent);
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
-  animation: pulse 2.6s ease-in-out infinite;
+  animation: hv-glow 2.6s ease-in-out infinite; transition: transform .2s var(--ease), color .2s;
 }
-.harvest::before { content: ""; position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; }
-.harvest.holding::before { animation: fill var(--hold, 1500ms) linear forwards; }
-.harvest > * { position: relative; }
-.harvest b { font-weight: 500; }
-.harvest small { transition: color .2s; }
-.harvest.holding { color: var(--on-accent); animation: none; }
-.harvest.holding small { color: #444; }
-@keyframes fill { to { transform: scaleX(1); } }
-@keyframes pulse { 50% { border-color: #666; } }
+/* reflet qui passe de temps en temps */
+.harvest::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--accent) 18%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: hv-shine 3.2s ease-in-out infinite; pointer-events: none; }
+.hv-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.hv-on { background: var(--accent); color: var(--on-accent); clip-path: inset(0 100% 0 0); }
+.harvest.holding .hv-on { animation: hv-fill var(--hold, 1500ms) linear forwards; }
+@keyframes hv-fill { to { clip-path: inset(0 0 0 0); } }
+.hv-ico { display: grid; place-items: center; color: var(--accent); }
+.hv-ico svg { width: 1.25rem; height: 1.25rem; }
+.harvest b { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hv-u { font-size: 1rem; font-weight: 500; color: var(--soft); }
+.hv-on .hv-ico, .hv-on .hv-u { color: var(--on-accent); }
+.hv-on .hv-boost { background: var(--on-accent); color: var(--accent); }
+.harvest.holding { animation: none; transform: scale(.98); }
+.harvest.holding::after { animation: none; opacity: 0; }
+@keyframes hv-glow { 50% { box-shadow: 0 0 1.4rem -.2rem color-mix(in srgb, var(--accent) 35%, transparent); } }
+@keyframes hv-shine { 0%, 45% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 
 /* ---------- Liste ---------- */
 .list { list-style: none; margin: 1.4rem 0 0; padding: 0; }
@@ -665,7 +673,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   /* le remplissage de l'appui long reste visible : il indique combien de temps maintenir */
-  .harvest.holding::before, .xp.holding .prog { animation-duration: var(--hold) !important; }
+  .harvest.holding .hv-on, .xp.holding .prog { animation-duration: var(--hold) !important; }
 }
 
 .pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
@@ -877,7 +885,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .boost[hidden] { display: none; }
 .boost svg { width: .8rem; height: .8rem; }
 @keyframes boost-pulse { 50% { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 18%, transparent); } }
-.hv-boost { display: inline-flex; align-items: center; gap: .1rem; font-style: normal; font-weight: 700; font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); vertical-align: .08em; }
+.hv-boost { display: inline-flex; align-items: center; gap: .1rem; font-style: normal; font-weight: 700; font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; margin-left: .25rem; background: var(--accent); color: var(--on-accent); vertical-align: .08em; }
 .hv-boost svg { width: .7rem; height: .7rem; }
 .si-ico.bolt { color: var(--accent); }
 
