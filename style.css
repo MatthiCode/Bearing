@@ -1640,19 +1640,14 @@ dialog.rank-full::backdrop { background: #000; }
 @keyframes ru-ember { 0% { opacity: 0; transform: none; } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -14rem); } }
 
 /* le texte et le bouton arrivent à la fin */
-.ru-txt { text-align: center; min-height: 8.5rem; }
+.ru-txt { text-align: center; min-height: 5rem; }
 .ru-txt > * { opacity: 0; transform: translateY(.8rem); }
 .ru.done .ru-txt > * { opacity: 1; transform: none; transition: opacity .5s, transform .6s var(--ease); }
 .ru.done .ru-txt > :nth-child(2) { transition-delay: .08s; }
-.ru.done .ru-txt > :nth-child(3) { transition-delay: .18s; }
-.ru.done .ru-txt > :nth-child(4) { transition-delay: .28s; }
 .ru-kick { margin: 0; font-size: .8rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
 .ru-txt h2 { margin: .35rem 0 0; font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; }
 .ru-txt h2 b { font-weight: 900; background: var(--g); background-size: 220% 220%; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .rb-prisme .ru-txt h2 b { animation: ru-prism 3s linear infinite; }
-.ru-tier { margin: .4rem 0 0; display: inline-block; padding: .3rem .8rem; border-radius: 999px; font-size: .8rem; font-weight: 600;
-  color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
-.ru-xp { margin: .8rem 0 0; color: var(--muted); font-size: .95rem; }
 .ru-ok { max-width: 24rem; opacity: 0; pointer-events: none; }
 .ru.done .ru-ok { opacity: 1; pointer-events: auto; transition: opacity .4s .45s; }
 .ru.skip *, .ru.skip *::before { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }

@@ -1944,7 +1944,6 @@ function openRanks() {
    Chaque palier a son métal : bronze (F à D), argent (C, B), or (A), prisme (S et au-delà). Plus le rang est haut,
    plus il y a d'étincelles. Tout se joue seul ; un toucher passe directement à la fin. */
 const rankTier = i => i <= 2 ? 'bronze' : i <= 4 ? 'argent' : i === 5 ? 'or' : 'prisme';
-const TIER_NAME = { bronze: 'palier bronze', argent: 'palier argent', or: 'palier or', prisme: 'palier prisme' };
 const rankBadge = (i, cls = '') => `<span class="rb rb-${rankTier(i)} ${cls}" style="--len:${RANKS[i].name.length}"><span class="rb-in"><b>${RANKS[i].name}</b></span></span>`;
 let ru = null, ruT = [];
 function showRankUp(i, from = i - 1) {
@@ -1977,8 +1976,6 @@ function showRankUp(i, from = i - 1) {
     <div class="ru-txt">
       <p class="ru-kick">nouveau rang</p>
       <h2>rang <b>${RANKS[i].name}</b></h2>
-      <p class="ru-tier">${TIER_NAME[tier]}</p>
-      <p class="ru-xp">${S.xp.toLocaleString('fr-FR')} xp · continue sur ta lancée</p>
     </div>
     <button class="pill solid wide ru-ok" id="rankUpOk">continuer</button>`;
   const dlg = $('#dlgRankUp');
