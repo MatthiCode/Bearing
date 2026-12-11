@@ -1127,8 +1127,6 @@ function addTask(title) {
   if (!occursOn(t, view)) {
     let d2 = td, k = 0; while (!occursOn(t, d2) && k++ < 400) d2 = addDays(d2, 1);
     toast(`ajoutée pour le ${fmtDay(d2)}`, 'voir', () => { view = d2; renderList(); });
-  } else if (self.BearingSteps && BearingSteps.known(title)) {
-    toast('découper en étapes ?', 'voir', () => openTask(t.id), 5000);    // suggestion automatique
   }
   draft = newDraft(); optTab = 'when'; renderOpts();
 }
@@ -1813,11 +1811,13 @@ function bindProfile() {
 
 // ---- Modification d'une tâche : titre, répétition, jour, heure, catégorie, étapes
 let editing = null;
+// En pleine page, avec sa propre entrée d'historique : le geste retour d'Android la referme.
+let taskHist = false, taskPop = false;
 function openTask(id) {
   const d = $('#dlgTask');
   if (editing !== id) { $('#taskBody').innerHTML = ''; taskTab = 'subs'; }   // nouvelle tâche : on repart des étapes
   editing = id;
-  if (!d.open) d.showModal();
+  if (!d.open) { d.showModal(); d.scrollTop = 0; if (!taskHist) { taskHist = true; history.pushState({ tab, task: 1 }, ''); } }
   renderTaskDlg();                                        // après l'ouverture : les positions sont mesurables
 }
 
@@ -1827,13 +1827,12 @@ function renderTaskDlg(focusSub) {
   if (focusSub) taskTab = 'subs';
   const prevCat = catScroll($('#taskBody')), tb = taskTab;
   $('#taskBody').innerHTML = `
-    <h2>modifier la tâche</h2>
+    <nav class="pg-bar"><button class="pill soft" id="tBack">${ico('ChevronLeft')}retour</button></nav>
+    <h1 class="sub-t">modifier la tâche</h1>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
     ${tabBar(TASK_TABS, tb)}
-    ${pane('subs', tb, `<p class="sub">découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
-      ${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
-      <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
-      ${suggHtml(t)}`)}
+    ${pane('subs', tb, `${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
+      <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>`)}
     ${pane('when', tb, `<div class="t-when" id="tWhen">${whenHtml(t)}</div>`)}
     ${pane('qty', tb, `<div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>`)}
     ${pane('link', tb, `<div class="link-row" id="tLinkRow">${linkRow(t)}</div>`)}
@@ -1882,19 +1881,6 @@ function editWhen(t, patch, el) {
   haptic('tick'); save(); render(); renderWhen(); achv();
 }
 
-// Suggestions automatiques d'étapes (steps.js), d'après le titre de la tâche.
-function suggHtml(t) {
-  const list = self.BearingSteps ? BearingSteps.suggest(t.title, t.subs.map(s => s.title)) : [];
-  if (!list.length || t.subs.length >= 12) return '';
-  return `<div class="sugg"><div class="sugg-head"><span class="sec">suggestions</span>${list.length > 1 ? '<button class="sugg-all" id="suggAll">tout ajouter</button>' : ''}</div>
-    <div class="sugg-list">${list.map(s => `<button class="sugg-chip" data-sugg="${esc(s)}">${ico('Add')}${esc(s)}</button>`).join('')}</div></div>`;
-}
-function addSubs(t, titles) {
-  titles.forEach(title => t.subs.push({ id: uid(), title: title.slice(0, 100) }));
-  S.stats.sugg = 1;
-  haptic('tick'); save(); render(); renderTaskDlg(); achv();
-}
-
 // Quantité d'une tâche existante : s'applique tout de suite. Une fois = tâche simple.
 function editQty(t, n, u) {
   const was = t.qty ? t.qty.n : 1;
@@ -1926,7 +1912,7 @@ function bindTaskDlg() {
     }
     if (e.target.id !== 'tTitle') return;
     const t = task(editing), v = e.target.value.trim();
-    if (t && v) { t.title = v; save(); render(); const sg = $('.sugg', body), html = suggHtml(t); if (sg) sg.outerHTML = html || ''; else if (html) $('#subForm').insertAdjacentHTML('afterend', html); }
+    if (t && v) { t.title = v; save(); render(); }
     else if (t) e.target.value = t.title;
   });
   body.addEventListener('click', () => setTimeout(markTaskTabs));         // le point des rubriques suit les réglages
@@ -1936,7 +1922,7 @@ function bindTaskDlg() {
     const ot = e.target.closest('[data-otab]');
     if (ot) { taskTab = ot.dataset.otab; haptic('tick'); showTab(body, taskTab); return; }
     const rm = e.target.closest('[data-rm]');
-    const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
+    const cb = e.target.closest('[data-cat]');
     const fq = e.target.closest('#tWhen [data-freq]'), dy = e.target.closest('#tWhen [data-day]');
     if (fq) { editWhen(t, { freq: fq.dataset.freq }, fq); return; }
     const qn = e.target.closest('[data-qn]');
@@ -1945,9 +1931,7 @@ function bindTaskDlg() {
     if (e.target.closest('#tWhen [data-clear-time]')) { editWhen(t, { time: '' }); return; }
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
-    else if (sg) addSubs(t, [sg.dataset.sugg]);
-    else if (e.target.closest('#suggAll')) addSubs(t, [...body.querySelectorAll('[data-sugg]')].map(b => b.dataset.sugg));
-    else if (e.target.closest('#tOk')) dlg.close();
+    else if (e.target.closest('#tOk, #tBack')) dlg.close();
     else if (e.target.closest('#tDelete')) { dlg.close(); deleteTask(editing); }
   });
 }
@@ -2802,7 +2786,7 @@ const STEPS = [
     done: () => !!tutoTask(), back: () => !inputTyped() && !tutoTask() },
   { ch: 'étapes', pg: 'home', task: 1, sel: () => tutoRow() + ' .main-row', t: 'maintiens ta tâche appuyée', s: 'pour la découper en petites étapes',
     done: () => isOpen('dlgTask') },
-  { ch: 'étapes', dlg: 'dlgTask', task: 1, sel: () => $('#taskBody .sugg-chip') ? '#taskBody .sugg-chip' : '#subInput', t: 'ajoute une étape', s: 'touche une suggestion, ou écris-la et valide',
+  { ch: 'étapes', dlg: 'dlgTask', task: 1, sel: () => '#subInput', t: 'ajoute une étape', s: 'écris-la et valide',
     done: () => tutoTask().subs.length > 0 || !isOpen('dlgTask') },
   { ch: 'étapes', dlg: 'dlgTask', task: 1, sel: () => '#tOk', up: true, t: 'touche ok quand c’est bon', s: 'chaque étape cochée rapporte de l’xp',
     done: () => !isOpen('dlgTask') },
@@ -3329,6 +3313,8 @@ function bindNav() {
   addEventListener('resize', () => placePill(true));
   bindTabbar();
   addEventListener('popstate', e => {
+    if (taskPop) { taskPop = false; return; }
+    if (taskHist) { taskHist = false; $('#dlgTask').close(); return; }
     if (distPop) { distPop = false; return; }
     if (distOn) { closeDist(true); return; }
     if (sub) { closeSub(true); return; }
@@ -3657,12 +3643,12 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
   bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
-  $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
+  $('#dlgTask').addEventListener('close', () => { editing = null; render(); if (taskHist) { taskHist = false; taskPop = true; history.back(); } });
   $('#askBody').addEventListener('click', async e => {
     if (e.target.closest('#askNo') || e.target.closest('#installOk')) $('#dlgAsk').close();
     else if (e.target.closest('#installYes')) {

@@ -679,6 +679,16 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
 
 /* ---------- Série : plein écran « glisse vers le haut pour allumer ta flamme » ---------- */
+/* Modifier une tâche : pleine page, comme les fiches */
+dialog.task-full {
+  position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain;
+  padding: max(env(safe-area-inset-top), 1.2rem) clamp(1.25rem, 5vw, 3rem) calc(2rem + env(safe-area-inset-bottom));
+}
+dialog.task-full::backdrop { background: var(--bg); }
+dialog.task-full[open] { animation: task-in .35s var(--ease); }
+@keyframes task-in { from { opacity: 0; transform: translateX(2.5rem); } }
+.task-page .sub-t { margin-bottom: .2rem; }
+.task-page .row-end { margin-top: 1.2rem; }
 dialog.streak-full { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: var(--bg); }
 dialog.streak-full::backdrop { background: var(--bg); }
 dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
@@ -1190,13 +1200,6 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .cal-grid.from-right, .cal-grid.from-left { animation: none; } }
 
 /* Suggestions d'étapes */
-.sugg { display: flex; flex-direction: column; gap: .55rem; }
-.sugg-head { display: flex; align-items: center; justify-content: space-between; }
-.sugg-all { font-size: .8rem; color: var(--soft); }
-.sugg-list { display: flex; flex-wrap: wrap; gap: .45rem; }
-.sugg-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .8rem .45rem .6rem; border-radius: 999px; border: 1px dashed #3a3a3a; color: var(--soft); font-size: .88rem; transition: all .2s; }
-.sugg-chip svg { width: .85rem; height: .85rem; }
-.sugg-chip:hover, .sugg-chip:active { border-style: solid; border-color: #fff; color: #fff; }
 
 /* Catégories */
 .cats { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; padding: .1rem 0; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 1.5rem; }
