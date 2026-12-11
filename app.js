@@ -550,12 +550,10 @@ function renderHello() {
 function renderStats() {
   const cur = currentStreak(), lit = S.log[today()] > 0 && cur > 0;
   $('#streakNow').textContent = cur;
-  $('#fabNum').textContent = cur;
   $('#statStreak').classList.toggle('lit', lit);
   $('#homeStreakN').textContent = cur;
   $('#homeStreak').classList.toggle('lit', lit);
   $('#homeStreak').setAttribute('aria-label', `Série : ${plural(cur, 'jour', 'jours')}`);
-  $('#fabStats').classList.toggle('lit', lit);
   $('#statStreak').title = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
 }
 
@@ -1332,6 +1330,7 @@ function setPill(x, w) { const p = $('#tabPill'); p.style.width = w + 'px'; p.st
 function placePill(instant) {
   const btn = document.querySelector(`.tab[data-tab="${tab}"]`), pill = $('#tabPill');
   document.querySelectorAll('.tab[data-tab]').forEach(b => { const on = b === btn; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  pill.style.opacity = btn ? '' : '0';                // profil et paramètres : pas d'onglet, la bulle s'efface
   if (!btn || !btn.offsetWidth) return;
   const from = pillAt, to = { x: btn.offsetLeft, w: btn.offsetWidth };
   if (pill.getAnimations) pill.getAnimations().forEach(a => a.cancel());
@@ -1782,8 +1781,9 @@ function bindProfile() {
   });
   $('#avatar').onclick = $('#name').onclick = () => openProfile(!S.profile.name);
   // La photo en haut de l'écran principal ouvre le profil (pendant le tuto, ou sans pseudo : la fiche à remplir).
-  $('#me').onclick = () => { if (S.tuto !== 1 || !S.profile.name || wide.matches) openProfile(!S.profile.name); else setTab('panel'); };
-  $('#pSettings').onclick = () => setTab('settings');
+  $('#me').onclick = () => { if (!S.profile.name || wide.matches) openProfile(!S.profile.name); else { setTab('panel'); haptic('tick'); } };
+  $('#pSettings').onclick = () => { setTab('settings'); haptic('tick'); };
+  $('#pClose').onclick = () => { setTab('home'); haptic('tick'); };
   $('#homeStreak').onclick = openStreakPage;
   $('#homeCoins').onclick = openShop;
   $('#goal').onclick = () => openProfile(false, '#fGoal');
@@ -2737,7 +2737,7 @@ const STEPS = [
     done: () => !isOpen('dlgProfile') || ($('#fGoal').value.trim() && document.activeElement !== $('#fGoal')) },
   { ch: 'profil', dlg: 'dlgProfile', sel: () => '#saveProfile', up: true, t: 'enregistre', s: '',
     done: () => !isOpen('dlgProfile') },
-  { ch: 'progrès', pg: '*', sel: () => '#fabStats', t: 'ouvre tes progrès', s: 'le chiffre, c’est ta série en cours',
+  { ch: 'progrès', pg: '*', sel: () => tab === 'home' ? '#me' : '.tab[data-tab="home"]', t: 'touche ta photo pour ouvrir ton profil', s: 'ta série, ton rang, tes succès et ta boutique',
     skip: () => wide.matches, done: () => tab === 'panel' },
   { ch: 'progrès', pg: 'panel', sel: () => '#statStreak', t: 'ta série : touche-la', s: 'chaque jour avec au moins une tâche cochée l’allonge. des paliers rapportent des pièces',
     done: () => sub === 'streakPage' },
@@ -2753,7 +2753,7 @@ const STEPS = [
     done: () => sub === 'tipPage' },
   { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
     done: () => tipsView !== null },
-  { ch: 'paramètres', pg: '*', sel: () => '#tabSettings', t: 'ouvre les paramètres', s: 'ton profil, les rappels et les vibrations',
+  { ch: 'paramètres', pg: '*', sel: () => tab === 'panel' || wide.matches ? '#pSettings' : tab === 'home' ? '#me' : '.tab[data-tab="home"]', t: 'ouvre les paramètres', s: 'ta photo ouvre ton profil, la roue en haut à droite les paramètres',
     done: () => tab === 'settings' },
   { ch: 'paramètres', pg: 'settings', sel: () => '#tglNotif', t: 'active les rappels ici', s: 'pour ne pas oublier tes tâches ni perdre ta série. tu peux aussi les laisser éteints et revenir à tes tâches',
     done: () => notifOn() || tab !== 'settings' },
@@ -2761,7 +2761,7 @@ const STEPS = [
     done: () => tab === 'home' },
   { ch: 'gestes', pg: 'home', task: 1, sel: () => tutoRow(), t: 'dernier geste : glisse ta tâche vers la gauche', s: 'ça sert à supprimer. pas d’inquiétude, elle reste là tant que tu ne touches pas la corbeille',
     done: () => !!$(tutoRow() + '.open') },
-  { ch: 'fin', pg: '*', end: true, sel: () => '#tabbar', t: 'tu connais tout bearing', s: 'bonne route ! tes tâches, ta progression, les rubriques et les paramètres t’attendent ici.' },
+  { ch: 'fin', pg: '*', end: true, sel: () => '#tabbar', t: 'tu connais tout bearing', s: 'bonne route ! tes tâches et les rubriques sont ici, ton profil et les paramètres sur ta photo, en haut.' },
 ];
 let coachRaf = 0, coachIn = -1, coachEl = null, coachLayer = null, cx = {};
 const POP = typeof HTMLElement.prototype.showPopover === 'function';
@@ -3024,6 +3024,7 @@ function renderSettings() {
   const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
   const prevScroll = $('#settings').scrollTop;
   $('#setBody').innerHTML = `
+    <nav class="pg-bar set-back"><button class="pill soft" id="setBack">${ico('ChevronLeft')}profil</button></nav>
     <header class="top"><h1 class="word"><span>paramètres</span></h1></header>
     <section class="set-sec">
       <h2 class="set-h">profil</h2>
@@ -3089,6 +3090,7 @@ function bindNotif() {
     const th = e.target.closest('.theme[data-theme]');
     if (th) pickTheme(th.dataset.theme);
     else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
+    else if (e.target.closest('#setBack')) { setTab(wide.matches ? 'home' : 'panel'); haptic('tick'); }
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
     else if (e.target.closest('#tglNotif')) { sfx('toggle', !notifOn()); setNotif(!notifOn()); }

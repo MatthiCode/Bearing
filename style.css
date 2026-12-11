@@ -84,6 +84,11 @@ small { color: var(--muted); }
   background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; border: 1px solid rgba(255, 255, 255, .12); transition: transform .2s var(--ease); }
 .p-gear:active { transform: scale(.92) rotate(30deg); }
 .p-gear svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
+.p-close { right: auto; left: .65rem; }
+.p-close [data-ico] { display: contents; }
+.p-close svg { width: 1.1rem; height: 1.1rem; }
+.set-back { margin-bottom: -.4rem; }
+@media (min-width: 980px) { .p-close { display: none; } }
 .word { margin: 0; font-family: "Collab Sans", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 2.6rem; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
 .word span { color: var(--text); }
 .word i { font-style: normal; color: var(--muted); }
