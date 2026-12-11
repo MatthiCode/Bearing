@@ -859,7 +859,7 @@ function toggleTask(id) {
     if (!t.done[today()]) return addDose(t);
     const ring = $(`.task[data-id="${CSS.escape(id)}"] .qty`);           // déjà remplie : un toucher ne la décoche pas
     if (ring && !calm.matches) { ring.classList.remove('q-up', 'q-down'); void ring.offsetWidth; ring.classList.add('q-up'); }
-    haptic('tick'); toast('c’est rempli · touche deux fois pour enlever une dose', null, null, 2600);
+    haptic('tick'); toast('déjà rempli · touche deux fois pour enlever', null, null, 2400);
     return;
   }
   completeTask(t);

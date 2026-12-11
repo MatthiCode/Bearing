@@ -190,21 +190,22 @@ small { color: var(--muted); }
 .sub { padding: .4rem 0 .4rem 1rem; font-size: 1rem; color: var(--soft); transition: color .3s; }
 .sub.done { color: #4d4d52; text-decoration: line-through; }
 /* Quantité : l'anneau se remplit d'une part à chaque toucher */
-.qty { position: relative; flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; color: var(--text); }
+.qty { position: relative; flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; color: var(--text); transform-origin: 0 50%; }   /* collé au bord de la liste : il grossit vers la droite, jamais coupé */
 .qty svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 3; stroke-linecap: round; }
 .qty .trk { stroke: #2a2a2c; }
 .qty .run { stroke: var(--accent); stroke-dasharray: 100; transition: stroke-dashoffset .5s cubic-bezier(.3, 1.4, .5, 1); }
 .qty .q-n { position: relative; display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1; }
 .qty .q-n svg { position: static; width: 1rem; height: 1rem; transform: none; fill: currentColor; stroke: none; }
-.qty.full { background: var(--accent); border-radius: 50%; color: var(--on-accent); }
-.qty.full .trk { stroke: transparent; }
-.qty.q-up { animation: q-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
-.qty.full.q-up { animation: q-full .55s cubic-bezier(.3, 1.6, .5, 1); }
+.qty.full .run { stroke-dashoffset: 0; }
+.qty.full .q-n { color: var(--accent); }
+.qty.full .q-n svg { width: 1.05rem; height: 1.05rem; }
+.qty.q-up { animation: q-pop .4s cubic-bezier(.3, 1.5, .5, 1); }
+.qty.full.q-up .q-n { animation: q-check .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .qty.q-down { animation: q-drop .3s ease-out; }
-@keyframes q-pop { 40% { transform: scale(1.14); } }
-@keyframes q-full { 0% { transform: scale(.8); } 50% { transform: scale(1.2); } }
-@keyframes q-drop { 40% { transform: scale(.9); } }
-.card.done .qty.full { opacity: .45; transition: opacity .4s .3s; }
+@keyframes q-pop { 45% { transform: scale(1.08); } }
+@keyframes q-check { from { transform: scale(.3); opacity: 0; } }
+@keyframes q-drop { 40% { transform: scale(.94); } }
+.card.done .qty { opacity: .4; transition: opacity .4s .3s; }
 .q-amt { color: var(--soft); font-variant-numeric: tabular-nums; }
 /* Rubriques des réglages d'une tâche : une à la fois */
 .otabs { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; padding: .1rem 0 .35rem; }
