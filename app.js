@@ -179,6 +179,29 @@ const ACH = [
   ...[[10, 'collectionneur'], [25, 'chasseur de succès'], [50, 'légende vivante']].map(([n, name]) => ({ g: 'collection', id: 'achv' + n, name, desc: `débloque ${n} succès`, goal: n, val: () => Object.keys(S.achv).length })),
 ];
 
+/* ---- Distinctions : des badges à niveaux. Chaque niveau franchi rapporte un coffre. ----
+   tiers : seuils des niveaux ; unit : [singulier, pluriel] ; art : icône du badge ; hue : ses deux couleurs. */
+const CAT_TIERS = [5, 10, 25, 50, 100, 250];
+const DIST = [
+  { id: 'tasks',   name: 'bâtisseur',           unit: ['tâche terminée', 'tâches terminées'],     art: 'Check',         hue: ['#5ff0a0', '#0f8a4c'], tiers: [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2000], val: c => c.done },
+  { id: 'streak',  name: 'flamme éternelle',    unit: ['jour de série', 'jours de série'],        art: 'Flame',         hue: ['#ffc061', '#e8481e'], tiers: [3, 7, 14, 30, 60, 100, 200, 365], val: c => c.best },
+  { id: 'xp',      name: 'récolteur',           unit: ['xp récolté', 'xp récoltés'],              art: 'Sparkles',      hue: ['#fff07a', '#e89a00'], tiers: [100, 500, 1000, 2500, 5000, 10000, 25000, 50000], val: c => c.xp },
+  { id: 'active',  name: 'fidèle au poste',     unit: ['jour actif', 'jours actifs'],             art: 'Calendar',      hue: ['#7cc8ff', '#2662d9'], tiers: [7, 30, 50, 100, 200, 365, 500], val: c => c.active },
+  { id: 'subs',    name: 'pas à pas',           unit: ['étape terminée', 'étapes terminées'],     art: 'Tasks',         hue: ['#6ff0db', '#0d8a80'], tiers: [10, 25, 100, 250, 500, 1000], val: c => c.subs },
+  { id: 'busy',    name: 'ouragan',             unit: ['action en un jour', 'actions en un jour'], art: 'Bolt',         hue: ['#d0a6ff', '#6a35d9'], tiers: [5, 10, 15, 20, 30], val: c => c.maxDay },
+  { id: 'perfect', name: 'sans faute',          unit: ['journée parfaite', 'journées parfaites'], art: 'Star',          hue: ['#ffe27a', '#d08400'], tiers: [1, 5, 20, 50, 100], val: c => c.perfectDays },
+  { id: 'dawn',    name: 'au chant du coq',     unit: ['action avant 8 h', 'actions avant 8 h'],  art: 'Clock',         hue: ['#ffc996', '#ea5f34'], tiers: [1, 10, 25, 50, 100, 250], val: c => c.am },
+  { id: 'chests',  name: 'chasseur de trésors', unit: ['coffre ouvert', 'coffres ouverts'],       art: 'Coin',          hue: ['#f9dc7c', '#a8650f'], tiers: [1, 5, 10, 25, 50, 100], val: c => c.chestsOpen },
+  { id: 'read',    name: 'encyclopédie',        unit: ['fiche lue', 'fiches lues'],               art: 'Lightbulb',     hue: ['#fff38a', '#d6a300'], tiers: [1, 5, 12, self.BearingTips ? BearingTips.ALL.length : 24], val: c => c.read },
+  { id: 'sport',   name: 'olympien',            unit: ['tâche sport', 'tâches sport'],            art: 'Walk',          hue: ['#ff9a8a', '#d1302b'], tiers: [1, 5, 10, 25, 50, 100, 250], val: c => catCount(c, 'sport') },
+  { id: 'sante',   name: 'pleine forme',        unit: ['tâche santé', 'tâches santé'],            art: 'Heart',         hue: ['#ffa6d2', '#d12d7c'], tiers: CAT_TIERS, val: c => catCount(c, 'sante') },
+  { id: 'etudes',  name: 'tête bien faite',     unit: ['tâche études', 'tâches études'],          art: 'GraduationHat', hue: ['#a9b2ff', '#3b46cf'], tiers: CAT_TIERS, val: c => catCount(c, 'etudes') },
+  { id: 'travail', name: 'bourreau de travail', unit: ['tâche travail', 'tâches travail'],        art: 'Gears',         hue: ['#b8c6d9', '#45566e'], tiers: CAT_TIERS, val: c => catCount(c, 'travail') },
+  { id: 'maison',  name: 'maison nickel',       unit: ['tâche maison', 'tâches maison'],          art: 'Home',          hue: ['#93e6ff', '#1b86b3'], tiers: CAT_TIERS, val: c => catCount(c, 'maison') },
+  { id: 'social',  name: 'bien entouré',        unit: ['tâche social', 'tâches social'],          art: 'Users',         hue: ['#f6a3ff', '#9e2bbd'], tiers: CAT_TIERS, val: c => catCount(c, 'social') },
+  { id: 'finances', name: 'gestionnaire',       unit: ['tâche finances', 'tâches finances'],      art: 'PiggyBank',     hue: ['#a3f7bd', '#1b9452'], tiers: CAT_TIERS, val: c => catCount(c, 'finances') },
+];
+
 /* ============================== Utilitaires ============================== */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -203,11 +226,12 @@ const fresh = () => ({
   profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
-  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0 },
+  achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0, am: 0, chestsOpen: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   xpLog: {}, recapSeen: '',                         // xp récoltée par jour (pour le récap) · lundi du dernier récap vu
   chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
+  dist: {},                                         // distinctions : id → dates des niveaux franchis (« - » : déjà franchi avant, sans coffre)
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
@@ -277,8 +301,8 @@ function sanitize(o) {
   // Succès : compteurs (reconstitués depuis les tâches existantes si la sauvegarde est ancienne) et dates de déblocage.
   const os = o.stats && typeof o.stats === 'object' ? o.stats : null, cnt = v => Math.max(0, Math.round(Number(v) || 0));
   s.stats = os
-    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, sportEarly: os.sportEarly ? 1 : 0, cats: {}, pop: isDate(os.pop) ? os.pop : '', tried: cnt(os.tried) }
-    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, tried: 0 };
+    ? { done: cnt(os.done), subs: cnt(os.subs), early: os.early ? 1 : 0, night: os.night ? 1 : 0, noon: os.noon ? 1 : 0, sugg: os.sugg ? 1 : 0, sportEarly: os.sportEarly ? 1 : 0, cats: {}, pop: isDate(os.pop) ? os.pop : '', tried: cnt(os.tried), am: cnt(os.am), chestsOpen: cnt(os.chestsOpen) }
+    : { done: s.tasks.reduce((a, t) => a + Object.keys(t.done).length, 0), subs: s.tasks.reduce((a, t) => a + Object.values(t.subDone).reduce((b, l) => b + l.length, 0), 0), early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, tried: 0, am: 0, chestsOpen: 0 };
   // Tâches terminées par catégorie (reconstituées depuis les tâches si la sauvegarde n'en a pas).
   if (os && os.cats && typeof os.cats === 'object') CATS.forEach(c => { if (os.cats[c.id] > 0) s.stats.cats[c.id] = cnt(os.cats[c.id]); });
   else s.tasks.forEach(t => { if (t.cat) s.stats.cats[t.cat] = (s.stats.cats[t.cat] || 0) + Object.keys(t.done).length; });
@@ -296,6 +320,8 @@ function sanitize(o) {
   if (o.frozen && typeof o.frozen === 'object') for (const k in o.frozen) if (isDate(k)) s.frozen[k] = 1;
   if (o.goals && typeof o.goals === 'object') GOALS.forEach(g => { const v = o.goals[g.n]; if (isDate(v) || v === '-') s.goals[g.n] = v; });
   else if (o.log) s.goals = null;
+  if (o.dist && typeof o.dist === 'object') DIST.forEach(d => { const v = o.dist[d.id]; if (Array.isArray(v)) s.dist[d.id] = v.filter(x => isDate(x) || x === '-').slice(0, d.tiers.length); });
+  else if (o.log) s.dist = null;                     // sauvegarde d'avant les distinctions : niveaux marqués sans coffre (distReady)
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
@@ -2308,6 +2334,7 @@ function crackChest() {
   ch.open = true;
   const body = $('#chestBody'), fast = calm.matches;
   S.chests.shift();
+  S.stats.chestsOpen = (S.stats.chestsOpen || 0) + 1;
   const loot = applyLoot(lootOf(ch.rar));
   save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
   body.classList.remove('hit'); body.classList.add('shake');
@@ -2385,6 +2412,7 @@ function pokeFlame(el) {
 // Heure de la dernière action : « aube » et « veilleur » en dépendent.
 function stampHour() {
   const h = new Date().getHours();
+  if (h >= 4 && h < 8) S.stats.am = (S.stats.am || 0) + 1;      // distinction « au chant du coq »
   if (h >= 4 && h < 7) S.stats.early = 1; else if (h >= 23 || h < 4) S.stats.night = 1; else if (h >= 12 && h < 14) S.stats.noon = 1;
 }
 
@@ -2420,7 +2448,7 @@ function achCtx() {
     best: bestStreak(), active: days.length, maxDay: days.reduce((m, d) => Math.max(m, S.log[d]), 0),
     weekend: days.some(d => parse(d).getDay() === 6 && S.log[addDays(d, 1)] > 0) ? 1 : 0,
     perfect: items.length >= 3 && items.every(t => t.done[td]) ? 1 : 0,
-    xp: S.xp,
+    xp: S.xp, am: S.stats.am || 0, chestsOpen: S.stats.chestsOpen || 0,
     named: S.profile.name && S.profile.name !== 'Voyageur' ? 1 : 0,
     goal: S.profile.goal ? 1 : 0, look: S.profile.avatar || S.profile.banner || S.profile.bannerColor ? 1 : 0,
     split: S.tasks.some(t => t.subs.length) ? 1 : 0, recurring: S.tasks.some(t => t.freq !== 'once') ? 1 : 0,
@@ -2443,12 +2471,44 @@ function announce(list, delay, tries = 0) {
   }, delay);
 }
 
+// Distinctions : niveaux nouvellement franchis (un coffre chacun ; coffres pleins : 50 pièces à la place).
+const distLv = d => (S.dist[d.id] || []).length;
+function distReady() {
+  if (S.dist) return;
+  S.dist = {}; const c = achCtx();
+  DIST.forEach(d => { const n = d.tiers.filter(t => d.val(c) >= t).length; if (n) S.dist[d.id] = Array(n).fill('-'); });
+}
+function checkDist() {
+  distReady();
+  const c = achCtx(), td = today(), got = [];
+  DIST.forEach(d => {
+    const n = d.tiers.filter(t => d.val(c) >= t).length, have = S.dist[d.id] || (S.dist[d.id] = []);
+    while (have.length < n) {
+      have.push(td);
+      const chest = giveChest(); if (!chest) S.coins += 50;
+      got.push({ d, lv: have.length, chest });
+    }
+  });
+  return got;
+}
+function announceDist(list, delay, tries = 0) {
+  setTimeout(() => {
+    if (document.querySelector('dialog[open]') && tries < 20) return announceDist(list, 1200, tries + 1);
+    const last = list[list.length - 1], n = list.filter(x => x.chest).length;
+    haptic('success'); sfx('up', last.lv >= last.d.tiers.length);
+    const gain = [n && `+${n} ${plural(n, 'coffre', 'coffres')}`, list.length > n && `+${(list.length - n) * 50} pièces`].filter(Boolean).join(' · ');
+    toast(`${list.length === 1 ? `${last.d.name} · niveau ${last.lv}` : `${list.length} niveaux de distinction`} · ${gain}`, 'voir', () => openAchv(last.d.id), 5000);
+    if (n) { chestAuto = true; renderChest(); maybeChest(5200); }
+  }, delay);
+}
+
 // À appeler après une action : débloque, sauvegarde et annonce.
 function achv(delay = 700) {
-  const got = checkAchv();
-  if (!got.length) return;
-  save(); renderAchv();
-  announce(got, delay);
+  const got = checkAchv(), lv = checkDist();
+  if (!got.length && !lv.length) return;
+  save(); renderAchv(); renderChest(); renderCoins();
+  if (got.length) announce(got, delay);
+  if (lv.length) announceDist(lv, delay + (got.length ? 2400 : 0));
 }
 
 function renderCoins() {
@@ -2470,11 +2530,9 @@ function toggleFold(grp) {
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch {}
   sfx('toggle', !f); haptic('tick');
 }
-function openAchv() {
+function achvListHTML() {
   const c = achCtx(), got = ACH.filter(a => S.achv[a.id]).length;
-  let html = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
-    <h1 class="sub-t">succès</h1>
-    <p class="note">${got} sur ${ACH.length} débloqués</p>
+  let html = `<div class="d-sec"><h2 class="d-h">tous les succès</h2><small>${got} sur ${ACH.length}</small></div>
     <div class="xp-track"><div class="xp-fill" style="width:${got / ACH.length * 100}%"></div></div>`;
   const folded = achvFolds();
   [...new Set(ACH.map(a => a.g))].forEach(g => {
@@ -2491,8 +2549,74 @@ function openAchv() {
         <span class="a-meta">${meta}</span></div>`;
     }).join('') + '</div></div></section>';
   });
-  $('#achvBody').innerHTML = html;
+  return html;
+}
+
+/* ---- Badges des distinctions ----
+   Un médaillon festonné en métal (bronze, argent, or, puis prisme au dernier niveau ; gris tant qu'il est verrouillé),
+   un disque aux couleurs de la distinction avec son icône, et le prochain seuil écrit en gros en bas. */
+const DIST_METAL = {
+  lock: ['#55555c', '#2a2a2f'], bronze: ['#ffd2a8', '#9a5a2c'], argent: ['#ffffff', '#7d8896'], or: ['#fff3c0', '#c28a0e'],
+};
+let distSeq = 0;
+function distBadge(d, lv) {
+  const n = d.tiers.length, max = lv >= n, num = d.tiers[Math.max(0, Math.min(lv, n) - 1)], id = 'db' + (++distSeq);
+  const metal = lv === 0 ? 'lock' : max ? 'prisme' : lv / n >= .6 ? 'or' : lv / n >= .3 ? 'argent' : 'bronze';
+  const frame = metal === 'prisme'
+    ? ['#ff8fa8', '#ffd36b', '#8dffbf', '#7fd0ff', '#c79bff', '#ff8fa8'].map((c, i, a) => `<stop offset="${i / (a.length - 1)}" stop-color="${c}"/>`).join('')
+    : `<stop offset="0" stop-color="${DIST_METAL[metal][0]}"/><stop offset=".55" stop-color="${DIST_METAL[metal][1]}"/><stop offset="1" stop-color="${DIST_METAL[metal][0]}"/>`;
+  const hue = lv ? d.hue : ['#4a4a50', '#232327'];
+  const bumps = Array.from({ length: 16 }, (_, k) => { const a = k / 16 * Math.PI * 2; return `<circle cx="${(50 + 39 * Math.cos(a)).toFixed(2)}" cy="${(46 + 39 * Math.sin(a)).toFixed(2)}" r="7.6"/>`; }).join('');
+  const art = ico(d.art).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const txt = num.toLocaleString('fr-FR').replace(/\s/g, ' '), fs = txt.length <= 2 ? 25 : txt.length === 3 ? 22 : txt.length === 4 ? 19 : 16;
+  return `<svg class="db ${metal}" viewBox="0 0 100 112" aria-hidden="true">
+    <defs><linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1">${frame}</linearGradient>
+      <radialGradient id="${id}i" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${hue[0]}"/><stop offset="1" stop-color="${hue[1]}"/></radialGradient></defs>
+    <g fill="url(#${id}f)">${bumps}<circle cx="50" cy="46" r="41"/></g>
+    <circle cx="50" cy="46" r="33.5" fill="url(#${id}i)"/>
+    <ellipse cx="40" cy="30" rx="20" ry="11" fill="#fff" opacity="${lv ? .2 : .06}" transform="rotate(-25 40 30)"/>
+    <svg x="29" y="25" width="42" height="42" viewBox="0 0 24 24" fill="#fff" opacity="${lv ? 1 : .35}" class="db-art">${art}</svg>
+    <text x="50" y="${102 - (25 - fs) / 3}" text-anchor="middle" font-size="${fs}" class="db-n" stroke="${lv ? hue[1] : '#1c1c1f'}" fill="${lv ? '#fff' : '#77777d'}">${txt}</text>
+  </svg>`;
+}
+const distOf = id => DIST.find(d => d.id === id);
+function distCard(d) {
+  const lv = distLv(d), n = d.tiers.length;
+  return `<button class="dist ${lv ? '' : 'locked'}" data-dist="${d.id}" aria-label="${esc(d.name)}, niveau ${lv} sur ${n}">
+    ${distBadge(d, lv)}<b>${esc(d.name)}</b><small>${lv >= n ? 'niveau max' : `${lv} sur ${n}`}</small></button>`;
+}
+function openAchv(focus) {
+  distReady();
+  const recent = DIST.flatMap(d => (S.dist[d.id] || []).map((at, i) => ({ d, lv: i + 1, at })).filter(x => x.at !== '-'))
+    .sort((a, b) => b.at.localeCompare(a.at) || b.lv - a.lv).slice(0, 10);
+  const levels = DIST.reduce((a, d) => a + distLv(d), 0), total = DIST.reduce((a, d) => a + d.tiers.length, 0);
+  $('#achvBody').innerHTML = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
+    <h1 class="sub-t">succès</h1>
+    ${recent.length ? `<div class="d-recent">${recent.map(x => `<button class="d-card" data-dist="${x.d.id}">${distBadge(x.d, x.lv)}<b>${esc(x.d.name)}</b><small>niveau ${x.lv} · ${fmtDay(x.at)}</small></button>`).join('')}</div>` : ''}
+    <div class="d-sec"><h2 class="d-h">distinctions</h2><small>${levels} sur ${total}</small></div>
+    <p class="note d-note">${ico('Sparkles')}chaque niveau franchi rapporte un coffre</p>
+    <div class="d-grid">${DIST.map(distCard).join('')}</div>
+    ${achvListHTML()}`;
   openSub('achvPage');
+  if (focus) setTimeout(() => openDist(focus), 350);
+}
+// Détail d'une distinction : son badge en grand, la progression vers le niveau suivant et tous ses niveaux.
+function openDist(id) {
+  const d = distOf(id); if (!d) return;
+  const lv = distLv(d), n = d.tiers.length, v = d.val(achCtx()), next = d.tiers[lv], at = S.dist[d.id] || [];
+  const pct = next ? clamp(v / next, 0, 1) * 100 : 100;
+  $('#distBody').innerHTML = `<div class="dd">
+    <div class="dd-badge">${distBadge(d, lv)}</div>
+    <h2>${esc(d.name)}</h2>
+    <p class="dd-lv">${lv >= n ? 'niveau max atteint' : `niveau ${lv} sur ${n}`}</p>
+    ${next ? `<p class="dd-goal">${v.toLocaleString('fr-FR')} / ${next.toLocaleString('fr-FR')} ${esc(d.unit[next > 1 ? 1 : 0])}</p>
+      <div class="xp-track dd-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
+      <p class="dd-next">${chestIco()}niveau ${lv + 1} : un coffre à gagner</p>` : `<p class="dd-goal">${v.toLocaleString('fr-FR')} ${esc(d.unit[v > 1 ? 1 : 0])}</p>`}
+    <div class="dd-tiers">${d.tiers.map((t, i) => `<div class="${i < lv ? 'on' : i === lv ? 'now' : ''}">
+      <b>${t.toLocaleString('fr-FR')}</b><small>${i < lv ? (at[i] && at[i] !== '-' ? fmtDay(at[i]) : 'franchi') : i === lv ? 'en cours' : ico('Lock')}</small></div>`).join('')}</div>
+    <button class="primary" id="distOk">ok</button></div>`;
+  const dlg = $('#dlgDist'); if (!dlg.open) dlg.showModal();
+  haptic('light');
 }
 
 /* ============================== Rappels (notifications) ============================== */
@@ -3191,7 +3315,7 @@ function bindNav() {
   bindCal();
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
-  $('#achvBtn').onclick = openAchv;
+  $('#achvBtn').onclick = () => openAchv();
   $('#shopBtn').onclick = openShop;
   $('#achvBody').addEventListener('click', e => { const h = e.target.closest('.a-head'); if (h) toggleFold(h.closest('.a-grp')); });
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
@@ -3531,7 +3655,9 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap', '#dlgDist'].forEach(s => wireDialog($(s)));
+  $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b) openDist(b.dataset.dist); });
+  $('#distBody').addEventListener('click', e => { if (e.target.closest('#distOk')) $('#dlgDist').close(); });
   bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });
