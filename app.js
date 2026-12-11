@@ -342,7 +342,7 @@ const haptic = kind => {
    interrupteurs des paramètres (y compris celui de « vibrations », même éteint : activer comme désactiver se sent). */
 const TAP = 'button, a[href], [role="button"], [role="switch"], summary';
 const HX = '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">';
-const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip, .sf, .ch-stage');   // + écran de série et coffre : aucun défilement à gêner
+const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip, .sf, .ch-stage, .sp-flame');   // + écran de série et coffre : aucun défilement à gêner
 function syncSwitches() {
   const ios = IOS && !CAN_VIBRATE;
   document.querySelectorAll(TAP).forEach(b => {
@@ -1902,7 +1902,9 @@ function bindStreakUp() {
     sf.y0 = e.clientY; sf.pid = e.pointerId;
     haptic('light');                                       // le doigt se pose : la flamme est « prise »
     body.classList.add('drag');                            // pendant le geste, la flamme suit le doigt sans transition
-    try { body.setPointerCapture(e.pointerId); } catch {}
+    // Souris seulement : un doigt reste déjà attaché à ce qu'il touche. Capturer le toucher détournerait le clic de
+    // l'interrupteur invisible (iPhone) : il ne basculerait plus, et le tic ne se jouerait pas.
+    if (e.pointerType === 'mouse') try { body.setPointerCapture(e.pointerId); } catch {}
   });
   body.addEventListener('pointermove', e => {
     if (!sf || sf.lit || sf.y0 === null || e.pointerId !== sf.pid) return;

@@ -158,7 +158,8 @@ small { color: var(--muted); }
 .task.enter { animation: enter .4s var(--ease); }
 @keyframes enter { from { opacity: 0; transform: translateY(-.4rem); } }
 .hx-host { position: relative; }
-.tgl > .hx { z-index: 2; }                   /* au-dessus du rond de l'interrupteur */
+.tgl > .hx { z-index: 2; }
+.sf-top > .hx, .sp-flame > .hx { z-index: 6; }   /* au-dessus de la flamme : c'est lui que le doigt touche */                   /* au-dessus du rond de l'interrupteur */
 .hx { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 0; }   /* jamais modifié pendant un toucher (voir syncSwitches) */
 .main-row, .sub, .tab, .opt-btn, .p-link { position: relative; }
 .xp { z-index: 1; }
