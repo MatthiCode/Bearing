@@ -158,8 +158,8 @@ small { color: var(--muted); }
 .task.enter { animation: enter .4s var(--ease); }
 @keyframes enter { from { opacity: 0; transform: translateY(-.4rem); } }
 .hx-host { position: relative; }
-.tgl > .hx { z-index: 2; }
-.sf-top > .hx, .sp-flame > .hx { z-index: 6; }   /* au-dessus de la flamme : c'est lui que le doigt touche */                   /* au-dessus du rond de l'interrupteur */
+.tgl > .hx { z-index: 2; }                   /* au-dessus du rond de l'interrupteur */
+.sf-top > .hx, .sp-flame > .hx { z-index: 6; }   /* au-dessus de la flamme : c'est lui que le doigt touche */
 .hx { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 0; }   /* jamais modifié pendant un toucher (voir syncSwitches) */
 .main-row, .sub, .tab, .opt-btn, .p-link { position: relative; }
 .xp { z-index: 1; }
@@ -189,6 +189,39 @@ small { color: var(--muted); }
 .subs { list-style: none; margin: .55rem 0 0; padding: 0 0 0 .2rem; border-left: 1px solid #222; margin-left: .15rem; }
 .sub { padding: .4rem 0 .4rem 1rem; font-size: 1rem; color: var(--soft); transition: color .3s; }
 .sub.done { color: #4d4d52; text-decoration: line-through; }
+/* Quantité : l'anneau se remplit d'une part à chaque toucher */
+.qty { position: relative; flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; color: var(--text); }
+.qty svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 3; stroke-linecap: round; }
+.qty .trk { stroke: #2a2a2c; }
+.qty .run { stroke: var(--accent); stroke-dasharray: 100; transition: stroke-dashoffset .5s cubic-bezier(.3, 1.4, .5, 1); }
+.qty .q-n { position: relative; display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1; }
+.qty .q-n b { font-size: .85rem; font-weight: 700; }
+.qty .q-n small { font-size: .6rem; color: var(--muted); }
+.qty .q-n svg { position: static; width: 1rem; height: 1rem; transform: none; fill: currentColor; stroke: none; }
+.qty.full { background: var(--accent); border-radius: 50%; color: var(--on-accent); }
+.qty.full .trk { stroke: transparent; }
+.qty.q-up { animation: q-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.qty.q-up .q-n b { animation: q-num .35s cubic-bezier(.3, 1.6, .5, 1); }
+.qty.full.q-up { animation: q-full .55s cubic-bezier(.3, 1.6, .5, 1); }
+.qty.q-down { animation: q-drop .3s ease-out; }
+@keyframes q-pop { 40% { transform: scale(1.14); } }
+@keyframes q-num { from { transform: translateY(.35rem); opacity: 0; } }
+@keyframes q-full { 0% { transform: scale(.8); } 50% { transform: scale(1.2); } }
+@keyframes q-drop { 40% { transform: scale(.9); } }
+.card.done .qty.full { opacity: .45; transition: opacity .4s .3s; }
+.q-amt { color: var(--soft); font-variant-numeric: tabular-nums; }
+/* Ligne « quantité » (création et fiche) */
+.stepper { display: flex; align-items: center; flex: none; background: var(--surface); border-radius: 999px; }
+.stepper button { width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; color: var(--text); }
+.stepper button:disabled { color: #3a3a3c; }
+.stepper button:not(:disabled):active { background: var(--surface-2); }
+.stepper label { display: flex; align-items: baseline; color: var(--muted); }
+.stepper small { font-size: .8rem; }
+.stepper input { width: 1.9rem; background: none; border: 0; outline: 0; padding: 0; text-align: center; font-size: 1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.qty-u { flex: 1; width: 0; }
+.qty-note { margin: -.1rem 0 .15rem 4.5rem; font-size: .78rem; color: var(--muted); line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .qty .run { transition: none; } }
 .empty { text-align: left; color: var(--muted); padding: 2rem 0; line-height: 1.6; font-size: 1.05rem; }
 .empty b { color: var(--soft); font-weight: 500; }
 

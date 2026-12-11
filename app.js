@@ -227,6 +227,13 @@ function cleanLink(v) {
 }
 const linkHost = l => { try { return new URL(l).hostname.replace(/^www\./, ''); } catch { return 'lien'; } };
 
+// Quantité d'une tâche : n doses (2 à 99) et le nom d'une dose (« 100 ml », « verre »…), facultatif.
+const QTY_MAX = 99;
+function cleanQty(q) {
+  if (!q || typeof q !== 'object') return null;
+  const n = Math.floor(Number(q.n));
+  return n >= 2 ? { n: Math.min(n, QTY_MAX), u: str(q.u, 24).trim() } : null;
+}
 function cleanTask(t) {
   if (!t || typeof t !== 'object' || !str(t.title, 1)) return null;
   const o = {
@@ -239,7 +246,12 @@ function cleanTask(t) {
     cat: CAT[t.cat] ? t.cat : '',
     link: cleanLink(t.link) || '',
     skip: {},                                      // jours sautés d'une tâche récurrente (repoussée au lendemain)
+    qty: cleanQty(t.qty), count: {},               // quantité : n fois une dose (ex. 10 × 100 ml), et où on en est chaque jour
   };
+  if (o.qty && t.count && typeof t.count === 'object') for (const k in t.count) {
+    const v = Math.floor(Number(t.count[k]));
+    if (isDate(k) && v > 0) o.count[k] = Math.min(v, o.qty.n);
+  }
   if (t.skip && typeof t.skip === 'object') for (const k in t.skip) if (isDate(k)) o.skip[k] = 1;
   if (o.freq === 'weekly' && !o.days.length) o.days = [parse(o.date).getDay()];
   (Array.isArray(t.subs) ? t.subs : []).forEach(s => { if (s && str(s.title, 1)) o.subs.push({ id: str(s.id, 32) || uid(), title: str(s.title, 100) }); });
@@ -567,6 +579,36 @@ function freqLabel(t) {
 // À partir de 21 h, une flèche repousse à demain ce qui n'est pas fait (sauf les tâches quotidiennes : elles reviennent demain de toute façon).
 const LATE_H = 21;
 const isLate = () => new Date().getHours() >= LATE_H;
+/* ---- Quantités ----
+   Une tâche « boire 1 litre » en 10 × 100 ml : chaque toucher ajoute une dose, l'anneau se remplit d'un dixième,
+   et la dixième dose coche la tâche. */
+const qtyOf = t => t.qty && t.qty.n > 1 ? t.qty : null;
+const countOf = (t, ds) => { const q = qtyOf(t); return !q ? 0 : t.done[ds] ? q.n : Math.min((t.count || {})[ds] || 0, q.n - 1); };
+// « 100 ml » → { v: 100, unit: 'ml' } ; « verre » → { v: null, unit: 'verre' }.
+function doseOf(q) {
+  const m = q.u.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  return m ? { v: parseFloat(m[1].replace(',', '.')), unit: m[2].trim() } : { v: null, unit: q.u };
+}
+// Une quantité lisible : 1000 ml → 1 l, 1500 g → 1,5 kg…
+const BIG_UNIT = { ml: ['l', 1000], cl: ['l', 100], g: ['kg', 1000], m: ['km', 1000], min: ['h', 60] };
+function amount(v, unit) {
+  const big = BIG_UNIT[unit.toLowerCase()];
+  if (big && v >= big[1]) { v /= big[1]; unit = big[0]; }
+  return `${(Math.round(v * 100) / 100).toLocaleString('fr-FR')}${unit ? ' ' + unit : ''}`;
+}
+// Ce qui est fait sur le total : « 300 ml / 1 l », ou « 3/10 verres ».
+function qtyLabel(q, k) {
+  const d = doseOf(q);
+  if (k >= q.n) return d.v !== null ? amount(q.n * d.v, d.unit) : `${q.n}${d.unit ? ' ' + d.unit : ''}`;   // fini : le total seul
+  if (d.v !== null) return `${amount(k * d.v, d.unit)} / ${amount(q.n * d.v, d.unit)}`;
+  return `${k}/${q.n}${d.unit ? ' ' + d.unit : ''}`;
+}
+// L'anneau : un cercle qui se remplit d'une part à chaque dose, coché quand il est plein.
+function qtyRing(q, k) {
+  return `<span class="qty ${k >= q.n ? 'full' : ''}" aria-hidden="true">
+    <svg viewBox="0 0 40 40"><circle class="trk" cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17" pathLength="100" style="stroke-dashoffset:${(100 - 100 * k / q.n).toFixed(2)}"/></svg>
+    <span class="q-n">${k >= q.n ? ico('Check') : `<b>${k}</b><small>/${q.n}</small>`}</span></span>`;
+}
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
@@ -576,6 +618,8 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
+  const q = qtyOf(t), k = countOf(t, ds);
+  if (q) meta.unshift(`<span class="q-amt">${esc(qtyLabel(q, k))}</span>`);
   if (t.link) meta.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
     `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
@@ -584,8 +628,8 @@ function taskHTML(t, ds, isToday, nowHM) {
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
     <button class="trash" data-del aria-label="Supprimer">${ico('Trash')}</button>
     <div class="card ${done ? 'done' : ''}">
-      <div class="main-row" tabindex="0" role="checkbox" aria-checked="${done}">
-        <div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
+      <div class="main-row ${q ? 'has-qty' : ''}" tabindex="0" role="checkbox" aria-checked="${done}"${q ? ` aria-label="${esc(t.title)}, ${esc(qtyLabel(q, k))}"` : ''}>
+        ${q ? qtyRing(q, k) : ''}<div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
         ${later}${xp}
       </div>${subs}
     </div></li>`;
@@ -757,10 +801,50 @@ function guardToday(el) {
   return false;
 }
 
+// L'anneau et la quantité d'une tâche, mis à jour sur place (sans redessiner la liste : l'anneau glisse jusqu'à sa part).
+function paintQty(t, ds, pop) {
+  const q = qtyOf(t), li = $(`.task[data-id="${CSS.escape(t.id)}"]`);
+  if (!q || !li) return;
+  const k = countOf(t, ds), ring = li.querySelector('.qty'), amt = li.querySelector('.q-amt');
+  if (ring) {
+    ring.outerHTML = qtyRing(q, k);
+    const r = li.querySelector('.qty'), run = r.querySelector('.run'), to = run.style.strokeDashoffset;
+    if (pop && !calm.matches) {                                     // part d'avant, puis la nouvelle : l'anneau glisse
+      run.style.transition = 'none'; run.style.strokeDashoffset = (100 - 100 * (k - pop) / q.n).toFixed(2);
+      void r.getBoundingClientRect(); run.style.transition = ''; run.style.strokeDashoffset = to;
+    }
+    if (pop && !calm.matches) r.classList.add(pop > 0 ? 'q-up' : 'q-down');
+  }
+  if (amt) amt.textContent = qtyLabel(q, k);
+  li.querySelector('.main-row').setAttribute('aria-label', `${t.title}, ${qtyLabel(q, k)}`);
+}
+// Une dose de plus (ou de moins, pour « annuler »). La dernière coche la tâche.
+function addDose(t, dir = 1) {
+  const q = qtyOf(t), ds = today(), k = countOf(t, ds) + dir;
+  t.count = t.count || {};
+  if (!q || t.done[ds] || k < 0) return;
+  if (k >= q.n) { delete t.count[ds]; return completeTask(t); }
+  if (k) t.count[ds] = k; else delete t.count[ds];
+  save(); paintQty(t, ds, dir);
+  if (dir < 0) { haptic('tick'); sfx('uncheck'); return; }
+  haptic([Math.round(8 + 14 * k / q.n)]); sfx('sub'); stampHour();               // un peu plus fort à mesure que l'anneau se remplit
+  const d = doseOf(q), ring = $(`.task[data-id="${CSS.escape(t.id)}"] .qty`);
+  if (ring) fx(ring, d.v !== null ? `+${amount(d.v, d.unit)}` : '+1');
+  toast(`${t.title} · ${qtyLabel(q, k)}`, 'annuler', () => addDose(t, -1), 2600);
+}
 function toggleTask(id) {
   const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] .main-row`))) return;
+  if (qtyOf(t) && !t.done[today()]) return addDose(t);
+  completeTask(t);
+}
+function completeTask(t) {
+  const id = t.id, q = qtyOf(t);
   const ds = today(), lit = S.log[ds] > 0, target = $(`.task[data-id="${CSS.escape(id)}"] .title`);
   const completing = !t.done[ds];
+  if (q) {
+    t.count = t.count || {};                           // l'anneau finit de se remplir (ou perd sa dernière part) avant que la tâche bouge
+    if (completing) delete t.count[ds]; else t.count[ds] = q.n - 1;
+  }
   if (completing) {
     setMain(t, ds, true);
     t.subs.forEach(s => setSub(t, s.id, ds, true));
@@ -768,6 +852,7 @@ function toggleTask(id) {
   } else { setMain(t, ds, false); sfx('uncheck'); }
   justId = id;
   syncStreakReward(ds); save();
+  if (q) { paintQty(t, ds, completing ? 1 : -1); $('#toast').classList.remove('show'); }
   // Le trait se dessine sur la tâche, à sa place, avant qu'elle ne descende en bas de la liste.
   const card = target && target.closest('.card');
   // Décocher : le trait se retire de droite à gauche et le texte se rallume, puis la tâche reprend sa place.
@@ -817,7 +902,7 @@ function postpone(id) {
   else {
     t.skip[td] = 1;
     if (!occursOn(t, tm)) {
-      copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, created: Date.now() });
+      copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, count: {}, created: Date.now() });
       S.tasks.push(copy);
     }
   }
@@ -870,7 +955,7 @@ function slideRender(id) {
 }
 
 /* ============================== Composer ============================== */
-const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null, link: '' });   // cat null = devinée d'après le titre
+const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null, link: '', qn: 1, qu: '' });   // cat null = devinée d'après le titre
 let draft = newDraft();
 
 // Lignes « répéter / heure / quand », partagées par la zone d'écriture et la fiche d'une tâche.
@@ -887,10 +972,24 @@ function whenRows(d, p, min) {
     <div class="opt-row"><span class="lbl">quand</span>${when}</div>`;
 }
 
-const markOpts = () => $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null || !!draft.link);
+// Ligne « quantité » : combien de fois (− 10 +) et ce que vaut une fois (« 100 ml »). 1 fois = tâche simple.
+function qtyNote(n, u) {
+  if (n < 2) return 'une touche suffit pour la cocher. ajoute des fois pour la remplir petit à petit.';
+  const d = doseOf({ n, u });
+  return d.v !== null ? `${n} touches de ${amount(d.v, d.unit)} : ${amount(n * d.v, d.unit)} en tout` : `${n} touches pour la cocher${u ? `, une par ${u}` : ''}`;
+}
+function qtyRows(n, u, p) {
+  return `<div class="opt-row qty-row"><span class="lbl">quantité</span>
+    <div class="stepper"><button type="button" data-qn="-1" aria-label="Une fois de moins"${n <= 1 ? ' disabled' : ''}>−</button><label><small>×</small><input type="number" id="${p}QtyN" inputmode="numeric" min="1" max="${QTY_MAX}" value="${n}" aria-label="Nombre de fois"></label><button type="button" data-qn="1" aria-label="Une fois de plus"${n >= QTY_MAX ? ' disabled' : ''}>+</button></div>
+    <input class="inp qty-u" id="${p}QtyU" value="${esc(u)}" maxlength="24" placeholder="dose : 100 ml" aria-label="Ce que vaut une fois" autocomplete="off"></div>
+    <p class="qty-note" id="${p}QtyNote">${esc(qtyNote(n, u))}</p>`;
+}
+const qtyN = v => clamp(Math.floor(Number(v)) || 1, 1, QTY_MAX);
+const markOpts = () => $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null || !!draft.link || draft.qn > 1);
 function renderOpts() {
   const d = draft, prevCat = catScroll($('#addOpts'));
   $('#addOpts').innerHTML = `<div class="opts-inner">${whenRows(d, 'opt', today())}
+    ${qtyRows(d.qn, d.qu, 'opt')}
     <div class="opt-row"><label class="lbl" for="optLink">lien</label><input type="url" class="inp link-in" id="optLink" value="${esc(d.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
   markOpts();
@@ -939,6 +1038,7 @@ function addTask(title) {
     subs: [], done: {}, subDone: {}, created: Date.now(),
     cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
     link: d.link || '',
+    qty: cleanQty({ n: d.qn, u: $('#optQtyU') ? $('#optQtyU').value : d.qu }), count: {},
   };
   S.tasks.push(t); save(); sfx('add');
   achv();
@@ -1648,10 +1748,11 @@ function renderTaskDlg(focusSub) {
   const prevCat = catScroll($('#taskBody'));
   $('#taskBody').innerHTML = `
     <h2>modifier la tâche</h2>
-    <p class="sub">ajoute un lien, change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
+    <p class="sub">ajoute un lien ou une quantité, change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
     <div class="field"><span>lien</span><div class="link-row" id="tLinkRow">${linkRow(t)}</div></div>
     <div class="t-when" id="tWhen">${whenHtml(t)}</div>
+    <div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>
     <div class="field"><span>catégorie</span>${catPicker(t.cat, false)}</div>
     <div class="sub-edit"><span class="sec">étapes</span>
       ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}
@@ -1714,6 +1815,15 @@ function addSubs(t, titles) {
   haptic('tick'); save(); render(); renderTaskDlg(); achv();
 }
 
+// Quantité d'une tâche existante : s'applique tout de suite. Une fois = tâche simple.
+function editQty(t, n, u) {
+  const was = t.qty ? t.qty.n : 1;
+  t.qty = { n: qtyN(n), u: str(u, 24).trim() };
+  t.count = t.count || {};
+  save(); render();
+  if (t.qty.n !== was) { const el = $('#tQty'); if (el) el.innerHTML = qtyRows(t.qty.n, t.qty.u, 'tq'); }
+  else $('#tqQtyNote').textContent = qtyNote(t.qty.n, t.qty.u);
+}
 function bindTaskDlg() {
   const body = $('#taskBody'), dlg = $('#dlgTask');
   body.addEventListener('submit', e => {
@@ -1725,6 +1835,8 @@ function bindTaskDlg() {
   });
   body.addEventListener('change', e => {
     const tw = task(editing);
+    if (tw && e.target.id === 'tqQtyN') return editQty(tw, e.target.value, $('#tqQtyU').value);
+    if (tw && e.target.id === 'tqQtyU') return editQty(tw, tw.qty ? tw.qty.n : 1, e.target.value);
     if (tw && e.target.id === 'twTime') return editWhen(tw, { time: /^\d{2}:\d{2}$/.test(e.target.value) ? e.target.value : '' });
     if (tw && e.target.id === 'twDate') return editWhen(tw, { date: e.target.value }, e.target);
     if (tw && e.target.id === 'tLink') {
@@ -1743,6 +1855,8 @@ function bindTaskDlg() {
     const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
     const fq = e.target.closest('#tWhen [data-freq]'), dy = e.target.closest('#tWhen [data-day]');
     if (fq) { editWhen(t, { freq: fq.dataset.freq }, fq); return; }
+    const qn = e.target.closest('[data-qn]');
+    if (qn) { haptic('tick'); editQty(t, (t.qty ? t.qty.n : 1) + +qn.dataset.qn, $('#tqQtyU').value); return; }
     if (dy) { const k = +dy.dataset.day; editWhen(t, { days: t.days.includes(k) ? t.days.filter(x => x !== k) : [...t.days, k] }, dy); return; }
     if (e.target.closest('#tWhen [data-clear-time]')) { editWhen(t, { time: '' }); return; }
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
@@ -2916,7 +3030,9 @@ function bindComposer() {
   });
   $('#addOpts').addEventListener('click', e => {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]'), c = e.target.closest('[data-cat]');
-    if (f || d || c) haptic('tick');
+    const qn = e.target.closest('[data-qn]');
+    if (f || d || c || qn) haptic('tick');
+    if (qn) { draft.qn = qtyN(draft.qn + +qn.dataset.qn); renderOpts(); return; }
     if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas
       draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; markCat(c);
       markOpts();
@@ -2932,8 +3048,12 @@ function bindComposer() {
       renderOpts();
     } else if (e.target.closest('[data-clear-time]')) { draft.time = ''; renderOpts(); }
   });
+  $('#addOpts').addEventListener('input', e => {
+    if (e.target.id === 'optQtyU') { draft.qu = e.target.value.trim(); $('#optQtyNote').textContent = qtyNote(draft.qn, draft.qu); }
+  });
   $('#addOpts').addEventListener('change', e => {
-    if (e.target.id === 'optTime') { draft.time = e.target.value; renderOpts(); }
+    if (e.target.id === 'optQtyN') { draft.qn = qtyN(e.target.value); renderOpts(); }
+    else if (e.target.id === 'optTime') { draft.time = e.target.value; renderOpts(); }
     else if (e.target.id === 'optDate') { draft.date = e.target.value || today(); renderOpts(); }
     else if (e.target.id === 'optLink') {
       const l = cleanLink(e.target.value);
