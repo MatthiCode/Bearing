@@ -911,6 +911,8 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .cc-txt { flex: 1; min-width: 0; display: grid; gap: .1rem; }
 .cc-txt b { font-weight: 600; font-size: .98rem; }
 .cc-txt small { font-size: .78rem; color: var(--muted); }
+.cc-done { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.cc-done svg { width: 1rem; height: 1rem; }
 .cc-go { flex: none; font-size: .82rem; font-weight: 600; padding: .45rem .85rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
 .chest-card.ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 60%); }
 .chest-card.ready .cc-ico { color: var(--on-accent); background: var(--accent); border-color: transparent; animation: cc-wiggle 3.2s ease-in-out infinite; }

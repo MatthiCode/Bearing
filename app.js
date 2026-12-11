@@ -767,7 +767,6 @@ function renderHeat() {
   }
   $('#heat').style.setProperty('--cols', weeks);
   $('#heat').innerHTML = `<div class="months">${months}</div><div class="cells">${cells}</div>`;
-  $('#heatSummary').textContent = `${total} ${plural(total, 'action', 'actions')} · ${active} ${plural(active, 'jour actif', 'jours actifs')}`;
 }
 
 function heatInfo(el) {
@@ -2218,10 +2217,10 @@ function renderChest() {
   b.classList.toggle('ready', n > 0);
   b.innerHTML = n ? `
     <span class="cc-ico">${chestIco()}${n > 1 ? `<em>${n}</em>` : ''}</span>
-    <span class="cc-txt"><b>${n > 1 ? `${n} coffres à ouvrir` : 'un coffre à ouvrir'}</b><small>touche-le pour le faire monter en rareté</small></span>
+    <span class="cc-txt"><b>${n > 1 ? `${n} coffres` : 'coffre'}</b></span>
     <span class="cc-go">ouvrir</span>` : `
     <span class="cc-ico">${chestIco()}</span>
-    <span class="cc-txt"><b>coffre du jour</b><small>${S.chestDay === today() ? 'récupéré · reviens demain' : 'termine toutes tes tâches du jour'}</small></span>`;
+    <span class="cc-txt"><b>coffre du jour</b></span>${S.chestDay === today() ? `<span class="cc-done">${ico('Check')}</span>` : ''}`;
 }
 
 // Tirage d'un coffre : liste de lots { k, n }.
@@ -3597,7 +3596,7 @@ function renderRecapBtn() {
   const b = $('#recapBtn');
   b.classList.toggle('ready', fresh);
   b.innerHTML = `<span class="cc-ico">${ico('Sparkles')}</span>
-    <span class="cc-txt"><b>${recapReady() ? 'ta semaine en bref' : 'ta semaine dernière'}</b><small>${weekLabel(mon)}</small></span>
+    <span class="cc-txt"><b>${recapReady() ? 'ta semaine en bref' : 'ta semaine dernière'}</b></span>
     ${fresh ? '<span class="cc-go">voir</span>' : ico('ChevronRight', 'rc-go')}`;
 }
 // Ouverture automatique : dimanche à partir de midi, une fois par semaine, si l'app est ouverte et que rien d'autre n'est affiché.
