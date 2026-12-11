@@ -552,6 +552,9 @@ function renderStats() {
   $('#streakNow').textContent = cur;
   $('#fabNum').textContent = cur;
   $('#statStreak').classList.toggle('lit', lit);
+  $('#homeStreakN').textContent = cur;
+  $('#homeStreak').classList.toggle('lit', lit);
+  $('#homeStreak').setAttribute('aria-label', `Série : ${plural(cur, 'jour', 'jours')}`);
   $('#fabStats').classList.toggle('lit', lit);
   $('#statStreak').title = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
 }
@@ -1777,7 +1780,12 @@ function bindProfile() {
   $('#dlgProfile').addEventListener('close', () => {
     if (!S.profile.name) { S.profile.name = 'Voyageur'; save(); render(); }
   });
-  $('#avatar').onclick = $('#name').onclick = $('#me').onclick = () => openProfile(!S.profile.name);
+  $('#avatar').onclick = $('#name').onclick = () => openProfile(!S.profile.name);
+  // La photo en haut de l'écran principal ouvre le profil (pendant le tuto, ou sans pseudo : la fiche à remplir).
+  $('#me').onclick = () => { if (S.tuto !== 1 || !S.profile.name || wide.matches) openProfile(!S.profile.name); else setTab('panel'); };
+  $('#pSettings').onclick = () => setTab('settings');
+  $('#homeStreak').onclick = openStreakPage;
+  $('#homeCoins').onclick = openShop;
   $('#goal').onclick = () => openProfile(false, '#fGoal');
 }
 
@@ -2441,7 +2449,10 @@ function achv(delay = 700) {
   announce(got, delay);
 }
 
-function renderCoins() { $('#coinCount').textContent = S.coins.toLocaleString('fr-FR'); }
+function renderCoins() {
+  $('#coinCount').textContent = $('#homeCoinsN').textContent = S.coins.toLocaleString('fr-FR');
+  $('#homeCoins').setAttribute('aria-label', `${S.coins} pièces : ouvrir la boutique`);
+}
 
 function renderAchv() {
   $('#achvCount').textContent = `${ACH.filter(a => S.achv[a.id]).length}/${ACH.length}`;
