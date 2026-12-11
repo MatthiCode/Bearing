@@ -29,19 +29,20 @@ const PROMO = 'freebearing';
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
 
+// Rangs en lettres, du rang F au rang SSS.
 const RANKS = [
-  { name: 'Égaré',       xp: 0 },
-  { name: 'Éclaireur',   xp: 100 },
-  { name: 'Explorateur', xp: 300 },
-  { name: 'Navigateur',  xp: 650 },
-  { name: 'Cartographe', xp: 1200 },
-  { name: 'Capitaine',   xp: 2000 },
-  { name: 'Commodore',   xp: 3200 },
-  { name: 'Amiral',      xp: 5000 },
-  { name: 'Légende',     xp: 8000 },
-  { name: 'Cap Nord',    xp: 12000 },
+  { name: 'F',   xp: 0 },
+  { name: 'E',   xp: 100 },
+  { name: 'D',   xp: 300 },
+  { name: 'C',   xp: 650 },
+  { name: 'B',   xp: 1200 },
+  { name: 'A',   xp: 2000 },
+  { name: 'S',   xp: 3200 },
+  { name: 'S+',  xp: 5000 },
+  { name: 'SS',  xp: 8000 },
+  { name: 'SSS', xp: 12000 },
 ];
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const rankLabel = i => 'rang ' + RANKS[i].name;
 // Couleurs de l'app (paramètres) : les teintes sont dans style.css (:root[data-theme]).
 const THEMES = [
   { id: '',       name: 'noir',       a: '#ffffff', bg: '#000000' },
@@ -163,7 +164,7 @@ const ACH = [
   { g: 'catégories', id: 'finances10', name: 'gestionnaire',       desc: 'termine 10 tâches finances',            goal: 10, val: c => catCount(c, 'finances') },
   { g: 'catégories', id: 'perso10',   name: 'temps pour soi',      desc: 'termine 10 tâches perso',               goal: 10, val: c => catCount(c, 'perso') },
 
-  ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: 'rang ' + RANKS[i].name.toLowerCase(), desc: `atteins le rang ${RANKS[i].name.toLowerCase()} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
+  ...[2, 4, 5, 7, 9].map(i => ({ g: 'rangs', id: 'rank' + i, name: rankLabel(i), desc: `atteins le rang ${RANKS[i].name} (${RANKS[i].xp.toLocaleString('fr-FR')} xp)`, goal: RANKS[i].xp, val: c => c.xp })),
 
   // Rubriques : lire les fiches de conseils et les mettre en pratique.
   { g: 'rubriques', id: 'read1',    name: 'curieux',            desc: 'lis ta première fiche conseil',             goal: 1,   val: c => c.read },
@@ -526,8 +527,9 @@ function renderProfile() {
   renderHello();
   $('#goalText').textContent = p.goal || 'définis ton cap';
   $('#goal').classList.toggle('set', !!p.goal);
-  $('#rankRoman').textContent = ROMAN[i];
-  $('#rankName').textContent = cur.name.toLowerCase();
+  $('#rankRoman').textContent = cur.name;
+  $('#rank').dataset.r = cur.name;
+  $('#rank').setAttribute('aria-label', `${rankLabel(i)} : voir tous les rangs`);
   const pct = next ? Math.min(100, Math.max(0, (S.xp - cur.xp) / (next.xp - cur.xp) * 100)) : 100;
   $('#xpFill').style.width = pct + '%';
   $('#xpFill').classList.toggle('empty', pct < 1);
@@ -535,7 +537,7 @@ function renderProfile() {
   $('#xpNow').innerHTML = `<b>${S.xp.toLocaleString('fr-FR')}</b> xp`;
   $('#xpPct').textContent = next ? `${Math.floor(pct)} %` : 'max';
   $('#xpFrom').textContent = next ? `encore ${(next.xp - S.xp).toLocaleString('fr-FR')} xp` : 'rang maximum atteint';
-  $('#xpNext').innerHTML = next ? `prochain rang <b>${ROMAN[i + 1]} · ${esc(next.name.toLowerCase())}</b>` : '';
+  $('#xpNext').innerHTML = next ? `prochain rang <b>${esc(next.name)}</b>` : '';
 }
 
 // « bonjour Matt » sur l'écran principal, selon l'heure.
@@ -1932,14 +1934,14 @@ function openRanks() {
     </div>
     <div class="rank-list">${RANKS.map((r, i) => `
       <div class="rank-item ${i <= cur ? 'reached' : ''} ${i === cur ? 'current' : ''}">
-        <span class="roman">${ROMAN[i]}</span><b>${r.name.toLowerCase()}</b><span class="xpv">${r.xp} xp</span></div>`).join('')}
+        <span class="roman">${r.name}</span><b>${rankLabel(i)}</b><span class="xpv">${r.xp.toLocaleString('fr-FR')} xp</span></div>`).join('')}
     </div>`;
   $('#dlgRanks').showModal();
 }
 
 function showRankUp(i) {
   $('#rankUpBody').innerHTML = `
-    <div class="big">${ROMAN[i]}</div><p>nouveau rang</p><h3>${RANKS[i].name.toLowerCase()}</h3>
+    <div class="big rank-big">${RANKS[i].name}</div><p>nouveau rang</p><h3>${rankLabel(i)}</h3>
     <p>${S.xp} xp · continue sur ta lancée</p><button class="primary" id="rankUpOk">continuer</button>`;
   $('#dlgRankUp').showModal();
   haptic('rank'); sfx('rank');
@@ -2963,7 +2965,7 @@ function renderSettings() {
       <h2 class="set-h">profil</h2>
       <button class="set-card set-profile" id="setProfile">
         <span class="me set-av" style="${p.avatar ? `background-image:url(&quot;${esc(p.avatar)}&quot;)` : ''}">${p.avatar ? '' : esc((p.name || 'V').trim().charAt(0).toUpperCase())}</span>
-        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>${p.goal ? esc(p.goal) : 'définis ton cap'} · ${esc(RANKS[i].name.toLowerCase())}</small></span>
+        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>${p.goal ? esc(p.goal) : 'définis ton cap'} · ${esc(rankLabel(i))}</small></span>
         ${ico('ChevronRight', 'set-go')}
       </button>
     </section>
