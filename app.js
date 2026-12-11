@@ -747,7 +747,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderBoost(); renderChest(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (sub === 'shopPage') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderBoost(); renderChest(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (tab === 'shop') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -1304,7 +1304,7 @@ function claim(scope, el) {
 // sur grand écran il est toujours affiché à droite, l'onglet disparaît).
 const wide = matchMedia('(min-width: 980px)');
 let tab = 'home';
-const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings' };
+const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#shopPage' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
   if (sub && !fromHistory) { closeSub(true); pendingTab = name; history.back(); return; }   // on referme d'abord la page ouverte
@@ -1313,6 +1313,8 @@ function setTab(name, fromHistory) {
   $('#panel').classList.toggle('open', name === 'panel');
   $('#tips').classList.toggle('open', name === 'tips');
   $('#settings').classList.toggle('open', name === 'settings');
+  $('#shopPage').classList.toggle('open', name === 'shop');
+  if (name === 'shop') { renderShop(); $('#shopPage').scrollTop = 0; }
   if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
@@ -2879,7 +2881,7 @@ const coinTxt = n => `${n.toLocaleString('fr-FR')} ${plural(Math.abs(n), 'pièce
 function pickTheme(id) {
   if (S.settings.theme === id) return;
   if (!ownsTheme(id)) return buyTheme(id);
-  S.settings.theme = id; save(); applyTheme(); renderSettings(); if (sub === 'shopPage') renderShop(); sfx('toggle', true);
+  S.settings.theme = id; save(); applyTheme(); renderSettings(); if (tab === 'shop') renderShop(); sfx('toggle', true);
 }
 function buyTheme(id) {
   const t = THEMES.find(x => x.id === id);
@@ -2956,13 +2958,12 @@ function dropPromo() {
   toast('code désactivé');
 }
 
-function openShop() { renderShop(); openSub('shopPage'); }
+function openShop() { setTab('shop'); }   // la boutique est un onglet de la barre
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX;
   const price = (n, attrs, off) => S.premium ? `<button class="price free" ${attrs}>offert</button>`
     : `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
   $('#shopBody').innerHTML = `
-    <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <div class="shop-head"><h1 class="sub-t">boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
     ${S.premium ? `<p class="promo-on">${ico('Sparkles')}code Freebearing actif · tout est offert</p>` : ''}
     <p class="note">+${COIN_DAY} pièces chaque jour où tu ouvres l'app, +${COIN_STEP} par jour d'affilée (jusqu'à ${COIN_DAY_MAX})${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}</p>

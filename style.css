@@ -453,6 +453,8 @@ small { color: var(--muted); }
   transition: color .25s var(--ease), transform .2s var(--ease);
 }
 .tab > svg, .tab-ico > svg { width: 1.3rem; height: 1.3rem; }
+.tab > [data-ico] { display: block; line-height: 0; }
+.tab > [data-ico] svg { width: 1.3rem; height: 1.3rem; }
 .tab span { line-height: 1; font-weight: 500; }
 .tab:hover, .tab.on { color: var(--accent); }
 .tab:active { transform: scale(.92); }
@@ -1383,7 +1385,7 @@ button.set-card.set-row { flex-direction: row; }
 
 /* ---------- Boutique ---------- */
 .shop { gap: .9rem; }
-.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; }   /* même hauteur que les autres onglets */
 .purse { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem .45rem .7rem; border-radius: 999px; background: var(--surface-2); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .purse svg { width: 1.2rem; height: 1.2rem; color: var(--accent); }
 .purse b { font-weight: 700; }
