@@ -2463,14 +2463,6 @@ function checkAchv() {
   return got;
 }
 
-function announce(list, delay, tries = 0) {
-  setTimeout(() => {
-    if (document.querySelector('dialog[open]') && tries < 15) return announce(list, 1200, tries + 1);   // pas par-dessus un dialogue
-    haptic('success'); sfx('achv');
-    toast(list.length === 1 ? `succès · ${list[0].name}` : `${list.length} succès débloqués`, 'voir', openAchv, 4800);
-  }, delay);
-}
-
 // Distinctions : niveaux nouvellement franchis (un coffre chacun ; coffres pleins : 50 pièces à la place).
 const distLv = d => (S.dist[d.id] || []).length;
 function distReady() {
@@ -2507,8 +2499,7 @@ function achv(delay = 700) {
   const got = checkAchv(), lv = checkDist();
   if (!got.length && !lv.length) return;
   save(); renderAchv(); renderChest(); renderCoins();
-  if (got.length) announce(got, delay);
-  if (lv.length) announceDist(lv, delay + (got.length ? 2400 : 0));
+  if (lv.length) announceDist(lv, delay);
 }
 
 function renderCoins() {
@@ -2517,39 +2508,8 @@ function renderCoins() {
 }
 
 function renderAchv() {
-  $('#achvCount').textContent = `${ACH.filter(a => S.achv[a.id]).length}/${ACH.length}`;
-}
-
-// Catégories de succès pliées : simple confort d'affichage, gardé à part de la sauvegarde.
-const FOLD_KEY = KEY + ':plis';
-function achvFolds() { try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
-function toggleFold(grp) {
-  const g = grp.dataset.g, f = grp.classList.toggle('fold');
-  grp.querySelector('.a-head').setAttribute('aria-expanded', !f);
-  const all = achvFolds().filter(x => x !== g); if (f) all.push(g);
-  try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch {}
-  sfx('toggle', !f); haptic('tick');
-}
-function achvListHTML() {
-  const c = achCtx(), got = ACH.filter(a => S.achv[a.id]).length;
-  let html = `<div class="d-sec"><h2 class="d-h">tous les succès</h2><small>${got} sur ${ACH.length}</small></div>
-    <div class="xp-track"><div class="xp-fill" style="width:${got / ACH.length * 100}%"></div></div>`;
-  const folded = achvFolds();
-  [...new Set(ACH.map(a => a.g))].forEach(g => {
-    const list = ACH.filter(a => a.g === g), n = list.filter(a => S.achv[a.id]).length, f = folded.includes(g);
-    html += `<section class="a-grp ${f ? 'fold' : ''}" data-g="${esc(g)}">
-      <button class="a-head" aria-expanded="${!f}"><span>${g}</span><small>${n}/${list.length}</small>${ico('ChevronDown')}</button>
-      <div class="a-wrap"><div class="achv-list">` + list.map(a => {
-      const on = S.achv[a.id], cur = Math.min(a.val(c), a.goal);
-      const bar = !on && a.goal > 1 && cur > 0 ? `<div class="a-bar"><i style="width:${cur / a.goal * 100}%"></i></div>` : '';
-      const meta = on ? fmtDay(on) : a.goal > 1 ? `${cur.toLocaleString('fr-FR')}/${a.goal.toLocaleString('fr-FR')}` : '';
-      return `<div class="achv ${on ? 'on' : ''}">
-        <span class="a-ico">${ico('Check')}</span>
-        <div class="a-txt"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${bar}</div>
-        <span class="a-meta">${meta}</span></div>`;
-    }).join('') + '</div></div></section>';
-  });
-  return html;
+  if (!S.dist) return;
+  $('#achvCount').textContent = `${DIST.reduce((a, d) => a + distLv(d), 0)}/${DIST.reduce((a, d) => a + d.tiers.length, 0)}`;
 }
 
 /* ---- Badges des distinctions ----
@@ -2595,8 +2555,7 @@ function openAchv(focus) {
     ${recent.length ? `<div class="d-recent">${recent.map(x => `<button class="d-card" data-dist="${x.d.id}">${distBadge(x.d, x.lv)}<b>${esc(x.d.name)}</b><small>niveau ${x.lv} · ${fmtDay(x.at)}</small></button>`).join('')}</div>` : ''}
     <div class="d-sec"><h2 class="d-h">distinctions</h2><small>${levels} sur ${total}</small></div>
     <p class="note d-note">${ico('Sparkles')}chaque niveau franchi rapporte un coffre</p>
-    <div class="d-grid">${DIST.map(distCard).join('')}</div>
-    ${achvListHTML()}`;
+    <div class="d-grid">${DIST.map(distCard).join('')}</div>`;
   openSub('achvPage');
   if (focus) setTimeout(() => openDist(focus), 350);
 }
@@ -2765,7 +2724,7 @@ function tutoReviewSlides(install, ios) {
      </ul>`,
     `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
      <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
-     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${ACH.length} succès</li></ul>`,
+     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${DIST.length} distinctions</li></ul>`,
     `<div class="tuto-art">${ico('Lightbulb')}</div><h2>les rubriques</h2>
      <p>des fiches de conseils de productivité qui se lisent en deux minutes, un conseil du jour, et des idées de tâches à essayer en un appui.</p>`,
     notif,
@@ -2869,7 +2828,7 @@ const STEPS = [
     done: () => sub === 'streakPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#rank', t: 'ton rang : touche-le', s: 'l’xp que tu récoltes te fait monter de rang',
     done: () => isOpen('dlgRanks') },
-  { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${ACH.length} à débloquer, touche pour les voir`,
+  { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${DIST.length} distinctions, chaque niveau rapporte un coffre`,
     done: () => sub === 'achvPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#heatScroll', up: true, t: 'ton activité sur l’année', s: 'touche un carré pour voir le détail du jour',
     enter: c => { c.heat = $('#heatInfo').textContent; }, done: c => $('#heatInfo').textContent !== c.heat },
@@ -3256,7 +3215,7 @@ function bindData() {
     try {
       const data = sanitize(JSON.parse(await f.text()));
       if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
-      S = data; checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
+      S = data; distReady(); checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
       toast('sauvegarde importée');
     } catch { nope('fichier invalide'); }
   });
@@ -3317,7 +3276,6 @@ function bindNav() {
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = () => openAchv();
   $('#shopBtn').onclick = openShop;
-  $('#achvBody').addEventListener('click', e => { const h = e.target.closest('.a-head'); if (h) toggleFold(h.closest('.a-grp')); });
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
   bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
@@ -3383,7 +3341,7 @@ function recapData(mon) {
   const topCat = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
   const topTask = tasks.sort((a, b) => b.n - a.n)[0];
   const xp = days.reduce((a, ds) => a + (S.xpLog[ds] || 0), 0);
-  const read = Object.values(S.read).filter(inWeek).length, ach = Object.values(S.achv).filter(inWeek).length, frz = days.filter(ds => S.frozen[ds]).length;
+  const read = Object.values(S.read).filter(inWeek).length, ach = Object.values(S.dist || {}).flat().filter(inWeek).length, frz = days.filter(ds => S.frozen[ds]).length;
   const streak = end >= td ? currentStreak() : streakAt(end);
   const weekend = per[5] + per[6];
   const persona = !total ? ['en pause', 'une semaine calme. la prochaine est une page blanche : à toi de l’écrire.']
@@ -3449,7 +3407,7 @@ function recapSlideHTML(k, d) {
       <div class="rc-grid">
         ${d.xp ? `<div>${ico('Star')}${num(d.xp)}<span>xp récoltée</span></div>` : ''}
         ${d.read ? `<div>${ico('Lightbulb')}${num(d.read)}<span>${plural(d.read, 'fiche lue', 'fiches lues')}</span></div>` : ''}
-        ${d.ach ? `<div>${ico('Crown')}${num(d.ach)}<span>${plural(d.ach, 'succès débloqué', 'succès débloqués')}</span></div>` : ''}
+        ${d.ach ? `<div>${ico('Crown')}${num(d.ach)}<span>${plural(d.ach, 'niveau de distinction', 'niveaux de distinction')}</span></div>` : ''}
         ${d.frz ? `<div>${ico('Snow')}${num(d.frz)}<span>${plural(d.frz, 'gel utilisé', 'gels utilisés')}</span></div>` : ''}
       </div>`;
     case 'persona': return `
@@ -3677,6 +3635,7 @@ function init() {
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); else skipRankUp(); });
   $('#dlgRankUp').addEventListener('close', () => { ruT.forEach(clearTimeout); ruT = []; ru = null; });
   guardScrollTaps(); syncSwitches(); watchTaps();
+  if (!S.dist) { distReady(); save(); }              // ancienne sauvegarde : niveaux déjà atteints marqués, sans coffre
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });   // icônes des éléments fixes de la page
   bindList(); bindHold(); bindPress(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
