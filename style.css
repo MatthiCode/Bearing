@@ -808,6 +808,10 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sp-hero { display: flex; align-items: center; gap: 1.2rem; margin-top: 2rem; }
 .sp-flame { width: 4.6rem; height: 4.6rem; flex: none; display: grid; place-items: center; }
 .sp-flame svg { width: 100%; height: 100%; color: #2c2c2e; }
+.sp-flame svg { transform-origin: 50% 90%; }
+.sp-flame.poke svg { animation: sp-poke .6s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes sp-poke { 30% { transform: scale(1.22, .86); } 60% { transform: scale(.94, 1.12) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .sp-flame.poke svg { animation: none; } }
 .sp-hero.lit .sp-flame svg { color: var(--accent); filter: drop-shadow(0 0 .9rem color-mix(in srgb, var(--accent) 55%, transparent)); }
 .sp-num { display: flex; flex-direction: column; }
 .sp-num b { font-size: 4rem; font-weight: 700; letter-spacing: -.05em; line-height: .95; font-variant-numeric: tabular-nums; }

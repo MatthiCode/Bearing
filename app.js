@@ -321,10 +321,16 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(na
 const CAN_VIBRATE = typeof navigator.vibrate === 'function';
 // Effets sonores (sfx.js), coupables dans les paramètres.
 const sfx = (name, ...a) => { if (self.BearingSfx && S.settings.sound) BearingSfx.play(name, ...a); };
+// kind : un nom de motif, ou directement un motif [vibre, pause, vibre…] en millisecondes.
+const HAPTIC = {
+  tick: [8], light: [12], medium: [20], heavy: [35], success: [15, 50, 30], rank: [20, 60, 20, 60, 40], nope: [30, 60, 30],
+  ignite: [8, 40, 12, 35, 18, 30, 26, 25, 70],                       // la flamme s'embrase : crescendo
+  cascade: [6, 54, 6, 54, 6, 54, 6, 54, 6, 54, 6, 54, 6],            // les 7 jours de la semaine apparaissent
+  party: [40, 70, 40, 70, 40, 70, 120],                              // palier atteint
+};
 const haptic = kind => {
   if (!CAN_VIBRATE || !S.settings.haptics) return;
-  const P = { tick: [8], light: [12], medium: [20], success: [15, 50, 30], rank: [20, 60, 20, 60, 40], nope: [30, 60, 30] };
-  try { navigator.vibrate(P[kind] || P.tick); } catch {}
+  try { navigator.vibrate(Array.isArray(kind) ? kind : HAPTIC[kind] || HAPTIC.tick); } catch {}
 };
 /* ---- Une vibration à chaque toucher ----
    Android : un tic au clic pour tout ce qui se touche (les actions qui ont leur propre retour le remplacent aussitôt).
@@ -336,7 +342,7 @@ const haptic = kind => {
    interrupteurs des paramètres (y compris celui de « vibrations », même éteint : activer comme désactiver se sent). */
 const TAP = 'button, a[href], [role="button"], [role="switch"], summary';
 const HX = '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">';
-const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip');
+const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip, .sf, .ch-stage');   // + écran de série et coffre : aucun défilement à gêner
 function syncSwitches() {
   const ios = IOS && !CAN_VIBRATE;
   document.querySelectorAll(TAP).forEach(b => {
@@ -1816,7 +1822,7 @@ function showStreakUp(prev, n) {
   const body = $('#streakBody');
   body.className = 'sf';
   body.innerHTML = `
-    <div class="sf-top">
+    <div class="sf-top" role="button" aria-label="Glisse vers le haut pour allumer ta série">
       <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
         <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><span class="sf-inner">${ico('Flame')}</span><i class="sf-core"></i>
         <i class="sf-ring"></i><i class="sf-ring two"></i>
@@ -1838,7 +1844,7 @@ function showStreakUp(prev, n) {
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { p: 0, y0: null, step: 0, got };
+  sf = { p: 0, y0: null, step: 0, got, milestone: !!milestone };
   dlg.showModal();
   haptic('light');
 }
@@ -1848,10 +1854,13 @@ function sfProgress(p) {
   if (!sf) return;
   sf.p = p;
   if (!sfRaf) sfRaf = requestAnimationFrame(() => { sfRaf = 0; if (sf) $('#sfFlame').style.setProperty('--p', sf.p.toFixed(4)); });
-  const step = Math.floor(p * 6);
-  if (step > sf.step) { haptic('tick'); sfx('charge', p); }
+  const step = Math.floor(p * 10);
+  if (step > sf.step) { haptic([Math.round(5 + p * 22)]); if (step % 2 === 0) sfx('charge', p); }   // chaque cran vibre un peu plus fort
   sf.step = step;
 }
+// Vibrations calées sur l'animation (annulées si l'écran se ferme).
+let sfHxT = [];
+const sfHx = (ms, kind) => sfHxT.push(setTimeout(() => { if (sf) haptic(kind); }, ms));
 // Allumage : la flamme finit de se remplir, s'embrase, puis remonte doucement pour laisser place au compteur.
 function sfLight() {
   if (!sf || sf.lit) return;
@@ -1863,11 +1872,12 @@ function sfLight() {
   streakT = setTimeout(() => {
     if (!sf) return;
     body.classList.add('lit');                             // embrasement
-    haptic('success'); sfx('streak');
+    haptic('ignite'); sfx('streak');
     streakT = setTimeout(() => {
       if (!sf) return;
       const y0 = fw.getBoundingClientRect().top;           // la flamme glisse vers sa nouvelle place (FLIP)
       body.classList.add('show');
+      sfHx(fast ? 0 : 200, 'cascade');                     // les jours de la semaine apparaissent un à un
       const dy = y0 - fw.getBoundingClientRect().top;
       if (!fast && dy) {
         fw.style.transition = 'none'; fw.style.transform = `translateY(${dy}px)`;
@@ -1877,7 +1887,10 @@ function sfLight() {
       streakT = setTimeout(() => {                         // le chiffre bascule, la journée se coche
         if (!sf) return;
         body.classList.add('go');
-        setTimeout(() => { haptic('rank'); if (sf && sf.got.length) sfx('harvest'); }, 500);
+        sfHx(fast ? 0 : 450, 'heavy');                     // le nombre bascule et rebondit
+        sfHx(fast ? 0 : 780, 'success');                   // aujourd'hui se coche
+        if (sf.milestone) sfHx(fast ? 0 : 1150, 'party');  // palier : confettis
+        setTimeout(() => { if (sf && sf.got.length) sfx('harvest'); }, 500);
       }, fast ? 0 : 450);
     }, fast ? 0 : 750);
   }, fast ? 0 : 260);
@@ -1887,6 +1900,7 @@ function bindStreakUp() {
   body.addEventListener('pointerdown', e => {
     if (!sf || sf.lit) return;
     sf.y0 = e.clientY; sf.pid = e.pointerId;
+    haptic('light');                                       // le doigt se pose : la flamme est « prise »
     body.classList.add('drag');                            // pendant le geste, la flamme suit le doigt sans transition
     try { body.setPointerCapture(e.pointerId); } catch {}
   });
@@ -1902,13 +1916,14 @@ function bindStreakUp() {
     body.classList.remove('drag');                         // relâché trop tôt : la lumière redescend doucement
     if (sf.p > .7) return sfLight();
     if (sf.p < .05) { body.classList.remove('nudge'); void body.offsetWidth; body.classList.add('nudge'); }   // simple toucher : la flèche montre le geste
+    else haptic([10, 40, 6]);                              // relâché trop tôt : la lumière retombe
     sfProgress(0);
   };
   body.addEventListener('pointerup', up);
   body.addEventListener('pointercancel', up);
   dlg.addEventListener('keydown', e => { if (sf && !sf.lit && ['Enter', ' ', 'ArrowUp'].includes(e.key)) { e.preventDefault(); sfLight(); } });
   body.addEventListener('click', e => { if (e.target.closest('#streakOk')) dlg.close(); });
-  dlg.addEventListener('close', () => { clearTimeout(streakT); sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); maybeChest(300); });
+  dlg.addEventListener('close', () => { clearTimeout(streakT); sfHxT.forEach(clearTimeout); sfHxT = []; sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); maybeChest(300); });
 }
 
 /* ============================== Coffres & boost d'xp ============================== */
@@ -2107,7 +2122,7 @@ function renderStreakPage() {
   $('#streakPageBody').innerHTML = `
     <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <div class="sp-hero ${lit ? 'lit' : ''}">
-      <div class="sp-flame">${ico('Flame')}</div>
+      <button class="sp-flame" aria-label="Toucher la flamme">${ico('Flame')}</button>
       <div class="sp-num"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
     </div>
     <p class="sp-msg">${msg}</p>
@@ -2125,7 +2140,13 @@ function renderStreakPage() {
       </div>`;
     }).join('')}</div>`;
 }
-function openStreakPage() { renderStreakPage(); openSub('streakPage'); }
+function openStreakPage() { renderStreakPage(); openSub('streakPage'); haptic('light'); }
+// Toucher la flamme de la page série : elle sursaute et vibre (embrasement si la série est allumée aujourd'hui).
+function pokeFlame(el) {
+  const lit = el.closest('.sp-hero').classList.contains('lit');
+  el.classList.remove('poke'); void el.offsetWidth; el.classList.add('poke');
+  haptic(lit ? 'ignite' : [12, 50, 12]); sfx(lit ? 'streak' : 'tab');
+}
 
 /* ============================== Succès ============================== */
 // Heure de la dernière action : « aube » et « veilleur » en dépendent.
@@ -2933,6 +2954,7 @@ function bindNav() {
   bindShop();
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   $('#statStreak').onclick = openStreakPage;
+  $('#streakPageBody').addEventListener('click', e => { const f = e.target.closest('.sp-flame'); if (f) pokeFlame(f); });
   $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStreakPage(); } };
   document.querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); haptic('tick'); }; });
   wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); });
