@@ -3043,47 +3043,87 @@ function dropPromo() {
 }
 
 function openShop() { setTab('shop'); }   // la boutique est un onglet de la barre
-// Illustrations de la boutique, dessinées pour Bearing : un objet en relief posé sur son ombre.
-const SHOP_ART = {
-  boost: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="shB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe8a3"/><stop offset=".55" stop-color="#ffc23d"/><stop offset="1" stop-color="#e08a00"/></radialGradient></defs>
-    <ellipse cx="32" cy="57" rx="19" ry="4.5" fill="#000" opacity=".45"/>
-    <circle cx="32" cy="29" r="23" fill="url(#shB)"/><circle cx="32" cy="29" r="23" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
-    <ellipse cx="24" cy="17" rx="9" ry="5" fill="#fff" opacity=".45" transform="rotate(-30 24 17)"/>
-    <path d="M35 12 21 32h10l-3 15 15-21H33z" fill="#fff" stroke="#c46f00" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
-  // Un coffre par rareté : bois cerclé d'or (commun), acier à gemme bleue (rare), obsidienne aux ferrures lumineuses (épique).
-  chest: (r = 'commun') => {
-    const P = {
-      commun: { b: ['#b8743c', '#7a4520'], l: ['#d08a4c', '#93562a'], g: ['#fff0b0', '#d9a420'], seam: '#5a3015', edge: '#9b6b08', key: '#5a3a05', gem: '' },
-      rare: { b: ['#a9b4c2', '#4f5b6a'], l: ['#d3dbe4', '#76828f'], g: ['#5b6675', '#2a313b'], seam: '#2a313b', edge: '#1d232b', key: '#0d1218', gem: ['#d8f2ff', '#3fa7ff'] },
-      epique: { b: ['#4a3473', '#170e2a'], l: ['#644897', '#24173f'], g: ['#f3dcff', '#a66bff'], seam: '#0c0716', edge: '#7a3fe0', key: '#2a0f52', gem: ['#ffe0f4', '#ff4fb8'] },
-    }[r];
-    const lg = (id, c, h) => `<linearGradient id="${id}" x1="0" y1="0" x2="${h ? 1 : 0}" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`;
-    const id = 'sh' + r;
-    return `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs>${lg(id + 'W', P.b)}${lg(id + 'L', P.l)}${lg(id + 'G', P.g, 1)}${P.gem ? lg(id + 'J', P.gem, 1) : ''}
-      ${r === 'epique' ? `<radialGradient id="${id}A"><stop offset="0" stop-color="#b57bff" stop-opacity=".55"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>` : ''}</defs>
-    ${r === 'epique' ? `<circle cx="32" cy="32" r="31" fill="url(#${id}A)"/>` : ''}
-    <ellipse cx="32" cy="57" rx="22" ry="4.5" fill="#000" opacity=".45"/>
-    <rect x="9" y="28" width="46" height="25" rx="4" fill="url(#${id}W)"/>
-    <path d="M9 30c0-11 7-18 23-18s23 7 23 18z" fill="url(#${id}L)"/>
-    <path d="M9 30h46v4H9z" fill="${P.seam}" opacity=".6"/>
-    <rect x="17" y="13.5" width="5" height="39.5" fill="url(#${id}G)"/><rect x="42" y="13.5" width="5" height="39.5" fill="url(#${id}G)"/>
-    ${r === 'rare' ? '<g fill="#e8eef5"><circle cx="12.5" cy="49.5" r="1.3"/><circle cx="51.5" cy="49.5" r="1.3"/><circle cx="12.5" cy="37.5" r="1.3"/><circle cx="51.5" cy="37.5" r="1.3"/></g>' : ''}
-    ${r === 'epique' ? `<g fill="url(#${id}G)"><path d="M9 45v4a4 4 0 0 0 4 4h4l-8-8zM55 45v4a4 4 0 0 1-4 4h-4l8-8z"/></g>` : ''}
-    <rect x="27" y="26" width="10" height="13" rx="2.5" fill="url(#${id}G)" stroke="${P.edge}" stroke-width="1"/>
-    ${P.gem ? `<path d="M32 27.5 35.5 31 32 36.5 28.5 31z" fill="url(#${id}J)" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>`
-      : `<circle cx="32" cy="31.5" r="1.8" fill="${P.key}"/><path d="M32 32.5v3" stroke="${P.key}" stroke-width="1.6" stroke-linecap="round"/>`}
-    <path d="M16 21c3-4 7.5-6 12.5-6.6" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>
-    ${r === 'epique' ? '<g fill="#fff"><path d="M53 9l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" opacity=".9"/><path d="M10 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" opacity=".7"/></g>' : ''}</svg>`;
-  },
-  freeze: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="shI" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4f6ff"/><stop offset=".5" stop-color="#8fd0ff"/><stop offset="1" stop-color="#3f93d9"/></linearGradient></defs>
-    <ellipse cx="32" cy="57" rx="18" ry="4.5" fill="#000" opacity=".45"/>
-    <path d="M32 5 52 17v24L32 53 12 41V17z" fill="url(#shI)" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M32 5 52 17 32 29 12 17z" fill="#fff" opacity=".35"/>
-    <g stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M32 20v20M23.3 25l17.4 10M23.3 35l17.4-10"/><path d="m29 21.5 3 2.5 3-2.5M29 38.5l3-2.5 3 2.5"/></g></svg>`,
-  theme: c => `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="57" rx="17" ry="4.5" fill="#000" opacity=".45"/>
-    <circle cx="32" cy="30" r="22" fill="${c}"/><circle cx="32" cy="30" r="22" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/>
-    <ellipse cx="24" cy="19" rx="8" ry="4.5" fill="#fff" opacity=".4" transform="rotate(-30 24 19)"/></svg>`,
-};
+// Illustrations de la boutique, dessinées pour Bearing : des objets en volume (lumière en haut à gauche) posés sur leur ombre.
+const SHOP_ART = (() => {
+  const svg = (body, defs = '') => `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+  const lin = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  const shadow = (rx = 22) => `<ellipse cx="32" cy="58" rx="${rx}" ry="3.6" fill="#000" opacity=".5"/>`;
+  const star = (x, y, r, o = 1) => `<path d="M${x} ${y - r}l${r * .28} ${r * .72} ${r * .72} ${r * .28}-${r * .72} ${r * .28}-${r * .28} ${r * .72}-${r * .28}-${r * .72}-${r * .72}-${r * .28} ${r * .72}-${r * .28}z" fill="#fff" opacity="${o}"/>`;
+
+  // Boost : une fiole d'énergie, liquide doré qui pétille, un éclair dessus.
+  const boost = svg(`${shadow(16)}
+    <rect x="26.5" y="3.5" width="11" height="6" rx="2" fill="url(#bxK)"/>
+    <path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z" fill="#ffffff" opacity=".1"/>
+    <clipPath id="bxC"><path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z"/></clipPath>
+    <g clip-path="url(#bxC)"><path d="M10 31c5-3 9 2 14-1s9-2 13 0 8 3 17-1v30H10z" fill="url(#bxL)"/>
+      <path d="M10 31c5-3 9 2 14-1s9-2 13 0 8 3 17-1" fill="none" stroke="#fff3c4" stroke-width="1.4" opacity=".8"/>
+      <circle cx="24" cy="44" r="1.6" fill="#fff" opacity=".55"/><circle cx="40" cy="40" r="1.1" fill="#fff" opacity=".55"/><circle cx="36" cy="47" r=".9" fill="#fff" opacity=".5"/></g>
+    <path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/>
+    <path d="M20 31c1-4 3.5-7 7-8.5" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M34.5 29 26 41h6l-2 9 9-12.5h-6z" fill="#fff" stroke="#b35f00" stroke-width="1.3" stroke-linejoin="round"/>
+    ${star(51, 12, 3.2)}${star(13, 20, 2, .75)}`,
+    `${lin('bxL', ['#ffd75e', '#ff9d0a', '#e86a00'])}${lin('bxK', ['#d9a06a', '#8a5426'])}`);
+
+  // Coffres en 3/4 : face, côté plus sombre, couvercle bombé, deux cerclages et une serrure.
+  const P = {
+    commun: { f: ['#c98a52', '#8c5228'], s: ['#8e5428', '#5e3416'], lf: ['#dc9c62', '#a2622f'], ls: ['#a86a36', '#6e3e1a'], g: ['#ffeaa0', '#d29a1c'], gs: ['#c99418', '#8f6508'], plank: '#6e3e1a' },
+    rare: { f: ['#c9d2dd', '#7d8a99'], s: ['#7f8b99', '#4b5664'], lf: ['#e2e8ef', '#9aa6b4'], ls: ['#9ba7b5', '#5f6b79'], g: ['#58606c', '#2c323b'], gs: ['#3a414b', '#1e232a'], gem: ['#e6f7ff', '#3aa0ff'] },
+    epique: { f: ['#5a3e8c', '#24153f'], s: ['#2c1a4c', '#140b26'], lf: ['#6d4ca6', '#331f58'], ls: ['#3a2563', '#1a0f30'], g: ['#f6e2ff', '#b06dff'], gs: ['#9b5cf0', '#5d2bb0'], gem: ['#ffe4f6', '#ff3fae'] },
+  };
+  const chest = (r = 'commun') => {
+    const c = P[r] || P.commun, k = 'sc' + r;
+    const front = 'M8 31h36v21a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z', side = 'M44 31l12-6v21a2 2 0 0 1-1 1.7L44 54z';
+    const lidF = 'M8 31v-8c0-5.5 4-9 10-9h16c6 0 10 3.5 10 9v8z', lidS = 'M44 31v-8c0-5.5-4-9-10-9l11-6c6 0 11 3.5 11 9v8z';
+    const bandsF = [13, 35].map(x => `<rect x="${x}" y="14" width="4.5" height="40" fill="url(#${k}g)"/>`).join('');
+    const bandS = `<path d="M49 11.6l3.6-1.9V49.8L49 51.6z" fill="url(#${k}h)"/>`;
+    const bandsTop = [13, 35].map(x => `<path d="M${x} 14h4.5l11-6H${x + 11}z" fill="url(#${k}g)" opacity=".9"/>`).join('');
+    const lock = c.gem
+      ? `<rect x="22" y="26" width="8" height="11" rx="2" fill="url(#${k}g)" stroke="${c.gs[1]}" stroke-width=".8"/><path d="M26 27.6l2.7 3.1-2.7 4.4-2.7-4.4z" fill="url(#${k}j)" stroke="#fff" stroke-opacity=".7" stroke-width=".6"/>`
+      : `<rect x="22" y="26" width="8" height="11" rx="2" fill="url(#${k}g)" stroke="${c.gs[1]}" stroke-width=".8"/><circle cx="26" cy="30.6" r="1.5" fill="#4a2e05"/><path d="M26 31.4v2.6" stroke="#4a2e05" stroke-width="1.4" stroke-linecap="round"/>`;
+    const extra = r === 'commun' ? `<path d="M8 39.5h36M8 46.5h36" stroke="${c.plank}" stroke-width=".8" opacity=".55"/><path d="M44 39.5l12-6M44 46.5l12-6" stroke="${c.plank}" stroke-width=".8" opacity=".55"/>`
+      : r === 'rare' ? `<g fill="#f4f7fb"><circle cx="10.5" cy="34" r="1"/><circle cx="41.5" cy="34" r="1"/><circle cx="10.5" cy="51" r="1"/><circle cx="41.5" cy="51" r="1"/></g>`
+      : `<g fill="url(#${k}g)"><path d="M8 47v5a2 2 0 0 0 2 2h5zM44 47v7l-5-7z"/><path d="M8 23c0-5.5 4-9 10-9h3l-13 9z"/></g>`;
+    const aura = r === 'epique' ? `<circle cx="32" cy="32" r="31" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="32" r="29" fill="url(#${k}a)"/>` : '';
+    const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#b57bff" stop-opacity=".6"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>`
+      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#7fc4ff" stop-opacity=".28"/><stop offset="1" stop-color="#7fc4ff" stop-opacity="0"/></radialGradient>` : '';
+    return svg(`${aura}${shadow(25)}
+      <path d="${side}" fill="url(#${k}s)"/><path d="${front}" fill="url(#${k}f)"/>
+      <path d="${lidS}" fill="url(#${k}ls)"/><path d="M9.6 18.2C11.3 15.6 14.3 14 18 14h16l11-6H29c-3.7 0-6.7 1.6-8.4 4.2z" fill="url(#${k}t)"/><path d="${lidF}" fill="url(#${k}lf)"/>
+      ${bandsTop}
+      <path d="M8 31h36l12-6" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.6"/>
+      ${extra}${bandsF}${bandS}${lock}
+      <path d="M11.5 22c.8-3.6 3.4-5.6 7.5-5.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.8" stroke-linecap="round"/>
+      ${r === 'epique' ? star(54, 5, 3.4) + star(7, 12, 2.2, .8) + star(58, 34, 1.6, .7) : r === 'rare' ? star(55, 6, 2.6, .9) : ''}`,
+      `${lin(k + 't', [c.lf[0], c.lf[0]])}${lin(k + 'f', c.f)}${lin(k + 's', c.s)}${lin(k + 'lf', c.lf)}${lin(k + 'ls', c.ls)}${lin(k + 'g', c.g, 1, 1)}${lin(k + 'h', c.gs)}${c.gem ? lin(k + 'j', c.gem, 1, 1) : ''}${auraDef}`);
+  };
+
+  // Gel : un cube de glace en perspective, un flocon pris dedans, du givre sur les arêtes.
+  const flake = '<g stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8"/><path d="M9.6 5.6 12 7.6l2.4-2M9.6 18.4 12 16.4l2.4 2"/></g>';
+  const freeze = svg(`${shadow(21)}
+    <path d="M32 5l22 11-22 11-22-11z" fill="url(#gzT)"/>
+    <path d="M10 16l22 11v27L10 43z" fill="url(#gzL)"/>
+    <path d="M54 16 32 27v27l22-11z" fill="url(#gzR)"/>
+    <g transform="matrix(.92 .46 0 1.1 10 18.5)" opacity=".95">${flake}</g>
+    <g transform="matrix(.92 -.46 0 1.1 32 29.6)" opacity=".5">${flake}</g>
+    <path d="M10 16l22 11 22-11M32 27v27" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M32 5l22 11v27L32 54 10 43V16z" fill="none" stroke="#e9f8ff" stroke-opacity=".9" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M17 13.5l9-4.5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+    ${star(53, 7, 2.8)}${star(9, 30, 1.8, .7)}`,
+    `${lin('gzT', ['#ffffff', '#c9ecff'], 1, 1)}${lin('gzL', ['#a8e0ff', '#5fb6f0'])}${lin('gzR', ['#6fb9ec', '#2f7fc4'])}`);
+
+  // Couleur : une goutte de peinture brillante, de la teinte de l'app.
+  const theme = c => {
+    const k = 'st' + c.replace(/\W/g, '');
+    return svg(`${shadow(15)}
+      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="${c}"/>
+      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="url(#${k})"/>
+      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>
+      <path d="M21 35c.6-5 3.6-10.5 7-15" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="21.5" cy="43" r="2" fill="#fff" opacity=".55"/>`,
+      `<linearGradient id="${k}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>`);
+  };
+  return { boost, chest, freeze, theme };
+})();
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX, chFull = S.chests.length >= CHEST_MAX, boosting = boostX() > 1;
   const price = n => S.premium ? `<span class="sh-price free">offert</span>`
