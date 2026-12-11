@@ -22,7 +22,7 @@ const CHEST = {
 // Tout coffre commence commun. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
 // il a une chance de monter d'un cran (commun → rare → épique).
 const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
-const CHEST_PRICE = 90, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
+const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
@@ -2205,9 +2205,11 @@ function tickBoost() {
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
 const chestIco = (cls = '') => `<svg class="chest-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10V8.5A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5V10"/><rect x="3" y="10" width="18" height="10" rx="2.2"/><path d="M8 4.5V20M16 4.5V20"/><rect x="10" y="8.5" width="4" height="5" rx="1" fill="currentColor"/></svg>`;
 let chestAuto = false, ch = null, chT = [];
-function giveChest() {
+// Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
+function giveChest(rar) {
   if (S.chests.length >= CHEST_MAX) return false;
-  S.chests.push('commun'); return true;
+  if (rar) S.chests.unshift(rar); else S.chests.push('commun');
+  return true;
 }
 // Coffre de la journée : une fois par jour, quand toutes les tâches du jour sont cochées.
 function dayChest(ds) {
@@ -2270,7 +2272,7 @@ function lootHTML(l, i) {
 
 function openChest() {
   if (!S.chests.length) return;
-  const rar = 'commun', body = $('#chestBody'), dlg = $('#dlgChest');   // toujours commun au départ
+  const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // commun au départ, sauf un coffre acheté rare ou épique
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
   const face = cls => `<i class="${cls}"></i>`;
@@ -3049,16 +3051,31 @@ const SHOP_ART = {
     <circle cx="32" cy="29" r="23" fill="url(#shB)"/><circle cx="32" cy="29" r="23" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
     <ellipse cx="24" cy="17" rx="9" ry="5" fill="#fff" opacity=".45" transform="rotate(-30 24 17)"/>
     <path d="M35 12 21 32h10l-3 15 15-21H33z" fill="#fff" stroke="#c46f00" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
-  chest: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="shW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8743c"/><stop offset="1" stop-color="#7a4520"/></linearGradient>
-      <linearGradient id="shL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d08a4c"/><stop offset="1" stop-color="#93562a"/></linearGradient>
-      <linearGradient id="shG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#d9a420"/></linearGradient></defs>
+  // Un coffre par rareté : bois cerclé d'or (commun), acier à gemme bleue (rare), obsidienne aux ferrures lumineuses (épique).
+  chest: (r = 'commun') => {
+    const P = {
+      commun: { b: ['#b8743c', '#7a4520'], l: ['#d08a4c', '#93562a'], g: ['#fff0b0', '#d9a420'], seam: '#5a3015', edge: '#9b6b08', key: '#5a3a05', gem: '' },
+      rare: { b: ['#a9b4c2', '#4f5b6a'], l: ['#d3dbe4', '#76828f'], g: ['#5b6675', '#2a313b'], seam: '#2a313b', edge: '#1d232b', key: '#0d1218', gem: ['#d8f2ff', '#3fa7ff'] },
+      epique: { b: ['#4a3473', '#170e2a'], l: ['#644897', '#24173f'], g: ['#f3dcff', '#a66bff'], seam: '#0c0716', edge: '#7a3fe0', key: '#2a0f52', gem: ['#ffe0f4', '#ff4fb8'] },
+    }[r];
+    const lg = (id, c, h) => `<linearGradient id="${id}" x1="0" y1="0" x2="${h ? 1 : 0}" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`;
+    const id = 'sh' + r;
+    return `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs>${lg(id + 'W', P.b)}${lg(id + 'L', P.l)}${lg(id + 'G', P.g, 1)}${P.gem ? lg(id + 'J', P.gem, 1) : ''}
+      ${r === 'epique' ? `<radialGradient id="${id}A"><stop offset="0" stop-color="#b57bff" stop-opacity=".55"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>` : ''}</defs>
+    ${r === 'epique' ? `<circle cx="32" cy="32" r="31" fill="url(#${id}A)"/>` : ''}
     <ellipse cx="32" cy="57" rx="22" ry="4.5" fill="#000" opacity=".45"/>
-    <rect x="9" y="28" width="46" height="25" rx="4" fill="url(#shW)"/>
-    <path d="M9 30c0-11 7-18 23-18s23 7 23 18z" fill="url(#shL)"/>
-    <path d="M9 30h46v4H9z" fill="#5a3015" opacity=".6"/>
-    <rect x="17" y="13.5" width="5" height="39.5" fill="url(#shG)"/><rect x="42" y="13.5" width="5" height="39.5" fill="url(#shG)"/>
-    <rect x="27" y="26" width="10" height="13" rx="2.5" fill="url(#shG)" stroke="#9b6b08" stroke-width="1"/><circle cx="32" cy="31.5" r="1.8" fill="#5a3a05"/><path d="M32 32.5v3" stroke="#5a3a05" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M16 21c3-4 7.5-6 12.5-6.6" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+    <rect x="9" y="28" width="46" height="25" rx="4" fill="url(#${id}W)"/>
+    <path d="M9 30c0-11 7-18 23-18s23 7 23 18z" fill="url(#${id}L)"/>
+    <path d="M9 30h46v4H9z" fill="${P.seam}" opacity=".6"/>
+    <rect x="17" y="13.5" width="5" height="39.5" fill="url(#${id}G)"/><rect x="42" y="13.5" width="5" height="39.5" fill="url(#${id}G)"/>
+    ${r === 'rare' ? '<g fill="#e8eef5"><circle cx="12.5" cy="49.5" r="1.3"/><circle cx="51.5" cy="49.5" r="1.3"/><circle cx="12.5" cy="37.5" r="1.3"/><circle cx="51.5" cy="37.5" r="1.3"/></g>' : ''}
+    ${r === 'epique' ? `<g fill="url(#${id}G)"><path d="M9 45v4a4 4 0 0 0 4 4h4l-8-8zM55 45v4a4 4 0 0 1-4 4h-4l8-8z"/></g>` : ''}
+    <rect x="27" y="26" width="10" height="13" rx="2.5" fill="url(#${id}G)" stroke="${P.edge}" stroke-width="1"/>
+    ${P.gem ? `<path d="M32 27.5 35.5 31 32 36.5 28.5 31z" fill="url(#${id}J)" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>`
+      : `<circle cx="32" cy="31.5" r="1.8" fill="${P.key}"/><path d="M32 32.5v3" stroke="${P.key}" stroke-width="1.6" stroke-linecap="round"/>`}
+    <path d="M16 21c3-4 7.5-6 12.5-6.6" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>
+    ${r === 'epique' ? '<g fill="#fff"><path d="M53 9l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" opacity=".9"/><path d="M10 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" opacity=".7"/></g>' : ''}</svg>`;
+  },
   freeze: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="shI" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4f6ff"/><stop offset=".5" stop-color="#8fd0ff"/><stop offset="1" stop-color="#3f93d9"/></linearGradient></defs>
     <ellipse cx="32" cy="57" rx="18" ry="4.5" fill="#000" opacity=".45"/>
     <path d="M32 5 52 17v24L32 53 12 41V17z" fill="url(#shI)" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>
@@ -3085,8 +3102,10 @@ function renderShop() {
     <h2 class="sh-sec">bonus</h2>
     ${card({ buy: 'boost', art: SHOP_ART.boost, name: 'boost ×2', meta: fmtLeft(BOOST_MIN * 60000),
       tag: boosting ? `${ico('Bolt')}${fmtLeft(S.boost.until - Date.now())}` : '', right: price(BOOST_PRICE) })}
-    ${card({ buy: 'chest', art: SHOP_ART.chest, name: 'coffre mystère', off: chFull,
-      right: chFull ? '<span class="sh-price max">max</span>' : price(CHEST_PRICE) })}
+
+    <h2 class="sh-sec">coffres</h2>
+    ${['commun', 'rare', 'epique'].map(r => card({ buy: 'chest-' + r, art: SHOP_ART.chest(r), name: CHEST[r].name, off: chFull,
+      right: chFull ? '<span class="sh-price max">max</span>' : price(CHEST_PRICE[r]) })).join('')}
 
     <h2 class="sh-sec">protection</h2>
     ${card({ buy: 'freeze', art: SHOP_ART.freeze, name: 'gel de série', meta: S.premium ? '' : `${fz}/${FREEZE_MAX}`, off: S.premium || full,
@@ -3115,9 +3134,10 @@ function bindShop() {
       confirmBuy('un gel de série', FREEZE_PRICE, SHOP_ART.freeze, () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (e.target.closest('[data-buy="boost"]')) {
       confirmBuy("un boost d'xp ×2", BOOST_PRICE, SHOP_ART.boost, () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
-    } else if (e.target.closest('[data-buy="chest"]')) {
-      if (S.chests.length >= CHEST_MAX) return;
-      confirmBuy('un coffre mystère', CHEST_PRICE, SHOP_ART.chest, () => { giveChest(); setTimeout(openChest, calm.matches ? 0 : 350); });
+    } else if (e.target.closest('[data-buy^="chest-"]')) {
+      const r = e.target.closest('[data-buy^="chest-"]').dataset.buy.slice(6);
+      if (!CHEST[r] || S.chests.length >= CHEST_MAX) return;
+      confirmBuy(`un coffre ${CHEST[r].name}`, CHEST_PRICE[r], SHOP_ART.chest(r), () => { giveChest(r); setTimeout(openChest, calm.matches ? 0 : 350); });
     } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
