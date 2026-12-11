@@ -448,9 +448,6 @@ small { color: var(--muted); }
 /* ---------- Rubriques ---------- */
 .page-inner { max-width: 34rem; margin: 0 auto; }
 @media (min-width: 980px) { .page-inner { max-width: 48rem; } }
-.tips-sum { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.2rem; }
-.tips-sum span { padding: .4rem .8rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .8rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-.tips-sum b { color: var(--text); font-weight: 600; }
 /* Conseil du jour : la carte mise en avant, pleine de la couleur de l'app (redevient discrète une fois lue) */
 .tip-day {
   display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-top: 1.6rem; padding: 1.3rem 1.3rem 1.15rem; text-align: left;
@@ -482,7 +479,6 @@ small { color: var(--muted); }
 .rub-ico svg { width: 1.3rem; height: 1.3rem; }
 .rub-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
 .rub-txt b { font-weight: 600; font-size: 1.05rem; letter-spacing: -.01em; }
-.rub-txt small { font-size: .8rem; line-height: 1.35; }
 .rub-txt em { margin-top: .3rem; font-style: normal; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rub-end { width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
 .rub-end svg { width: 1rem; height: 1rem; }
@@ -495,9 +491,7 @@ small { color: var(--muted); }
 .rub-head .rub-ico { width: 3.4rem; height: 3.4rem; margin: 0; color: #fff; }
 .rub-head .rub-ico svg { width: 1.5rem; height: 1.5rem; }
 .rub-head h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.rub-head p { margin: .25rem 0 0; color: var(--soft); font-size: .95rem; }
-.tips-count { margin: 1.6rem 0 .8rem; font-size: .8rem; color: var(--muted); }
-.tip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.tip-list { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; gap: .55rem; }
 .tip-row { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .9rem 1rem; text-align: left; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease); }
 .tip-row:active { transform: scale(.98); }
 .tip-row > svg { width: 1rem; height: 1rem; color: var(--muted); flex: none; }
@@ -506,7 +500,6 @@ small { color: var(--muted); }
 .tip-row.read .tip-check { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .tip-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .tip-txt b { font-weight: 600; font-size: 1rem; }
-.tip-txt small { font-size: .78rem; }
 .tip-row.read .tip-txt b { color: var(--soft); }
 .sheet-body.tip { gap: .9rem; }
 .tip-k { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--soft); }
@@ -1336,7 +1329,6 @@ button.set-card.set-row { flex-direction: row; }
 .sub-inner .sec { margin-top: .8rem; }
 .art { margin-top: 2rem; }
 .art-t { margin: 0; font-size: 2.15rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
-.art-meta { margin: .7rem 0 0; font-size: .85rem; font-weight: 500; color: var(--muted); }
 .art-p { margin: 1.4rem 0 0; font-size: 1.16rem; line-height: 1.7; color: #d9d9de; }
 .art-p.lead { margin-top: 1.8rem; font-size: 1.24rem; color: var(--text); }       /* chapeau */
 .art-try { margin-top: 2.4rem; padding: 1.3rem 1.3rem 1.4rem; border-radius: 1.4rem; background: var(--surface); }
@@ -1400,8 +1392,6 @@ button.set-card.set-row { flex-direction: row; }
 .buy-price span { font-size: .85rem; font-weight: 400; color: var(--muted); }
 .c.fz { background: transparent; box-shadow: inset 0 0 0 1px #9fd8ff; }
 .price.free { background: var(--surface-2); color: var(--accent); padding: 0 .9rem; font-weight: 600; }
-.promo-on { display: flex; align-items: center; gap: .5rem; margin: -.3rem 0 0; padding: .7rem .9rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: .9rem; font-weight: 600; }
-.promo-on svg { width: 1.05rem; height: 1.05rem; flex: none; }
 .promo { display: flex; align-items: center; gap: .5rem; padding: .4rem .4rem .4rem 1rem; border-radius: 1.2rem; background: var(--surface); }
 .promo input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 1rem; padding: .6rem 0; }
 .promo-note { margin: 0; }
@@ -1669,8 +1659,6 @@ dialog.rank-full::backdrop { background: #000; }
 .d-sec { display: flex; align-items: baseline; justify-content: space-between; margin-top: .6rem; }
 .d-h { margin: 0; font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; }
 .d-sec small { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.d-note { display: flex; align-items: center; gap: .4rem; margin: -.4rem 0 0; }
-.d-note svg { width: .95rem; height: .95rem; color: var(--accent); flex: none; }
 /* récents : une rangée de cartes qui défile */
 .d-recent { display: flex; gap: .7rem; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * clamp(1.25rem, 5vw, 3rem)); padding: .2rem clamp(1.25rem, 5vw, 3rem) .4rem; scroll-snap-type: x mandatory; }
 .d-recent::-webkit-scrollbar { display: none; }
@@ -1692,12 +1680,9 @@ dialog.rank-full::backdrop { background: #000; }
 .dd-badge { width: 9rem; animation: dd-in .5s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes dd-in { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
 .dd h2 { margin: .4rem 0 0; font-size: 1.6rem; letter-spacing: -.02em; }
-.dd-lv { margin: 0; color: var(--muted); font-size: .9rem; }
 .dd-goal { margin: .8rem 0 .2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dd-bar { width: 100%; height: .45rem; border-radius: 1rem; }
 .dd-bar .xp-fill { border-radius: 1rem; }
-.dd-next { display: flex; align-items: center; gap: .4rem; margin: .5rem 0 0; color: var(--soft); font-size: .85rem; }
-.dd-next .chest-ico { width: 1.1rem; height: 1.1rem; color: var(--accent); }
 .dd-tiers { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .45rem; margin: 1rem 0 .6rem; }
 .dd-tiers > div { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .55rem .2rem; border-radius: .9rem; background: var(--surface); border: 1px solid transparent; }
 .dd-tiers b { font-size: .95rem; font-variant-numeric: tabular-nums; color: var(--muted); }

@@ -1461,37 +1461,30 @@ const readIn = r => r.tips.filter(t => S.read[t.id]).length;
 function renderTips() {
   const body = $('#tipsBody');
   if (!T) { body.innerHTML = ''; return; }
-  const total = T.ALL.length, read = T.ALL.filter(t => S.read[t.id]).length;
   if (tipsView) {
     const r = T.RUBRIQUES.find(x => x.id === tipsView);
     body.innerHTML = `
       <nav class="pg-bar"><button class="pill soft" id="tipsBack">${ico('ChevronLeft')}rubriques</button></nav>
-      <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1><p>${esc(r.desc)}</p></div></header>
-      <p class="tips-count">${readIn(r) === r.tips.length ? 'rubrique terminée' : `${readIn(r)} ${plural(readIn(r), 'fiche lue', 'fiches lues')} sur ${r.tips.length}`}</p>
+      <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1></div></header>
       <ul class="tip-list">${r.tips.map((t, k) => tipRow(t, k)).join('')}</ul>`;
     return;
   }
   const day = T.ofDay(today()), dr = T.RUBRIQUES.find(x => x.id === day.r);
   body.innerHTML = `
     <header class="top"><h1 class="word"><span>rubriques</span></h1></header>
-    <p class="hello">des conseils pour garder ton cap</p>
-    <div class="tips-sum">
-      <span><b>${read}</b> ${plural(read, 'fiche lue', 'fiches lues')}</span>
-      <span><b>${T.RUBRIQUES.filter(r => readIn(r) === r.tips.length).length}</b> sur ${T.RUBRIQUES.length} ${plural(T.RUBRIQUES.length, 'rubrique terminée', 'rubriques terminées')}</span>
-    </div>
     <button class="tip-day ${S.read[day.id] ? 'read' : ''}" data-tip="${day.id}">
       <span class="tip-day-k">${ico('Lightbulb')}conseil du jour</span>
       <b>${esc(day.t)}</b>
-      <span class="tip-day-foot"><small>${esc(dr.name)} · ${day.min} min de lecture</small>
+      <span class="tip-day-foot"><small>${esc(dr.name)}</small>
         <span class="tip-day-go">${S.read[day.id] ? `${ico('Check')}lu` : `lire${ico('ChevronRight')}`}</span></span>
     </button>
     <h2 class="rub-title">toutes les rubriques</h2>
     <div class="rub-list">${T.RUBRIQUES.map(r => {
       const n = readIn(r), all = r.tips.length, done = n === all;
-      const meta = done ? 'terminée' : n ? `${n} sur ${all} ${plural(n, 'lue', 'lues')}` : `${all} fiches`;
+      const meta = done ? '' : `${n}/${all}`;
       return `<button class="rub ${done ? 'done' : ''}" data-rub="${r.id}">
         <span class="rub-ico">${ico(r.ico)}</span>
-        <span class="rub-txt"><b>${esc(r.name)}</b><small>${esc(r.desc)}</small><em>${meta}</em></span>
+        <span class="rub-txt"><b>${esc(r.name)}</b>${meta ? `<em>${meta}</em>` : ''}</span>
         <span class="rub-end">${ico(done ? 'Check' : 'ChevronRight')}</span>
       </button>`;
     }).join('')}</div>`;
@@ -1501,7 +1494,7 @@ function tipRow(t, k = 0) {
   const on = S.read[t.id];
   return `<li><button class="tip-row ${on ? 'read' : ''}" data-tip="${t.id}">
     <span class="tip-check">${on ? ico('Check') : String(k + 1).padStart(2, '0')}</span>
-    <span class="tip-txt"><b>${esc(t.t)}</b><small>${t.min} min de lecture${t.task ? ' · à essayer' : ''}</small></span>
+    <span class="tip-txt"><b>${esc(t.t)}</b></span>
     ${ico('ChevronRight')}</button></li>`;
 }
 
@@ -1540,7 +1533,6 @@ function renderTip() {
     <nav class="pg-bar"><button class="pill soft" id="tipClose">${ico('ChevronLeft')}retour</button><span class="pg-count">${i + 1}/${r.tips.length}</span></nav>
     <article class="art">
       <h1 class="art-t">${esc(t.t)}</h1>
-      <p class="art-meta">${t.min} min de lecture</p>
       ${t.p.map((x, k) => `<p class="art-p${k ? '' : ' lead'}">${esc(x)}</p>`).join('')}
       <section class="art-try">
         <h2>${ico('Sparkles')}à essayer</h2>
@@ -1552,7 +1544,7 @@ function renderTip() {
     <footer class="art-foot">
       ${next ? `<button class="pill solid wide" id="tipNext" data-next="${next.id}"><span>fiche suivante</span>${ico('ChevronRight')}</button>
         <p class="art-next">${esc(next.t)}</p>`
-      : `<button class="pill soft wide" id="tipDone">${ico('Check')}rubrique terminée · retour</button>`}
+      : `<button class="pill soft wide" id="tipDone">${ico('Check')}retour</button>`}
     </footer>`;
 }
 
@@ -2552,9 +2544,8 @@ function openAchv(focus) {
   const levels = DIST.reduce((a, d) => a + distLv(d), 0), total = DIST.reduce((a, d) => a + d.tiers.length, 0);
   $('#achvBody').innerHTML = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <h1 class="sub-t">succès</h1>
-    ${recent.length ? `<div class="d-recent">${recent.map(x => `<button class="d-card" data-dist="${x.d.id}">${distBadge(x.d, x.lv)}<b>${esc(x.d.name)}</b><small>niveau ${x.lv} · ${fmtDay(x.at)}</small></button>`).join('')}</div>` : ''}
+    ${recent.length ? `<div class="d-recent">${recent.map(x => `<button class="d-card" data-dist="${x.d.id}">${distBadge(x.d, x.lv)}<b>${esc(x.d.name)}</b><small>${fmtDay(x.at)}</small></button>`).join('')}</div>` : ''}
     <div class="d-sec"><h2 class="d-h">distinctions</h2><small>${levels} sur ${total}</small></div>
-    <p class="note d-note">${ico('Sparkles')}chaque niveau franchi rapporte un coffre</p>
     <div class="d-grid">${DIST.map(distCard).join('')}</div>`;
   openSub('achvPage');
   if (focus) setTimeout(() => openDist(focus), 350);
@@ -2567,12 +2558,10 @@ function openDist(id) {
   $('#distBody').innerHTML = `<div class="dd">
     <div class="dd-badge">${distBadge(d, lv)}</div>
     <h2>${esc(d.name)}</h2>
-    <p class="dd-lv">${lv >= n ? 'niveau max atteint' : `niveau ${lv} sur ${n}`}</p>
     ${next ? `<p class="dd-goal">${v.toLocaleString('fr-FR')} / ${next.toLocaleString('fr-FR')} ${esc(d.unit[next > 1 ? 1 : 0])}</p>
-      <div class="xp-track dd-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
-      <p class="dd-next">${chestIco()}niveau ${lv + 1} : un coffre à gagner</p>` : `<p class="dd-goal">${v.toLocaleString('fr-FR')} ${esc(d.unit[v > 1 ? 1 : 0])}</p>`}
+      <div class="xp-track dd-bar"><div class="xp-fill" style="width:${pct}%"></div></div>` : `<p class="dd-goal">${v.toLocaleString('fr-FR')} ${esc(d.unit[v > 1 ? 1 : 0])}</p>`}
     <div class="dd-tiers">${d.tiers.map((t, i) => `<div class="${i < lv ? 'on' : i === lv ? 'now' : ''}">
-      <b>${t.toLocaleString('fr-FR')}</b><small>${i < lv ? (at[i] && at[i] !== '-' ? fmtDay(at[i]) : 'franchi') : i === lv ? 'en cours' : ico('Lock')}</small></div>`).join('')}</div>
+      <b>${t.toLocaleString('fr-FR')}</b><small>${i < lv ? (at[i] && at[i] !== '-' ? fmtDay(at[i]) : ico('Check')) : i === lv ? '&nbsp;' : ico('Lock')}</small></div>`).join('')}</div>
     <button class="primary" id="distOk">ok</button></div>`;
   const dlg = $('#dlgDist'); if (!dlg.open) dlg.showModal();
   haptic('light');
@@ -2980,8 +2969,8 @@ function confirmBuy(label, price, icon, fn) {
   if (S.coins < price) return nope(`il te manque ${coinTxt(price - S.coins)}`);
   $('#askBody').innerHTML = `
     <div class="big buy-big">${icon || ico('Coin', 'ico-big')}</div><h3>${esc(label)}</h3>
-    <p class="buy-price"><b>${ico('Coin')}${price.toLocaleString('fr-FR')}</b><span>il t'en restera ${(S.coins - price).toLocaleString('fr-FR')}</span></p>
-    <button class="primary hold-btn" id="askBuy" data-hold="1500" data-hold-hint="maintiens appuyé pour acheter">maintiens pour acheter</button>
+    <p class="buy-price"><b>${ico('Coin')}${price.toLocaleString('fr-FR')}</b></p>
+    <button class="primary hold-btn" id="askBuy" data-hold="1500" data-hold-hint="maintiens appuyé pour acheter">acheter</button>
     <button class="ghost" id="askNo">annuler</button>`;
   HOLDS.askBuy = () => {
     $('#dlgAsk').close();
@@ -3048,19 +3037,17 @@ function renderShop() {
     : `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
   $('#shopBody').innerHTML = `
     <div class="shop-head"><h1 class="sub-t">boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
-    ${S.premium ? `<p class="promo-on">${ico('Sparkles')}code Freebearing actif · tout est offert</p>` : ''}
-    <p class="note">+${COIN_DAY} pièces chaque jour où tu ouvres l'app, +${COIN_STEP} par jour d'affilée (jusqu'à ${COIN_DAY_MAX})${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}</p>
 
     <span class="sec">bonus</span>
     <div class="shop-list">
       <div class="shop-item">
         <i class="si-ico bolt">${ico('Bolt')}</i>
-        <div class="si-txt"><b>boost d'xp ×2</b><small>${boostX() > 1 ? `actif · encore ${fmtLeft(S.boost.until - Date.now())} · cumulable` : `toutes tes récoltes d'xp comptent double pendant ${fmtLeft(BOOST_MIN * 60000)}`}</small></div>
+        <div class="si-txt"><b>boost d'xp ×2</b><small>${boostX() > 1 ? fmtLeft(S.boost.until - Date.now()) : fmtLeft(BOOST_MIN * 60000)}</small></div>
         ${price(BOOST_PRICE, 'data-buy="boost"')}
       </div>
       <div class="shop-item">
         <i class="si-ico box">${chestIco()}</i>
-        <div class="si-txt"><b>coffre mystère</b><small>commence commun, peut devenir rare ou épique à chaque toucher</small></div>
+        <div class="si-txt"><b>coffre mystère</b></div>
         ${S.chests.length >= CHEST_MAX ? '<span class="si-tag">au max</span>' : price(CHEST_PRICE, 'data-buy="chest"')}
       </div>
     </div>
@@ -3069,7 +3056,7 @@ function renderShop() {
     <div class="shop-list">
       <div class="shop-item">
         <i class="si-ico ice">${ico('Snow')}</i>
-        <div class="si-txt"><b>gel de série</b><small>${S.premium ? 'toujours rechargé · protège jusqu’à 2 jours manqués' : `protège ta série un jour où tu ne fais rien · ${fz}/${FREEZE_MAX}`}</small></div>
+        <div class="si-txt"><b>gel de série</b>${S.premium ? '' : `<small>${fz}/${FREEZE_MAX}</small>`}</div>
         ${S.premium ? '<span class="si-tag">illimité</span>' : full ? '<span class="si-tag">au max</span>' : price(FREEZE_PRICE, 'data-buy="freeze"')}
       </div>
     </div>
@@ -3077,11 +3064,11 @@ function renderShop() {
     <span class="sec">couleurs de l'app</span>
     <div class="shop-themes">
       ${THEMES.filter(t => t.id).map(t => `<button class="theme ${S.settings.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" style="--ta:${t.a};--tb:${t.bg}">
-        <i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span><small>${ownsTheme(t.id) ? (S.settings.theme === t.id ? 'active' : 'à toi') : `${ico('Coin')}${THEME_PRICE}`}</small></button>`).join('')}
+        <i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span><small>${ownsTheme(t.id) ? '&nbsp;' : `${ico('Coin')}${THEME_PRICE}`}</small></button>`).join('')}
     </div>
 
     <span class="sec">code promo</span>
-    ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing<small>maintiens appuyé 2,5 secondes</small></span></button></div>`
+    ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing</span></button></div>`
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
 }
 function bindShop() {
@@ -3092,7 +3079,7 @@ function bindShop() {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (e.target.closest('[data-buy="boost"]')) {
-      confirmBuy(`un boost d'xp ×2 · ${fmtLeft(BOOST_MIN * 60000)}`, BOOST_PRICE, ico('Bolt', 'ico-big'), () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
+      confirmBuy("un boost d'xp ×2", BOOST_PRICE, ico('Bolt', 'ico-big'), () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
     } else if (e.target.closest('[data-buy="chest"]')) {
       if (S.chests.length >= CHEST_MAX) return;
       confirmBuy('un coffre mystère', CHEST_PRICE, chestIco('ico-big'), () => { giveChest(); setTimeout(openChest, calm.matches ? 0 : 350); });
