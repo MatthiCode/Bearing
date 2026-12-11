@@ -307,7 +307,6 @@ small { color: var(--muted); }
 .xp-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
 .xp-total { margin-top: .7rem; font-size: .85rem; color: var(--soft); font-variant-numeric: tabular-nums; }
 .xp-total b { font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; color: var(--text); margin-right: .1rem; }
-.xp-pct { font-size: .8rem; font-weight: 600; color: var(--text); padding: .2rem .55rem; border-radius: 999px; background: var(--surface-2); border: 1px solid #2c2c2c; }
 .xp-gauge {
   position: relative; height: .75rem; margin-top: .85rem; border-radius: 999px; overflow: hidden;
   background: #0a0a0a; box-shadow: inset 0 0 0 1px #262626, inset 0 1px 3px rgba(0, 0, 0, .6);
@@ -330,7 +329,9 @@ small { color: var(--muted); }
 }
 @keyframes xp-shine { 0%, 60% { background-position: -60% 0; } 100% { background-position: 160% 0; } }
 @media (prefers-reduced-motion: reduce) { .xp-gauge-fill::after { animation: none; } }
-.xp-ends { display: flex; justify-content: space-between; gap: 1rem; margin-top: .6rem; font-size: .78rem; color: var(--soft); }
+.xp-ends { display: flex; justify-content: space-between; gap: 1rem; margin-top: .55rem; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.xp-ends[hidden] { display: none; }
+.xp-ends span:last-child { color: var(--text); }
 .xp-ends { font-variant-numeric: tabular-nums; }
 .xp-ends b { font-weight: 500; color: var(--text); }
 /* Succès et boutique : deux cartes côte à côte */
@@ -1434,6 +1435,8 @@ svg.sh-svg { fill: #000; stroke: none; stroke-width: 1; }
   background-image: linear-gradient(var(--hold-fill, rgba(0, 0, 0, .28)), var(--hold-fill, rgba(0, 0, 0, .28))); background-repeat: no-repeat; background-size: 0 100%; }
 .hold-btn.holding { animation: hold-fill var(--hold, 1500ms) linear forwards; }
 @keyframes hold-fill { to { background-size: 100% 100%; } }
+#tDelete { --hold-fill: rgba(255, 69, 58, .2); display: inline-flex; align-items: center; gap: .45rem; padding: .7rem 1rem; margin-left: -1rem; border-radius: 999px; }
+#tDelete svg { width: 1.1rem; height: 1.1rem; }
 #resetBtn, #promoOff { --hold-fill: rgba(255, 255, 255, .14); margin: 0 -.6rem; padding-left: .6rem; padding-right: .6rem; width: calc(100% + 1.2rem); border-radius: .8rem; }
 #resetBtn.holding, #resetBtn.holding .set-ico, #promoOff.holding, #promoOff.holding .set-ico { color: var(--text); }
 #resetBtn span, #promoOff span { display: flex; flex-direction: column; gap: .1rem; }

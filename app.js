@@ -561,9 +561,10 @@ function renderProfile() {
   $('#xpFill').classList.toggle('empty', pct < 1);
   $('#xpGauge').setAttribute('aria-valuenow', Math.floor(pct));
   $('#xpNow').innerHTML = `<b>${S.xp.toLocaleString('fr-FR')}</b> xp`;
-  $('#xpPct').textContent = next ? `${Math.floor(pct)} %` : 'max';
-  $('#xpFrom').textContent = next ? `encore ${(next.xp - S.xp).toLocaleString('fr-FR')} xp` : 'rang maximum atteint';
-  $('#xpNext').innerHTML = next ? `prochain rang <b>${esc(next.name)}</b>` : '';
+  // Une seule indication d'avancement : la jauge, bornée par la lettre du rang actuel et celle du suivant.
+  $('#xpEnds').hidden = !next;
+  $('#xpFrom').textContent = cur.name;
+  $('#xpNext').textContent = next ? next.name : '';
 }
 
 // « bonjour Matt » sur l'écran principal, selon l'heure.
@@ -1837,7 +1838,7 @@ function renderTaskDlg(focusSub) {
     ${pane('qty', tb, `<div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>`)}
     ${pane('link', tb, `<div class="link-row" id="tLinkRow">${linkRow(t)}</div>`)}
     ${pane('cat', tb, catPicker(t.cat, false))}
-    <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
+    <div class="row-end"><button class="ghost danger hold-btn" id="tDelete" data-hold="2500" data-hold-hint="maintiens appuyé pour supprimer la tâche">${ico('Trash')}supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   placeCat($('#taskBody'), prevCat);
   markTaskTabs();
   if (focusSub) $('#subInput').focus();
@@ -1932,7 +1933,6 @@ function bindTaskDlg() {
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (e.target.closest('#tOk, #tBack')) dlg.close();
-    else if (e.target.closest('#tDelete')) { dlg.close(); deleteTask(editing); }
   });
 }
 
@@ -3017,6 +3017,7 @@ function redeem(code) {
 }
 // Désactiver le code (maintenir 2,5 s) : ce qui était offert ne l'est plus ; ce qui a été payé en pièces reste.
 HOLDS.promoOff = () => dropPromo();
+HOLDS.tDelete = () => { const id = editing; $('#dlgTask').close(); if (id) deleteTask(id); };
 function dropPromo() {
   if (!S.premium) return;
   S.premium = false;
