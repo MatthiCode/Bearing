@@ -34,7 +34,7 @@
 @font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/CollabSans-SemiBold.woff2') format('woff2'); }
 @font-face { font-family: 'Collab Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/CollabSans-Bold.woff2') format('woff2'); }
 
-html { background: var(--bg); font-size: clamp(16px, 11px + 1.1vw, 20px); -webkit-text-size-adjust: 100%; }
+html { background: var(--bg); font-size: clamp(17.5px, 12.5px + 1.2vw, 21.5px); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 1rem/1.4 "Collab Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
