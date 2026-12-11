@@ -887,7 +887,6 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes boost-pulse { 50% { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 18%, transparent); } }
 .hv-boost { display: inline-flex; align-items: center; gap: .1rem; font-style: normal; font-weight: 700; font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; margin-left: .25rem; background: var(--accent); color: var(--on-accent); vertical-align: .08em; }
 .hv-boost svg { width: .7rem; height: .7rem; }
-.si-ico.bolt { color: var(--accent); }
 
 /* ---- Carte « coffres » du panneau progression */
 .chest-card {
@@ -905,8 +904,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .chest-card.ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 60%); }
 .chest-card.ready .cc-ico { color: var(--on-accent); background: var(--accent); border-color: transparent; animation: cc-wiggle 3.2s ease-in-out infinite; }
 @keyframes cc-wiggle { 0%, 80%, 100% { transform: none; } 84% { transform: rotate(-9deg) scale(1.06); } 88% { transform: rotate(8deg) scale(1.06); } 92% { transform: rotate(-5deg); } 96% { transform: rotate(3deg); } }
-.si-ico .chest-ico, .buy-big .chest-ico { color: var(--accent); }
-.si-ico .chest-ico { width: 1.25rem; height: 1.25rem; }
+.buy-big .chest-ico { color: var(--accent); }
 .buy-big .chest-ico { width: 1.8rem; height: 1.8rem; }
 
 /* ---- Coffre plein écran : rareté, coffre en 3D (CSS), « touche pour ouvrir », tremblement, couvercle, lumière, lots */
@@ -1360,46 +1358,69 @@ button.set-card.set-row { flex-direction: row; }
 .theme.on i { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 0 0 2px var(--surface), 0 0 0 4px var(--ta); }
 
 /* ---------- Boutique ---------- */
-.shop { gap: .9rem; }
-.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; }   /* même hauteur que les autres onglets */
+.shop { gap: 1rem; }
+/* En-tête collé en haut pendant le défilement, sur toute la largeur de la page */
+.shop-head {
+  position: sticky; top: calc(-1 * max(env(safe-area-inset-top), 1.2rem)); z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  margin: 0 calc(-1 * clamp(1.25rem, 5vw, 3rem)); padding: calc(max(env(safe-area-inset-top), 1.2rem) + 1rem) clamp(1.25rem, 5vw, 3rem) .9rem;
+  margin-top: calc(-1 * max(env(safe-area-inset-top), 1.2rem)); background: var(--bg); border-bottom: 1.5px solid var(--line);
+}
+.shop-head h1 { margin: 0; font-size: 2.1rem; font-weight: 700; letter-spacing: -.03em; }
+.sh-sec { margin: 1.4rem 0 .1rem; font-size: 1.55rem; font-weight: 700; letter-spacing: -.02em; }
+/* Une carte par article : illustration, nom, prix à droite ; une étiquette dans le coin pour un état (boost en cours) */
+.sh-card {
+  position: relative; display: flex; align-items: center; gap: 1.1rem; width: 100%; min-height: 6.4rem; padding: 1.1rem 1.2rem 1.1rem 1rem; text-align: left;
+  border-radius: 1.4rem; border: 2px solid var(--line); border-bottom-width: 4px; background: var(--surface); color: var(--text);
+  transition: transform .15s var(--ease), border-color .2s;
+}
+.sh-card:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+.sh-card:disabled { opacity: .55; }
+.sh-card.tagged { padding-top: 2.2rem; }
+.sh-tag {
+  position: absolute; top: -2px; left: -2px; display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .9rem .3rem .8rem;
+  border-radius: 1.4rem 0 1rem 0; background: var(--accent); color: var(--on-accent); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.sh-tag svg { width: .85rem; height: .85rem; }
+.sh-art { position: relative; flex: none; width: 4.3rem; height: 4.3rem; display: grid; place-items: center; }
+.sh-art svg { width: 100%; height: 100%; overflow: visible; }
+svg.sh-svg { fill: #000; stroke: none; stroke-width: 1; }
+.sh-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.sh-name b { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.sh-name small { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sh-price { flex: none; display: inline-flex; align-items: center; gap: .35rem; font-size: 1.2rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.sh-price svg { width: 1.2rem; height: 1.2rem; }
+.sh-price.short { color: var(--muted); }
+.sh-price.max { color: var(--muted); font-size: 1rem; }
+.sh-price.free { font-size: 1.05rem; }
+/* Couleurs : grille de deux cartes, la pastille de la couleur en grand */
+.sh-themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: .8rem; }
+.sh-theme { flex-direction: column; justify-content: center; gap: .45rem; min-height: 0; padding: 1.2rem .8rem 1rem; text-align: center; }
+.sh-theme b { font-size: 1.05rem; font-weight: 700; }
+.sh-theme .sh-price { font-size: 1.05rem; min-height: 1.4rem; }
+.sh-theme .sh-price svg { width: 1.05rem; height: 1.05rem; }
+.sh-theme.on { border-color: var(--ta); }
+.sh-theme.on .sh-price { color: var(--ta); }
+.sh-lock { position: absolute; right: -.1rem; bottom: .3rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 2px solid var(--surface); }
+.sh-lock svg { width: .9rem; height: .9rem; color: var(--soft); }
+.shop .promo, .shop .set-card { margin-top: .1rem; }
 .purse { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem .45rem .7rem; border-radius: 999px; background: var(--surface-2); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .purse svg { width: 1.2rem; height: 1.2rem; color: var(--accent); }
 .purse b { font-weight: 700; }
 .purse.neg b { color: var(--soft); }
-.shop .note { margin: -.4rem 0 .2rem; font-size: .82rem; }
-.shop .sec { margin-top: .5rem; }
-.shop-list { display: flex; flex-direction: column; border-radius: 1.2rem; background: var(--surface); overflow: hidden; }
-.shop-item { display: flex; align-items: center; gap: .8rem; padding: .8rem .9rem; }
-.shop-item + .shop-item { border-top: 1px solid var(--line); }
-.shop-list > :first-child { border-top: 0; }
-.si-ico { flex: none; width: 2.4rem; height: 2.4rem; border-radius: .8rem; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
-.si-ico svg { width: 1.15rem; height: 1.15rem; }
-.si-ico.ice { color: #9fd8ff; }
-.si-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
-.si-txt b { font-weight: 600; overflow-wrap: anywhere; }
-.si-txt small { font-size: .8rem; color: var(--muted); }
-.si-tag { font-size: .8rem; color: var(--muted); padding: 0 .3rem; }
-.price {
-  flex: none; display: inline-flex; align-items: center; gap: .3rem; min-height: 2.3rem; padding: 0 .85rem 0 .65rem; border-radius: 999px;
-  background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: .92rem; font-variant-numeric: tabular-nums; transition: transform .2s var(--ease), opacity .2s;
-}
-.price svg { width: 1rem; height: 1rem; }
-.price:active { transform: scale(.94); }
-.price.short { background: var(--surface-2); color: var(--soft); }
-.shop-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem .4rem; padding: 1.1rem .6rem; border-radius: 1.2rem; background: var(--surface); }
 .theme small { display: inline-flex; align-items: center; gap: .2rem; margin-top: -.3rem; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .theme svg { width: .85rem; height: .85rem; }
 .theme.locked i { display: grid; place-items: center; background: var(--tb); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
 .theme.locked i svg { width: 1.05rem; height: 1.05rem; color: var(--ta); }
 .theme small svg { color: var(--accent); }
 .buy-big svg { color: var(--accent); }
+.buy-art { width: 5.5rem; height: 5.5rem; margin: 0 auto; }
+.buy-art svg { width: 100%; height: 100%; overflow: visible; }
 .pop-body .buy-price { color: var(--text); }
 .buy-price { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.6rem; font-weight: 700; margin: 0; }
 .buy-price b { display: inline-flex; align-items: center; font-weight: 700; }
 .buy-price svg { display: inline-block; width: 1.3rem; height: 1.3rem; vertical-align: -.15rem; margin-right: .3rem; color: var(--accent); }
 .buy-price span { font-size: .85rem; font-weight: 400; color: var(--muted); }
 .c.fz { background: transparent; box-shadow: inset 0 0 0 1px #9fd8ff; }
-.price.free { background: var(--surface-2); color: var(--accent); padding: 0 .9rem; font-weight: 600; }
 .promo { display: flex; align-items: center; gap: .5rem; padding: .4rem .4rem .4rem 1rem; border-radius: 1.2rem; background: var(--surface); }
 .promo input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 1rem; padding: .6rem 0; }
 .promo-note { margin: 0; }

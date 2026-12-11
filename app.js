@@ -2968,7 +2968,7 @@ function pickTheme(id) {
 }
 function buyTheme(id) {
   const t = THEMES.find(x => x.id === id);
-  confirmBuy(`la couleur ${t.name}`, THEME_PRICE, ico('Lock', 'ico-big'), () => {
+  confirmBuy(`la couleur ${t.name}`, THEME_PRICE, SHOP_ART.theme(t.a), () => {
     S.owned.push(id); S.settings.theme = id; applyTheme();
     toast(`couleur ${t.name} débloquée`);
   });
@@ -2979,7 +2979,7 @@ function confirmBuy(label, price, icon, fn) {
   if (S.premium) { fn(); save(); render(); renderSettings(); haptic('success'); sfx('achv'); return; }   // code promo : tout est offert
   if (S.coins < price) return nope(`il te manque ${coinTxt(price - S.coins)}`);
   $('#askBody').innerHTML = `
-    <div class="big buy-big">${icon || ico('Coin', 'ico-big')}</div><h3>${esc(label)}</h3>
+    ${icon ? `<div class="buy-art">${icon}</div>` : `<div class="big buy-big">${ico('Coin', 'ico-big')}</div>`}<h3>${esc(label)}</h3>
     <p class="buy-price"><b>${ico('Coin')}${price.toLocaleString('fr-FR')}</b></p>
     <button class="primary hold-btn" id="askBuy" data-hold="1500" data-hold-hint="maintiens appuyé pour acheter">acheter</button>
     <button class="ghost" id="askNo">annuler</button>`;
@@ -3042,58 +3042,82 @@ function dropPromo() {
 }
 
 function openShop() { setTab('shop'); }   // la boutique est un onglet de la barre
+// Illustrations de la boutique, dessinées pour Bearing : un objet en relief posé sur son ombre.
+const SHOP_ART = {
+  boost: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="shB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe8a3"/><stop offset=".55" stop-color="#ffc23d"/><stop offset="1" stop-color="#e08a00"/></radialGradient></defs>
+    <ellipse cx="32" cy="57" rx="19" ry="4.5" fill="#000" opacity=".45"/>
+    <circle cx="32" cy="29" r="23" fill="url(#shB)"/><circle cx="32" cy="29" r="23" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+    <ellipse cx="24" cy="17" rx="9" ry="5" fill="#fff" opacity=".45" transform="rotate(-30 24 17)"/>
+    <path d="M35 12 21 32h10l-3 15 15-21H33z" fill="#fff" stroke="#c46f00" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  chest: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="shW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8743c"/><stop offset="1" stop-color="#7a4520"/></linearGradient>
+      <linearGradient id="shL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d08a4c"/><stop offset="1" stop-color="#93562a"/></linearGradient>
+      <linearGradient id="shG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#d9a420"/></linearGradient></defs>
+    <ellipse cx="32" cy="57" rx="22" ry="4.5" fill="#000" opacity=".45"/>
+    <rect x="9" y="28" width="46" height="25" rx="4" fill="url(#shW)"/>
+    <path d="M9 30c0-11 7-18 23-18s23 7 23 18z" fill="url(#shL)"/>
+    <path d="M9 30h46v4H9z" fill="#5a3015" opacity=".6"/>
+    <rect x="17" y="13.5" width="5" height="39.5" fill="url(#shG)"/><rect x="42" y="13.5" width="5" height="39.5" fill="url(#shG)"/>
+    <rect x="27" y="26" width="10" height="13" rx="2.5" fill="url(#shG)" stroke="#9b6b08" stroke-width="1"/><circle cx="32" cy="31.5" r="1.8" fill="#5a3a05"/><path d="M32 32.5v3" stroke="#5a3a05" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M16 21c3-4 7.5-6 12.5-6.6" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+  freeze: `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="shI" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4f6ff"/><stop offset=".5" stop-color="#8fd0ff"/><stop offset="1" stop-color="#3f93d9"/></linearGradient></defs>
+    <ellipse cx="32" cy="57" rx="18" ry="4.5" fill="#000" opacity=".45"/>
+    <path d="M32 5 52 17v24L32 53 12 41V17z" fill="url(#shI)" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M32 5 52 17 32 29 12 17z" fill="#fff" opacity=".35"/>
+    <g stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M32 20v20M23.3 25l17.4 10M23.3 35l17.4-10"/><path d="m29 21.5 3 2.5 3-2.5M29 38.5l3-2.5 3 2.5"/></g></svg>`,
+  theme: c => `<svg class="sh-svg" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="57" rx="17" ry="4.5" fill="#000" opacity=".45"/>
+    <circle cx="32" cy="30" r="22" fill="${c}"/><circle cx="32" cy="30" r="22" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/>
+    <ellipse cx="24" cy="19" rx="8" ry="4.5" fill="#fff" opacity=".4" transform="rotate(-30 24 19)"/></svg>`,
+};
 function renderShop() {
-  const fz = S.freezes, full = fz >= FREEZE_MAX;
-  const price = (n, attrs, off) => S.premium ? `<button class="price free" ${attrs}>offert</button>`
-    : `<button class="price ${S.coins < n ? 'short' : ''}" ${attrs} ${off ? 'disabled' : ''}>${ico('Coin')}${n.toLocaleString('fr-FR')}</button>`;
+  const fz = S.freezes, full = fz >= FREEZE_MAX, chFull = S.chests.length >= CHEST_MAX, boosting = boostX() > 1;
+  const price = n => S.premium ? `<span class="sh-price free">offert</span>`
+    : `<span class="sh-price ${S.coins < n ? 'short' : ''}">${ico('Coin')}${n.toLocaleString('fr-FR')}</span>`;
+  const card = ({ buy, art, name, meta = '', tag = '', right, off = false }) => `
+      <button class="sh-card ${tag ? 'tagged' : ''}" ${buy ? `data-buy="${buy}"` : ''} ${off ? 'disabled' : ''}>
+        ${tag ? `<span class="sh-tag">${tag}</span>` : ''}
+        <span class="sh-art">${art}</span>
+        <span class="sh-name"><b>${name}</b>${meta ? `<small>${meta}</small>` : ''}</span>
+        ${right}
+      </button>`;
   $('#shopBody').innerHTML = `
-    <div class="shop-head"><h1 class="sub-t">boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></div>
+    <header class="shop-head"><h1>boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></header>
 
-    <span class="sec">bonus</span>
-    <div class="shop-list">
-      <div class="shop-item">
-        <i class="si-ico bolt">${ico('Bolt')}</i>
-        <div class="si-txt"><b>boost d'xp ×2</b><small>${boostX() > 1 ? fmtLeft(S.boost.until - Date.now()) : fmtLeft(BOOST_MIN * 60000)}</small></div>
-        ${price(BOOST_PRICE, 'data-buy="boost"')}
-      </div>
-      <div class="shop-item">
-        <i class="si-ico box">${chestIco()}</i>
-        <div class="si-txt"><b>coffre mystère</b></div>
-        ${S.chests.length >= CHEST_MAX ? '<span class="si-tag">au max</span>' : price(CHEST_PRICE, 'data-buy="chest"')}
-      </div>
+    <h2 class="sh-sec">bonus</h2>
+    ${card({ buy: 'boost', art: SHOP_ART.boost, name: 'boost ×2', meta: fmtLeft(BOOST_MIN * 60000),
+      tag: boosting ? `${ico('Bolt')}${fmtLeft(S.boost.until - Date.now())}` : '', right: price(BOOST_PRICE) })}
+    ${card({ buy: 'chest', art: SHOP_ART.chest, name: 'coffre mystère', off: chFull,
+      right: chFull ? '<span class="sh-price max">max</span>' : price(CHEST_PRICE) })}
+
+    <h2 class="sh-sec">protection</h2>
+    ${card({ buy: 'freeze', art: SHOP_ART.freeze, name: 'gel de série', meta: S.premium ? '' : `${fz}/${FREEZE_MAX}`, off: S.premium || full,
+      right: S.premium ? '<span class="sh-price free">∞</span>' : full ? '<span class="sh-price max">max</span>' : price(FREEZE_PRICE) })}
+
+    <h2 class="sh-sec">couleurs</h2>
+    <div class="sh-themes">
+      ${THEMES.filter(t => t.id).map(t => {
+        const own = ownsTheme(t.id), on = S.settings.theme === t.id;
+        return `<button class="sh-card sh-theme ${on ? 'on' : ''}" data-theme="${t.id}" style="--ta:${t.a}">
+          <span class="sh-art">${SHOP_ART.theme(t.a)}${own ? '' : `<i class="sh-lock">${ico('Lock')}</i>`}</span>
+          <b>${t.name}</b>${own ? (on ? `<span class="sh-price on">${ico('Check')}</span>` : '<span class="sh-price">&nbsp;</span>') : price(THEME_PRICE)}</button>`;
+      }).join('')}
     </div>
 
-    <span class="sec">protection</span>
-    <div class="shop-list">
-      <div class="shop-item">
-        <i class="si-ico ice">${ico('Snow')}</i>
-        <div class="si-txt"><b>gel de série</b>${S.premium ? '' : `<small>${fz}/${FREEZE_MAX}</small>`}</div>
-        ${S.premium ? '<span class="si-tag">illimité</span>' : full ? '<span class="si-tag">au max</span>' : price(FREEZE_PRICE, 'data-buy="freeze"')}
-      </div>
-    </div>
-
-    <span class="sec">couleurs de l'app</span>
-    <div class="shop-themes">
-      ${THEMES.filter(t => t.id).map(t => `<button class="theme ${S.settings.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" style="--ta:${t.a};--tb:${t.bg}">
-        <i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span><small>${ownsTheme(t.id) ? '&nbsp;' : `${ico('Coin')}${THEME_PRICE}`}</small></button>`).join('')}
-    </div>
-
-    <span class="sec">code promo</span>
+    <h2 class="sh-sec">code promo</h2>
     ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing</span></button></div>`
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
 }
 function bindShop() {
   const body = $('#shopBody');
   body.addEventListener('click', e => {
-    const th = e.target.closest('.theme[data-theme]');
+    const th = e.target.closest('.sh-theme[data-theme]');
     if (e.target.closest('[data-buy="freeze"]')) {
       if (S.freezes >= FREEZE_MAX) return;
-      confirmBuy('un gel de série', FREEZE_PRICE, ico('Snow', 'ico-big'), () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
+      confirmBuy('un gel de série', FREEZE_PRICE, SHOP_ART.freeze, () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
     } else if (e.target.closest('[data-buy="boost"]')) {
-      confirmBuy("un boost d'xp ×2", BOOST_PRICE, ico('Bolt', 'ico-big'), () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
+      confirmBuy("un boost d'xp ×2", BOOST_PRICE, SHOP_ART.boost, () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
     } else if (e.target.closest('[data-buy="chest"]')) {
       if (S.chests.length >= CHEST_MAX) return;
-      confirmBuy('un coffre mystère', CHEST_PRICE, chestIco('ico-big'), () => { giveChest(); setTimeout(openChest, calm.matches ? 0 : 350); });
+      confirmBuy('un coffre mystère', CHEST_PRICE, SHOP_ART.chest, () => { giveChest(); setTimeout(openChest, calm.matches ? 0 : 350); });
     } else if (th) pickTheme(th.dataset.theme);
   });
   body.addEventListener('submit', e => {
