@@ -232,6 +232,7 @@ const fresh = () => ({
   chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
   dist: {},                                         // distinctions : id → dates des niveaux franchis (« - » : déjà franchi avant, sans coffre)
+  distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
@@ -322,6 +323,7 @@ function sanitize(o) {
   else if (o.log) s.goals = null;
   if (o.dist && typeof o.dist === 'object') DIST.forEach(d => { const v = o.dist[d.id]; if (Array.isArray(v)) s.dist[d.id] = v.filter(x => isDate(x) || x === '-').slice(0, d.tiers.length); });
   else if (o.log) s.dist = null;                     // sauvegarde d'avant les distinctions : niveaux marqués sans coffre (distReady)
+  s.distOpen = (Array.isArray(o.distOpen) ? o.distOpen : []).filter(id => DIST.some(d => d.id === id)).slice(0, 200);
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
@@ -784,9 +786,7 @@ function toast(msg, label, fn, ms = 3600, no = false) {
   // Le bouton est une petite pastille noire ; pour « annuler », un anneau s'y vide avec le temps qui reste.
   const ring = label === 'annuler' ? `<svg class="t-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="7.5"/><circle class="run" cx="10" cy="10" r="7.5" pathLength="100" style="animation-duration:${ms}ms"/></svg>` : '';
   t.innerHTML = `${no ? ico('CrossCircle', 't-no') : ''}<span>${esc(msg)}</span>${label ? `<button class="t-btn">${ring}${esc(label)}</button>` : ''}`;
-  if (label) t.querySelector('button').onclick = e => { e.stopPropagation(); fn(); t.classList.remove('show'); };
-  // Un message qui mène quelque part (voir, ouvrir…) se touche en entier ; « annuler » reste sur son bouton.
-  t.onclick = label && label !== 'annuler' ? () => { fn(); t.classList.remove('show'); } : null;
+  if (label) t.querySelector('button').onclick = () => { fn(); t.classList.remove('show'); };
   t.classList.add('show');
   if (POP && document.querySelector('dialog[open]')) {          // au-dessus d'une fiche ouverte (couche supérieure)
     try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch {}
@@ -2458,8 +2458,8 @@ function checkDist() {
     const n = d.tiers.filter(t => d.val(c) >= t).length, have = S.dist[d.id] || (S.dist[d.id] = []);
     while (have.length < n) {
       have.push(td);
-      const chest = giveChest(); if (!chest) S.coins += 50;
-      got.push({ d, lv: have.length, chest });
+      S.distOpen.push(d.id);                        // le coffre attend sur la distinction : on le récupère en la touchant
+      got.push({ d, lv: have.length });
     }
   });
   return got;
@@ -2467,14 +2467,9 @@ function checkDist() {
 function announceDist(list, delay, tries = 0) {
   setTimeout(() => {
     if (document.querySelector('dialog[open]') && tries < 20) return announceDist(list, 1200, tries + 1);
-    const last = list[list.length - 1], n = list.filter(x => x.chest).length;
+    const last = list[list.length - 1];
     haptic('success'); sfx('up', last.lv >= last.d.tiers.length);
-    const gain = [n > 1 && `${n} coffres`, list.length > n && `+${(list.length - n) * 50} pièces`].filter(Boolean).join(' · ');   // un seul coffre : « ouvrir » suffit
-    // Un coffre gagné : toucher le message l'ouvre tout de suite (sinon il s'ouvre seul juste après).
-    const open = () => { chestAuto = false; if (S.chests.length && !$('#dlgChest').open) openChest(); };
-    toast(`${list.length === 1 ? `${last.d.name} · niveau ${last.lv}` : `${list.length} niveaux de distinction`}${gain ? ` · ${gain}` : ''}`,
-      n ? 'ouvrir' : 'voir', n ? open : () => openAchv(last.d.id), 5000);
-    if (n) { chestAuto = true; renderChest(); maybeChest(5200); }
+    toast(list.length === 1 ? `${last.d.name} · niveau ${last.lv}` : `${list.length} niveaux de distinction`, 'voir', () => openAchv(), 5000);
   }, delay);
 }
 
@@ -2494,6 +2489,7 @@ function renderCoins() {
 function renderAchv() {
   if (!S.dist) return;
   $('#achvCount').textContent = `${DIST.reduce((a, d) => a + distLv(d), 0)}/${DIST.reduce((a, d) => a + d.tiers.length, 0)}`;
+  $('#achvBtn').classList.toggle('claim', S.distOpen.length > 0);              // un coffre attend dans les succès
 }
 
 /* ---- Badges des distinctions ----
@@ -2524,23 +2520,37 @@ function distBadge(d, lv) {
   </svg>`;
 }
 const distOf = id => DIST.find(d => d.id === id);
+const distClaims = id => S.distOpen.filter(x => x === id).length;
+const claimBubble = id => { const k = distClaims(id); return k ? `<i class="d-claim">${chestIco()}${k > 1 ? `<em>${k}</em>` : ''}</i>` : ''; };
 function distCard(d) {
-  const lv = distLv(d), n = d.tiers.length;
-  return `<button class="dist ${lv ? '' : 'locked'}" data-dist="${d.id}" aria-label="${esc(d.name)}, niveau ${lv} sur ${n}">
-    ${distBadge(d, lv)}<b>${esc(d.name)}</b><small>${lv >= n ? 'niveau max' : `${lv} sur ${n}`}</small></button>`;
+  const lv = distLv(d), n = d.tiers.length, k = distClaims(d.id);
+  return `<button class="dist ${lv ? '' : 'locked'} ${k ? 'claim' : ''}" data-dist="${d.id}" aria-label="${esc(d.name)}, niveau ${lv} sur ${n}${k ? ' : ouvrir le coffre' : ''}">
+    <span class="d-wrap">${distBadge(d, lv)}${claimBubble(d.id)}</span><b>${esc(d.name)}</b><small>${lv >= n ? 'niveau max' : `${lv} sur ${n}`}</small></button>`;
+}
+// Toucher une distinction qui a un coffre en attente : le coffre s'ouvre directement (coffres pleins : 50 pièces).
+function claimDist(id) {
+  const i = S.distOpen.indexOf(id); if (i < 0) return false;
+  S.distOpen.splice(i, 1);
+  if (giveChest('commun')) { save(); render(); renderAchvPage(); openChest(); }
+  else { S.coins += 50; save(); render(); renderAchvPage(); toast('+50 pièces'); sfx('harvest'); haptic('success'); }
+  return true;
 }
 function openAchv(focus) {
+  renderAchvPage();
+  openSub('achvPage');
+  if (focus) setTimeout(() => openDist(focus), 350);
+}
+function renderAchvPage() {
   distReady();
   const recent = DIST.flatMap(d => (S.dist[d.id] || []).map((at, i) => ({ d, lv: i + 1, at })).filter(x => x.at !== '-'))
     .sort((a, b) => b.at.localeCompare(a.at) || b.lv - a.lv).slice(0, 10);
   const levels = DIST.reduce((a, d) => a + distLv(d), 0), total = DIST.reduce((a, d) => a + d.tiers.length, 0);
   $('#achvBody').innerHTML = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <h1 class="sub-t">succès</h1>
-    ${recent.length ? `<div class="d-recent">${recent.map(x => `<button class="d-card" data-dist="${x.d.id}">${distBadge(x.d, x.lv)}<b>${esc(x.d.name)}</b><small>${fmtDay(x.at)}</small></button>`).join('')}</div>` : ''}
+    ${recent.length ? `<div class="d-recent">${recent.map((x, k) => { const c = distClaims(x.d.id) && recent.findIndex(y => y.d.id === x.d.id) === k;   // le coffre se montre sur le plus récent niveau de la distinction
+      return `<button class="d-card ${c ? 'claim' : ''}" data-dist="${x.d.id}"><span class="d-wrap">${distBadge(x.d, x.lv)}${c ? claimBubble(x.d.id) : ''}</span><b>${esc(x.d.name)}</b><small>${fmtDay(x.at)}</small></button>`; }).join('')}</div>` : ''}
     <div class="d-sec"><h2 class="d-h">distinctions</h2><small>${levels} sur ${total}</small></div>
     <div class="d-grid">${DIST.map(distCard).join('')}</div>`;
-  openSub('achvPage');
-  if (focus) setTimeout(() => openDist(focus), 350);
 }
 // Détail d'une distinction, en pleine page par-dessus les succès : son badge en grand, la progression et tous ses niveaux.
 // Elle a sa propre entrée d'historique : « retour » (ou le geste retour d'Android) ramène aux succès.
@@ -3649,7 +3659,7 @@ function init() {
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
   ['#dlgProfile', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
-  $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b) openDist(b.dataset.dist); });
+  $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
   bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();

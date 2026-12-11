@@ -1714,6 +1714,23 @@ dialog.rank-full::backdrop { background: #000; }
 .dist.locked b { color: var(--soft); }
 /* détail d'une distinction */
 .dist-page { z-index: 36; }
+/* Coffre à récupérer : la distinction brille et porte un petit coffre ; la toucher l'ouvre */
+.d-wrap { position: relative; display: block; width: 100%; }
+.dist .d-wrap { max-width: 6.6rem; margin: 0 auto .35rem; }
+.dist .d-wrap .db { margin-bottom: 0; }
+.d-card .d-wrap { width: 5.6rem; }
+.claim .db { animation: d-glow 1.8s ease-in-out infinite; }
+@keyframes d-glow { 50% { filter: drop-shadow(0 0 .7rem color-mix(in srgb, var(--accent) 75%, transparent)); transform: translateY(-2px); } }
+.d-claim {
+  position: absolute; right: -.15rem; bottom: .9rem; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); border: 3px solid var(--bg); animation: d-bounce 1.8s ease-in-out infinite;
+}
+.d-claim .chest-ico { width: 1.05rem; height: 1.05rem; }
+.d-claim em { position: absolute; top: -.45rem; right: -.45rem; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; border-radius: 999px; background: var(--text); color: var(--bg); font-style: normal; font-size: .68rem; font-weight: 700; display: grid; place-items: center; }
+@keyframes d-bounce { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-4px) rotate(-8deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-3deg); } }
+.claim b { color: var(--text) !important; }
+#achvBtn.claim .p-link-ico { position: relative; background: var(--accent); color: var(--on-accent); border-color: transparent; animation: cc-wiggle 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .claim .db, .d-claim, #achvBtn.claim .p-link-ico { animation: none; } }
 .dd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem; margin-top: 1.6rem; }
 .dd-badge { width: min(13rem, 55vw); animation: dd-in .5s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes dd-in { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
