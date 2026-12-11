@@ -607,7 +607,7 @@ function qtyLabel(q, k) {
 function qtyRing(q, k) {
   return `<span class="qty ${k >= q.n ? 'full' : ''}" aria-hidden="true">
     <svg viewBox="0 0 40 40"><circle class="trk" cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17" pathLength="100" style="stroke-dashoffset:${(100 - 100 * k / q.n).toFixed(2)}"/></svg>
-    <span class="q-n">${k >= q.n ? ico('Check') : `<b>${k}</b><small>/${q.n}</small>`}</span></span>`;
+    ${k >= q.n ? `<span class="q-n">${ico('Check')}</span>` : ''}</span>`;
 }
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
@@ -830,11 +830,36 @@ function addDose(t, dir = 1) {
   haptic([Math.round(8 + 14 * k / q.n)]); sfx('sub'); stampHour();               // un peu plus fort à mesure que l'anneau se remplit
   const d = doseOf(q), ring = $(`.task[data-id="${CSS.escape(t.id)}"] .qty`);
   if (ring) fx(ring, d.v !== null ? `+${amount(d.v, d.unit)}` : '+1');
-  toast(`${t.title} · ${qtyLabel(q, k)}`, 'annuler', () => addDose(t, -1), 2600);
+  if (!qtyHinted) { qtyHinted = true; toast('touche deux fois pour enlever une dose', null, null, 3000); }
+}
+// Double toucher : une dose de moins (sur une tâche remplie, elle se décoche et repasse à n − 1).
+function removeDose(t) {
+  const ds = today(), row = $(`.task[data-id="${CSS.escape(t.id)}"] .main-row`);
+  if (!guardToday(row)) return;
+  if (t.done[ds]) return completeTask(t);
+  if (countOf(t, ds) > 0) return addDose(t, -1);
+  nope('rien à enlever', row);
+}
+// Une tâche à quantité attend un instant avant de compter le toucher : si un deuxième suit, c'est un double toucher.
+const DBL_MS = 260;
+let tapT = 0, tapId = null, qtyHinted = false;
+function tapTask(id) {
+  const t = task(id);
+  if (!t || !qtyOf(t)) return toggleTask(id);
+  if (tapT && tapId === id) { clearTimeout(tapT); tapT = 0; tapId = null; return removeDose(t); }
+  if (tapT) { clearTimeout(tapT); toggleTask(tapId); }               // une autre tâche touchée entre-temps : la première compte
+  tapId = id;
+  tapT = setTimeout(() => { tapT = 0; tapId = null; toggleTask(id); }, DBL_MS);
 }
 function toggleTask(id) {
   const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] .main-row`))) return;
-  if (qtyOf(t) && !t.done[today()]) return addDose(t);
+  if (qtyOf(t)) {
+    if (!t.done[today()]) return addDose(t);
+    const ring = $(`.task[data-id="${CSS.escape(id)}"] .qty`);           // déjà remplie : un toucher ne la décoche pas
+    if (ring && !calm.matches) { ring.classList.remove('q-up', 'q-down'); void ring.offsetWidth; ring.classList.add('q-up'); }
+    haptic('tick'); toast('c’est rempli · touche deux fois pour enlever une dose', null, null, 2600);
+    return;
+  }
   completeTask(t);
 }
 function completeTask(t) {
@@ -984,14 +1009,36 @@ function qtyRows(n, u, p) {
     <input class="inp qty-u" id="${p}QtyU" value="${esc(u)}" maxlength="24" placeholder="dose : 100 ml" aria-label="Ce que vaut une fois" autocomplete="off"></div>
     <p class="qty-note" id="${p}QtyNote">${esc(qtyNote(n, u))}</p>`;
 }
+/* ---- Rubriques des réglages ----
+   Les réglages d'une tâche sont rangés par rubrique : une seule s'affiche à la fois, un point marque celles qui sont réglées. */
+let optTab = 'when', taskTab = 'subs';
+const OPT_TABS = [['when', 'quand'], ['qty', 'quantité'], ['link', 'lien'], ['cat', 'catégorie']];
+const TASK_TABS = [['subs', 'étapes'], ...OPT_TABS];
+const tabBar = (tabs, cur) => `<div class="otabs" role="tablist">${tabs.map(([k, l]) =>
+  `<button type="button" role="tab" data-otab="${k}" class="${k === cur ? 'on' : ''}" aria-selected="${k === cur}">${l}</button>`).join('')}</div>`;
+const pane = (k, cur, html) => `<div class="opane" data-pane="${k}" role="tabpanel"${k === cur ? '' : ' hidden'}>${html}</div>`;
+function showTab(root, k) {
+  root.querySelectorAll('[data-otab]').forEach(b => { const on = b.dataset.otab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  root.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== k; });
+  if (k === 'cat') placeCat(root, null);
+}
+function markTabs(root, set) { root.querySelectorAll('[data-otab]').forEach(b => b.classList.toggle('set', !!set[b.dataset.otab])); }
+const draftSet = () => ({ when: draft.freq !== 'once' || !!draft.time || draft.date !== today(), qty: draft.qn > 1, link: !!draft.link, cat: draft.cat !== null });
+const taskSet = t => ({ subs: t.subs.length > 0, when: t.freq !== 'once' || !!t.time, qty: !!qtyOf(t), link: !!t.link, cat: !!t.cat });
+function markTaskTabs() { const t = task(editing), b = $('#taskBody'); if (t && b) markTabs(b, taskSet(t)); }
 const qtyN = v => clamp(Math.floor(Number(v)) || 1, 1, QTY_MAX);
-const markOpts = () => $('#optBtn').classList.toggle('set', draft.freq !== 'once' || !!draft.time || draft.date !== today() || draft.cat !== null || !!draft.link || draft.qn > 1);
+function markOpts() {
+  const set = draftSet();
+  $('#optBtn').classList.toggle('set', Object.values(set).some(Boolean));
+  markTabs($('#addOpts'), set);
+}
 function renderOpts() {
   const d = draft, prevCat = catScroll($('#addOpts'));
-  $('#addOpts').innerHTML = `<div class="opts-inner">${whenRows(d, 'opt', today())}
-    ${qtyRows(d.qn, d.qu, 'opt')}
-    <div class="opt-row"><label class="lbl" for="optLink">lien</label><input type="url" class="inp link-in" id="optLink" value="${esc(d.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-    <div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div></div>`;
+  $('#addOpts').innerHTML = `<div class="opts-inner">${tabBar(OPT_TABS, optTab)}
+    ${pane('when', optTab, whenRows(d, 'opt', today()))}
+    ${pane('qty', optTab, qtyRows(d.qn, d.qu, 'opt'))}
+    ${pane('link', optTab, `<div class="opt-row"><label class="lbl" for="optLink">lien</label><input type="url" class="inp link-in" id="optLink" value="${esc(d.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`)}
+    ${pane('cat', optTab, `<div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div>`)}</div>`;
   markOpts();
   placeCat($('#addOpts'), prevCat);
 }
@@ -1053,7 +1100,7 @@ function addTask(title) {
   } else if (self.BearingSteps && BearingSteps.known(title)) {
     toast('découper en étapes ?', 'voir', () => openTask(t.id), 5000);    // suggestion automatique
   }
-  draft = newDraft(); renderOpts();
+  draft = newDraft(); optTab = 'when'; renderOpts();
 }
 
 /* ============================== Gestes sur la liste ============================== */
@@ -1128,7 +1175,7 @@ function bindList() {
     endGesture();
     if (mode) return;                                 // appui long ou scroll : déjà traité
     if (wasOpen) { closeRows(); return; }             // un tap referme la poubelle
-    if (sub) toggleSub(id, sub); else toggleTask(id);
+    if (sub) toggleSub(id, sub); else tapTask(id);
   };
   list.addEventListener('pointerup', up);
   list.addEventListener('pointercancel', up);
@@ -1736,7 +1783,7 @@ function bindProfile() {
 let editing = null;
 function openTask(id) {
   const d = $('#dlgTask');
-  if (editing !== id) $('#taskBody').innerHTML = '';     // nouvelle tâche : le sélecteur repart de sa catégorie
+  if (editing !== id) { $('#taskBody').innerHTML = ''; taskTab = 'subs'; }   // nouvelle tâche : on repart des étapes
   editing = id;
   if (!d.open) d.showModal();
   renderTaskDlg();                                        // après l'ouverture : les positions sont mesurables
@@ -1745,22 +1792,23 @@ function openTask(id) {
 function renderTaskDlg(focusSub) {
   const t = task(editing);
   if (!t) { $('#dlgTask').close(); return; }
-  const prevCat = catScroll($('#taskBody'));
+  if (focusSub) taskTab = 'subs';
+  const prevCat = catScroll($('#taskBody')), tb = taskTab;
   $('#taskBody').innerHTML = `
     <h2>modifier la tâche</h2>
-    <p class="sub">ajoute un lien ou une quantité, change sa répétition, son jour ou son heure, et découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
-    <div class="field"><span>lien</span><div class="link-row" id="tLinkRow">${linkRow(t)}</div></div>
-    <div class="t-when" id="tWhen">${whenHtml(t)}</div>
-    <div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>
-    <div class="field"><span>catégorie</span>${catPicker(t.cat, false)}</div>
-    <div class="sub-edit"><span class="sec">étapes</span>
-      ${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}
-    </div>
-    <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
-    ${suggHtml(t)}
+    ${tabBar(TASK_TABS, tb)}
+    ${pane('subs', tb, `<p class="sub">découpe-la en étapes : chacune rapporte ${XP_SUB} xp, la tâche entière ${XP_TASK} xp.</p>
+      ${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
+      <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>
+      ${suggHtml(t)}`)}
+    ${pane('when', tb, `<div class="t-when" id="tWhen">${whenHtml(t)}</div>`)}
+    ${pane('qty', tb, `<div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>`)}
+    ${pane('link', tb, `<div class="link-row" id="tLinkRow">${linkRow(t)}</div>`)}
+    ${pane('cat', tb, catPicker(t.cat, false))}
     <div class="row-end"><button class="ghost danger" id="tDelete">supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   placeCat($('#taskBody'), prevCat);
+  markTaskTabs();
   if (focusSub) $('#subInput').focus();
 }
 
@@ -1849,8 +1897,12 @@ function bindTaskDlg() {
     if (t && v) { t.title = v; save(); render(); const sg = $('.sugg', body), html = suggHtml(t); if (sg) sg.outerHTML = html || ''; else if (html) $('#subForm').insertAdjacentHTML('afterend', html); }
     else if (t) e.target.value = t.title;
   });
+  body.addEventListener('click', () => setTimeout(markTaskTabs));         // le point des rubriques suit les réglages
+  body.addEventListener('change', () => setTimeout(markTaskTabs));
   body.addEventListener('click', e => {
     const t = task(editing); if (!t) return;
+    const ot = e.target.closest('[data-otab]');
+    if (ot) { taskTab = ot.dataset.otab; haptic('tick'); showTab(body, taskTab); return; }
     const rm = e.target.closest('[data-rm]');
     const sg = e.target.closest('[data-sugg]'), cb = e.target.closest('[data-cat]');
     const fq = e.target.closest('#tWhen [data-freq]'), dy = e.target.closest('#tWhen [data-day]');
@@ -3030,7 +3082,8 @@ function bindComposer() {
   });
   $('#addOpts').addEventListener('click', e => {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]'), c = e.target.closest('[data-cat]');
-    const qn = e.target.closest('[data-qn]');
+    const qn = e.target.closest('[data-qn]'), ot = e.target.closest('[data-otab]');
+    if (ot) { optTab = ot.dataset.otab; haptic('tick'); showTab($('#addOpts'), optTab); return; }
     if (f || d || c || qn) haptic('tick');
     if (qn) { draft.qn = qtyN(draft.qn + +qn.dataset.qn); renderOpts(); return; }
     if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas

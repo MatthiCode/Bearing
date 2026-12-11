@@ -195,21 +195,28 @@ small { color: var(--muted); }
 .qty .trk { stroke: #2a2a2c; }
 .qty .run { stroke: var(--accent); stroke-dasharray: 100; transition: stroke-dashoffset .5s cubic-bezier(.3, 1.4, .5, 1); }
 .qty .q-n { position: relative; display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1; }
-.qty .q-n b { font-size: .85rem; font-weight: 700; }
-.qty .q-n small { font-size: .6rem; color: var(--muted); }
 .qty .q-n svg { position: static; width: 1rem; height: 1rem; transform: none; fill: currentColor; stroke: none; }
 .qty.full { background: var(--accent); border-radius: 50%; color: var(--on-accent); }
 .qty.full .trk { stroke: transparent; }
 .qty.q-up { animation: q-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
-.qty.q-up .q-n b { animation: q-num .35s cubic-bezier(.3, 1.6, .5, 1); }
 .qty.full.q-up { animation: q-full .55s cubic-bezier(.3, 1.6, .5, 1); }
 .qty.q-down { animation: q-drop .3s ease-out; }
 @keyframes q-pop { 40% { transform: scale(1.14); } }
-@keyframes q-num { from { transform: translateY(.35rem); opacity: 0; } }
 @keyframes q-full { 0% { transform: scale(.8); } 50% { transform: scale(1.2); } }
 @keyframes q-drop { 40% { transform: scale(.9); } }
 .card.done .qty.full { opacity: .45; transition: opacity .4s .3s; }
 .q-amt { color: var(--soft); font-variant-numeric: tabular-nums; }
+/* Rubriques des réglages d'une tâche : une à la fois */
+.otabs { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; padding: .1rem 0 .35rem; }
+.otabs::-webkit-scrollbar { display: none; }
+.otabs button { flex: none; display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .85rem; border-radius: 999px; border: 1px solid var(--line, #262626); color: var(--muted); font-size: .9rem; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.otabs button.on { background: var(--surface-2); border-color: transparent; color: var(--text); }
+.otabs button.set::after { content: ""; width: .38rem; height: .38rem; border-radius: 50%; background: var(--accent); }
+.opane { display: flex; flex-direction: column; gap: .35rem; min-height: 3rem; animation: opane .28s var(--ease); }
+.opane[hidden] { display: none; }
+@keyframes opane { from { opacity: 0; transform: translateY(.3rem); } }
+.opane > .sub { margin: 0 0 .2rem; }
+@media (prefers-reduced-motion: reduce) { .opane { animation: none; } }
 /* Ligne « quantité » (création et fiche) */
 .stepper { display: flex; align-items: center; flex: none; background: var(--surface); border-radius: 999px; }
 .stepper button { width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; color: var(--text); }
