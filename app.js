@@ -1333,7 +1333,7 @@ let tab = 'home';
 const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#shopPage' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
-  if (sub && !fromHistory) { closeSub(true); pendingTab = name; history.back(); return; }   // on referme d'abord la page ouverte
+  if (sub && !fromHistory) { const n = distOn ? 2 : 1; closeDist(true); closeSub(true); pendingTab = name; history.go(-n); return; }   // on referme d'abord la page ouverte
   if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const prev = tab; tab = name; sfx('tab');
   $('#panel').classList.toggle('open', name === 'panel');
@@ -1501,6 +1501,7 @@ function tipRow(t, k = 0) {
 // Pages pleines (fiche, succès, boutique) : elles s'ouvrent par-dessus l'onglet en cours,
 // et le bouton « retour » d'Android (ou Échap) les referme.
 let sub = null, pendingTab = null;
+let distOn = false, distPop = false;   // fiche d'une distinction ouverte par-dessus les succès ; distPop : retour déjà traité
 function openSub(id) {
   const pg = $('#' + id);
   if (sub !== id) {
@@ -2550,20 +2551,29 @@ function openAchv(focus) {
   openSub('achvPage');
   if (focus) setTimeout(() => openDist(focus), 350);
 }
-// Détail d'une distinction : son badge en grand, la progression vers le niveau suivant et tous ses niveaux.
+// Détail d'une distinction, en pleine page par-dessus les succès : son badge en grand, la progression et tous ses niveaux.
+// Elle a sa propre entrée d'historique : « retour » (ou le geste retour d'Android) ramène aux succès.
+function closeDist(fromHistory) {
+  if (!distOn) return;
+  distOn = false; $('#distPage').classList.remove('open');
+  if (!fromHistory) { distPop = true; history.back(); }
+}
 function openDist(id) {
   const d = distOf(id); if (!d) return;
   const lv = distLv(d), n = d.tiers.length, v = d.val(achCtx()), next = d.tiers[lv], at = S.dist[d.id] || [];
   const pct = next ? clamp(v / next, 0, 1) * 100 : 100;
-  $('#distBody').innerHTML = `<div class="dd">
+  $('#distBody').innerHTML = `<nav class="pg-bar"><button class="pill soft" id="distBack">${ico('ChevronLeft')}retour</button></nav>
+    <div class="dd">
     <div class="dd-badge">${distBadge(d, lv)}</div>
     <h2>${esc(d.name)}</h2>
     ${next ? `<p class="dd-goal">${v.toLocaleString('fr-FR')} / ${next.toLocaleString('fr-FR')} ${esc(d.unit[next > 1 ? 1 : 0])}</p>
       <div class="xp-track dd-bar"><div class="xp-fill" style="width:${pct}%"></div></div>` : `<p class="dd-goal">${v.toLocaleString('fr-FR')} ${esc(d.unit[v > 1 ? 1 : 0])}</p>`}
     <div class="dd-tiers">${d.tiers.map((t, i) => `<div class="${i < lv ? 'on' : i === lv ? 'now' : ''}">
       <b>${t.toLocaleString('fr-FR')}</b><small>${i < lv ? (at[i] && at[i] !== '-' ? fmtDay(at[i]) : ico('Check')) : i === lv ? '&nbsp;' : ico('Lock')}</small></div>`).join('')}</div>
-    <button class="primary" id="distOk">ok</button></div>`;
-  const dlg = $('#dlgDist'); if (!dlg.open) dlg.showModal();
+    </div>`;
+  const pg = $('#distPage');
+  if (!distOn) { distOn = true; history.pushState({ tab, sub: 1, dist: 1 }, ''); pg.classList.add('open'); }
+  pg.scrollTop = 0;
   haptic('light');
 }
 
@@ -3274,11 +3284,13 @@ function bindNav() {
   addEventListener('resize', () => placePill(true));
   bindTabbar();
   addEventListener('popstate', e => {
+    if (distPop) { distPop = false; return; }
+    if (distOn) { closeDist(true); return; }
     if (sub) { closeSub(true); return; }
     if (pendingTab) { const n = pendingTab; pendingTab = null; setTab(n); return; }
     setTab(e.state && e.state.tab || 'home', true);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (sub) closeSub(); else setTab('home'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (distOn) closeDist(); else if (sub) closeSub(); else setTab('home'); } });
   requestAnimationFrame(() => placePill(true));
   if (document.fonts) document.fonts.ready.then(() => { placePill(true); liquidLens(); });
 
@@ -3600,9 +3612,9 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap', '#dlgDist'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgTask', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b) openDist(b.dataset.dist); });
-  $('#distBody').addEventListener('click', e => { if (e.target.closest('#distOk')) $('#dlgDist').close(); });
+  $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
   bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); });

@@ -1676,10 +1676,11 @@ dialog.rank-full::backdrop { background: #000; }
 .dist small { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .dist.locked b { color: var(--soft); }
 /* détail d'une distinction */
-.dd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem; }
-.dd-badge { width: 9rem; animation: dd-in .5s cubic-bezier(.3, 1.5, .5, 1); }
+.dist-page { z-index: 36; }
+.dd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem; margin-top: 1.6rem; }
+.dd-badge { width: min(13rem, 55vw); animation: dd-in .5s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes dd-in { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
-.dd h2 { margin: .4rem 0 0; font-size: 1.6rem; letter-spacing: -.02em; }
+.dd h2 { margin: .8rem 0 0; font-size: 2rem; letter-spacing: -.02em; }
 .dd-goal { margin: .8rem 0 .2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dd-bar { width: 100%; height: .45rem; border-radius: 1rem; }
 .dd-bar .xp-fill { border-radius: 1rem; }
@@ -1692,5 +1693,4 @@ dialog.rank-full::backdrop { background: #000; }
 .dd-tiers .on b { color: var(--text); }
 .dd-tiers .now { border-color: var(--accent); }
 .dd-tiers .now b { color: var(--text); }
-.dd .primary { width: 100%; margin-top: .4rem; }
 @media (prefers-reduced-motion: reduce) { .db.prisme, .dd-badge { animation: none; } }
