@@ -3200,7 +3200,7 @@ function useFreezes(show = true) {
   missed.forEach(x => { S.frozen[x] = 1; });
   S.freezes = S.premium ? FREEZE_MAX : S.freezes - missed.length;
   save();
-  if (show) { thawWant = missed.length; setTimeout(maybeThaw, 900); }   // écran de dégel (ou un message si un autre écran est ouvert)
+  if (show) { thawWant = missed.length; whenReady(() => setTimeout(maybeThaw, 350)); }   // écran de dégel (ou un message si un autre écran est ouvert)
   return true;
 }
 
@@ -3216,7 +3216,7 @@ function dailyLogin(after = false) {
   if (S.tuto !== 1) return;                          // pendant le tuto : pièces créditées sans message
   const show = () => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); };
   if (after && thawWant) thawNext = show;              // après l'écran de dégel
-  else setTimeout(show, after ? 5200 : 1400);
+  else whenReady(() => setTimeout(show, after ? 4200 : 500));
 }
 
 function redeem(code) {
@@ -3855,7 +3855,7 @@ function renderRecapBtn() {
 // Ouverture automatique : dimanche à partir de midi, une fois par semaine, si l'app est ouverte et que rien d'autre n'est affiché.
 const recapDue = () => recapReady() && S.tuto === 1 && S.recapSeen !== recapMonday() && Object.keys(S.log).length > 0;   // jamais rien coché : pas de récap
 function maybeRecap() {
-  if (!recapDue() || document.hidden || document.querySelector('dialog[open]')) return;
+  if (splashOn || !recapDue() || document.hidden || document.querySelector('dialog[open]')) return;
   openRecap();
 }
 // Notification du dimanche midi (si les rappels sont activés et l'app en arrière-plan).
@@ -3887,6 +3887,19 @@ function checkNewDay() {
   curDay = td;
   dailyLogin(useFreezes());
   render(); writeMeta(buildMeta()); scheduleReminders();
+}
+
+/* ---- Écran de chargement : Nord sort de son nuage pendant que l'app se prépare, reste au moins le temps de son
+   entrée, puis saute et l'app apparaît. Ce qui devait s'ouvrir au démarrage (tuto, dégel, messages) attend la fin. */
+let splashOn = !!document.getElementById('splash');
+const splashQ = [], whenReady = fn => splashOn ? splashQ.push(fn) : fn();
+function hideSplash() {
+  const el = document.getElementById('splash');
+  if (!el) { splashOn = false; return; }
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => { el.remove(); splashOn = false; splashQ.splice(0).forEach(f => f()); }, calm.matches ? 200 : 620);
+  }, calm.matches ? 0 : Math.max(0, 1500 - performance.now()));
 }
 
 function init() {
@@ -3946,10 +3959,13 @@ function init() {
   // Le petit délai laisse à Chrome le temps d'envoyer « beforeinstallprompt » (bouton « ajouter » en un clic).
   // Première ouverture : le tuto (installation, puis découverte), et le profil à la fin. Il couvre déjà l'installation
   // et les rappels : pas de proposition en plus cette fois-ci.
-  if (!S.tuto) openTuto();
-  else if (S.tuto === 2) coachRun();
-  else if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
-  else setTimeout(askOnOpen, 1200);
+  whenReady(() => {
+    if (!S.tuto) openTuto();
+    else if (S.tuto === 2) coachRun();
+    else if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
+    else setTimeout(askOnOpen, 800);
+  });
+  hideSplash();
 }
 
 init();
