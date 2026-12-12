@@ -77,6 +77,8 @@
     rise(p = 0) { tone(110 + p * 330, 0, .16, { type: 'sawtooth', vol: .025 + p * .03, to: 140 + p * 420 }); hiss(0, .14, { from: 300 + p * 2000, to: 800 + p * 3000, vol: .02 + p * .03 }); },
     shatter() { hiss(0, .45, { from: 6000, to: 1800, vol: .12, q: .7 }); [N[12], N[10], N[11], N[9], N[8]].forEach((f, i) => tone(f, .02 + i * .035, .25, { type: 'triangle', vol: .05 })); },
     slam() { tone(150, 0, .5, { vol: .32, to: 42 }); tone(75, 0, .6, { type: 'triangle', vol: .18, to: 38 }); hiss(0, .35, { from: 1200, to: 160, vol: .09, q: .6 }); },
+    pop() { tone(N[4], 0, .07, { vol: .12, to: N[9] }); hiss(0, .08, { from: 2500, to: 900, vol: .03 }); },          // la mascotte sort de son nuage
+    crack(i = 0) { hiss(0, .12, { from: 5200 - i * 600, to: 1500, vol: .1, q: .8 }); tone(1400 + i * 260, 0, .05, { type: 'triangle', vol: .05, to: 700 }); },   // la glace se fend
     nope() { tone(196, 0, .09, { type: 'square', vol: .035 }); tone(165, .11, .13, { type: 'square', vol: .035 }); },   // « non » grave, discret
   };
 

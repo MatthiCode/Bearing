@@ -811,17 +811,95 @@ function fx(el, text) {
   setTimeout(() => f.remove(), 1200);
 }
 
+/* ============================== Mascotte : Nord, le petit ours polaire de Bearing ==============================
+   Dessiné pour Bearing : un ourson blanc au foulard de la couleur de l'app. Il apparaît dans un nuage, respire,
+   cligne des yeux, fait coucou, et parle dans une bulle dont le texte s'écrit lettre par lettre. */
+let mzN = 0;
+function mascotSvg(mood = 'happy') {
+  const g = `mzF${++mzN}`;   // un dégradé par dessin : un autre écran fermé garde le sien
+  const eyes = mood === 'wink'
+    ? `<path d="M41 50q5-5 10 0" class="mz-wink" fill="none"/><g class="mz-eye"><ellipse cx="72" cy="49" rx="4.6" ry="6"/><circle cx="73.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g>`
+    : `<g class="mz-eye"><ellipse cx="46" cy="49" rx="4.6" ry="6"/><circle cx="47.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g><g class="mz-eye"><ellipse cx="74" cy="49" rx="4.6" ry="6"/><circle cx="75.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g>`;
+  const mouth = mood === 'wow' ? '<ellipse cx="60" cy="68" rx="4" ry="5" fill="#3a2a2e"/>' : '<path d="M53 65q3.5 4.5 7 0q3.5 4.5 7 0" fill="none" stroke="#2b2b2e" stroke-width="2.2" stroke-linecap="round"/><path d="M56.5 67.5q3.5 5 7 0z" fill="#e8848f"/>';
+  return `<svg class="mz-svg" viewBox="0 0 120 124" aria-hidden="true">
+    <defs><radialGradient id="${g}" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#eeeae2"/><stop offset="1" stop-color="#d6d0c4"/></radialGradient></defs>
+    <ellipse cx="60" cy="119" rx="30" ry="4" fill="#000" opacity=".4"/>
+    <g class="mz-body">
+      <ellipse cx="44" cy="112" rx="11" ry="7" fill="url(#${g})"/><ellipse cx="76" cy="112" rx="11" ry="7" fill="url(#${g})"/>
+      <ellipse cx="60" cy="92" rx="31" ry="25" fill="url(#${g})"/>
+      <ellipse cx="60" cy="97" rx="17" ry="14" fill="#fffdf8" opacity=".8"/>
+      <g class="mz-arm-l"><ellipse cx="31" cy="92" rx="8" ry="12" fill="url(#${g})" transform="rotate(20 31 92)"/></g>
+      <g class="mz-arm-r"><ellipse cx="91" cy="82" rx="8" ry="12" fill="url(#${g})" transform="rotate(-35 91 82)"/></g>
+      <g class="mz-head">
+        <circle cx="34" cy="26" r="11" fill="url(#${g})"/><circle cx="34" cy="26" r="5.5" fill="#f1c7c9"/>
+        <circle cx="86" cy="26" r="11" fill="url(#${g})"/><circle cx="86" cy="26" r="5.5" fill="#f1c7c9"/>
+        <circle cx="60" cy="50" r="31" fill="url(#${g})"/>
+        <ellipse cx="60" cy="63" rx="14" ry="10.5" fill="#fffdf8"/>
+        <path d="M55 57.5h10a2 2 0 0 1 1.4 3.4l-5 4.4a2 2 0 0 1-2.8 0l-5-4.4A2 2 0 0 1 55 57.5z" fill="#2b2b2e"/>
+        <g fill="#2b2b2e" stroke="#2b2b2e" stroke-width="2.4" stroke-linecap="round">${eyes}</g>
+        ${mouth}
+        <ellipse cx="38" cy="61" rx="5.5" ry="3.4" fill="#f4a3ad" opacity=".55"/><ellipse cx="82" cy="61" rx="5.5" ry="3.4" fill="#f4a3ad" opacity=".55"/>
+      </g>
+      <path class="mz-scarf" d="M33 74c8 6.5 17 9.5 27 9.5S79 80.5 87 74l2.5 7.5C81 88.5 71 92 60 92s-21-3.5-29.5-10.5z" fill="currentColor"/>
+      <path class="mz-scarf" d="M70 86l9 1.5-3 19-9-3z" fill="currentColor"/>
+      <path d="M70 86l9 1.5-3 19-9-3z" fill="#000" opacity=".15"/>
+    </g></svg>`;
+}
+// Le nuage d'apparition : des bulles blanches qui gonflent puis s'effacent.
+const PUFF = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return `<i style="--x:${(Math.cos(a) * 2.6).toFixed(2)}rem;--y:${(Math.sin(a) * 2.2).toFixed(2)}rem;--s:${(2 + (i % 3) * .7).toFixed(1)}rem;--t:${(i % 4) * .03}s"></i>`; }).join('');
+function mascotHTML(mood, cls = '') {
+  return `<div class="mz ${cls}"><span class="mz-puff">${PUFF}<i class="mz-c" style="--x:0rem;--y:0rem;--s:4.4rem;--t:0s"></i></span>${mascotSvg(mood)}</div>`;
+}
+// Bulle : le texte s'écrit lettre par lettre (petit tic toutes les quelques lettres). Renvoie une fonction pour l'arrêter.
+function mascotSay(el, text, delay = 0) {
+  if (!el) return () => {};
+  const p = el.querySelector('p') || el; p.textContent = '';
+  el.setAttribute('aria-label', text);
+  if (calm.matches) { p.textContent = text; el.classList.add('on'); return () => {}; }
+  let i = 0, iv = 0;
+  const t0 = setTimeout(() => {
+    el.classList.add('on');
+    iv = setInterval(() => {
+      i++; p.textContent = text.slice(0, i);
+      if (i % 4 === 0) haptic([4]);
+      if (i >= text.length) clearInterval(iv);
+    }, 32);
+  }, delay);
+  return () => { clearTimeout(t0); clearInterval(iv); p.textContent = text; };
+}
+
+// La mascotte et sa bulle, côte à côte. mzShow : le nuage gonfle, Nord en sort d'un bond, puis il parle.
+const mzRow = (mood, cls = '') => `<div class="mz-row ${cls}">${mascotHTML(mood)}<div class="mz-say" role="status"><p></p></div></div>`;
+function mzShow(row, text, delay = 0) {
+  if (!row) return;
+  const go = () => { row.classList.add('in'); sfx('pop'); haptic([10]); mascotSay(row.querySelector('.mz-say'), text, calm.matches ? 0 : 420); };
+  if (calm.matches || !delay) go(); else setTimeout(go, delay);
+}
+// Confettis : avec la classe « now » ils tombent dès l'insertion ; sinon ils attendent l'état .go de l'écran.
+function confettiHTML(n, cls = '') {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  return `<div class="sf-confetti ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="c${i % 4}" style="--x:${rnd(0, 100).toFixed(1)}%;--r:${rnd(-540, 540).toFixed(0)}deg;--dx:${rnd(-4, 4).toFixed(1)}rem;--du:${rnd(2.2, 3.6).toFixed(2)}s;--t:${rnd(0, .7).toFixed(2)}s;--w:${rnd(.35, .7).toFixed(2)}rem"></i>`).join('')}</div>`;
+}
+// Un nombre qui compte de 0 à sa valeur, en ralentissant à la fin.
+function countUp(el, to, ms = 700) {
+  if (!el) return;
+  if (calm.matches || !to) { el.textContent = to.toLocaleString('fr-FR'); return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('fr-FR'); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
 // Première action du jour : la série prend +1 → popup animée (une fois par jour).
 // Sinon, petit mot d'encouragement si la journée est entièrement terminée.
 function cheerAfter(litBefore, ds) {
-  const won = dayChest(ds);                            // journée terminée : un coffre (ouvert juste après la série, s'il y en a une)
+  const won = dayChest(ds);                            // journée terminée : écran de fin de journée puis coffre (après la série, s'il y en a une)
   if (!litBefore && S.log[ds] > 0) {                   // à chaque fois que la journée s'allume (plus de limite par jour)
     const prev = streakAt(addDays(ds, -1)), n = streakAt(ds);
     setTimeout(() => showStreakUp(prev, n), calm.matches ? 0 : 650);   // on laisse d'abord le trait rayer la tâche
     return true;
   }
   const items = S.tasks.filter(t => occursOn(t, ds));
-  if (won) { maybeChest(calm.matches ? 0 : 700); return true; }
+  if (won) { maybeDay(calm.matches ? 0 : 700); return true; }
   if (items.length && items.every(t => t.done[ds])) { toast(R.cheer('done', { name: S.profile.name }, Math.floor(Date.now() / 864e5)), null, null, 4200); return true; }
   return false;
 }
@@ -1992,7 +2070,7 @@ function showRankUp(i, from = i - 1) {
       <p class="ru-kick">nouveau rang</p>
       <h2>rang <b>${RANKS[i].name}</b></h2>
     </div>
-    <button class="pill solid wide ru-ok" id="rankUpOk">continuer</button>`;
+    <button class="pill solid wide ru-ok" id="rankUpOk">continuer</button>${confettiHTML(30 + i * 4)}`;
   const dlg = $('#dlgRankUp');
   if (!dlg.open) dlg.showModal();
   ru = { done: false };
@@ -2022,7 +2100,7 @@ function weekRow(anim) {
   const td = today(), mon = addDays(td, -((parse(td).getDay() + 6) % 7));
   return `<div class="wk">${DAY_L.map((l, i) => {
     const ds = addDays(mon, i), st = ds > td ? 'next' : S.log[ds] > 0 ? 'done' : S.frozen[ds] ? 'frz' : 'miss';
-    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}" style="--i:${i}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}</i></div>`;
+    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}" style="--i:${i}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}${anim && ds === td ? `<em class="wk-coin">${ico('Coin')}</em>` : ''}</i></div>`;
   }).join('')}</div>`;
 }
 const nextGoal = n => GOALS.find(g => g.n > n);
@@ -2054,7 +2132,7 @@ function showStreakUp(prev, n) {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sparks = Array.from({ length: 18 }, (_, i) => `<i class="${i % 3 ? '' : 'star'}" style="--a:${(i * 20 + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(5, 9.5).toFixed(1)}rem;--s:${rnd(.25, .6).toFixed(2)}rem;--t:${rnd(0, .12).toFixed(2)}s"></i>`).join('');
   const embers = Array.from({ length: 9 }, (_, i) => `<i style="--x:${rnd(-2.6, 2.6).toFixed(1)}rem;--dx:${rnd(-2, 2).toFixed(1)}rem;--du:${rnd(1.8, 3).toFixed(1)}s;--t:${(i * .33).toFixed(2)}s;--s:${rnd(.2, .4).toFixed(2)}rem"></i>`).join('');
-  const confetti = milestone ? `<div class="sf-confetti" aria-hidden="true">${Array.from({ length: 46 }, (_, i) => `<i class="c${i % 4}" style="--x:${rnd(0, 100).toFixed(1)}%;--r:${rnd(-540, 540).toFixed(0)}deg;--dx:${rnd(-4, 4).toFixed(1)}rem;--du:${rnd(2.2, 3.6).toFixed(2)}s;--t:${rnd(0, .7).toFixed(2)}s;--w:${rnd(.35, .7).toFixed(2)}rem"></i>`).join('')}</div>` : '';
+  const confetti = confettiHTML(milestone ? 46 : 22);
   const body = $('#streakBody');
   body.className = 'sf';
   body.innerHTML = `
@@ -2072,7 +2150,7 @@ function showStreakUp(prev, n) {
       <div class="sf-done">
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')} !</p>
         ${weekRow(true)}
-        <p class="sf-msg">${esc(msg)}</p>
+        ${mzRow(milestone ? 'wow' : n === 1 ? 'happy' : 'wink', 'sf-mz')}
         ${goal}
       </div>
     </div>
@@ -2080,7 +2158,7 @@ function showStreakUp(prev, n) {
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { p: 0, y0: null, step: 0, got, milestone: !!milestone };
+  sf = { p: 0, y0: null, step: 0, got, milestone: !!milestone, msg };
   dlg.showModal();
   haptic('light');
 }
@@ -2125,7 +2203,8 @@ function sfLight() {
         body.classList.add('go');
         sfHx(fast ? 0 : 450, 'heavy');                     // le nombre bascule et rebondit
         sfHx(fast ? 0 : 780, 'success');                   // aujourd'hui se coche
-        if (sf.milestone) sfHx(fast ? 0 : 1150, 'party');  // palier : confettis
+        sfHx(fast ? 0 : 1150, sf.milestone ? 'party' : 'success');   // confettis
+        mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1500);   // Nord sort de son nuage et parle
         setTimeout(() => { if (sf && sf.got.length) sfx('harvest'); }, 500);
       }, fast ? 0 : 450);
     }, fast ? 0 : 750);
@@ -2161,7 +2240,7 @@ function bindStreakUp() {
   body.addEventListener('pointercancel', up);
   dlg.addEventListener('keydown', e => { if (sf && !sf.lit && ['Enter', ' ', 'ArrowUp'].includes(e.key)) { e.preventDefault(); sfLight(); } });
   body.addEventListener('click', e => { if (e.target.closest('#streakOk')) dlg.close(); });
-  dlg.addEventListener('close', () => { clearTimeout(streakT); sfHxT.forEach(clearTimeout); sfHxT = []; sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); maybeChest(300); });
+  dlg.addEventListener('close', () => { clearTimeout(streakT); sfHxT.forEach(clearTimeout); sfHxT = []; sf = null; body.classList.remove('go', 'lit', 'show', 'nudge', 'drag'); if (sub === 'streakPage') renderStreakPage(); maybeDay(300); });
 }
 
 /* ============================== Coffres & boost d'xp ============================== */
@@ -2189,7 +2268,7 @@ function tickBoost() {
 
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
 const chestIco = (cls = '') => `<svg class="chest-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10V8.5A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5V10"/><rect x="3" y="10" width="18" height="10" rx="2.2"/><path d="M8 4.5V20M16 4.5V20"/><rect x="10" y="8.5" width="4" height="5" rx="1" fill="currentColor"/></svg>`;
-let chestAuto = false, ch = null, chT = [];
+let chestAuto = false, dayAuto = false, ch = null, chT = [];
 // Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
 function giveChest(rar) {
   if (S.chests.length >= CHEST_MAX) return false;
@@ -2201,9 +2280,9 @@ function dayChest(ds) {
   if (ds !== today() || S.chestDay === ds) return false;
   const items = S.tasks.filter(t => occursOn(t, ds));
   if (!items.length || !items.every(t => t.done[ds])) return false;
-  S.chestDay = ds;
-  if (!giveChest()) return false;
-  chestAuto = true; save(); renderChest();
+  S.chestDay = ds; dayAuto = true;
+  if (giveChest()) chestAuto = true;
+  save(); renderChest();
   return true;
 }
 // Ouverture automatique d'un coffre gagné, quand rien d'autre n'est affiché (pas pendant le tuto).
@@ -2214,6 +2293,122 @@ function maybeChest(delay = 0) {
     chestAuto = false; openChest();
   }, delay);
 }
+/* ---- Journée terminée : toutes les tâches du jour sont cochées.
+   Le titre s'électrise, trois cartes tombent l'une après l'autre (xp, tâches, série) et leurs nombres défilent,
+   puis les confettis et Nord. Le coffre du jour s'ouvre ensuite. */
+const DAY_MSG = ['tout est coché. belle journée !', 'journée parfaite. tu peux souffler.', 'rien ne t’a échappé aujourd’hui.', 'liste vide, esprit léger.', 'c’est plié pour aujourd’hui. bravo !'];
+let dyT = [];
+function maybeDay(delay = 0) {
+  if (!dayAuto) return maybeChest(delay);
+  if (S.tuto !== 1) { dayAuto = false; return maybeChest(delay); }
+  setTimeout(() => {
+    if (!dayAuto || document.querySelector('dialog[open]')) return;
+    dayAuto = false; showDay();
+  }, delay);
+}
+function showDay() {
+  const td = today(), done = S.tasks.filter(t => occursOn(t, td) && t.done[td]).length, fast = calm.matches;
+  const cards = [['Sparkles', 'xp', S.rewards.filter(r => r.date === td).reduce((a, r) => a + r.amount, 0)], ['Check', plural(done, 'tâche', 'tâches'), done], ['Flame', 'série', currentStreak()]];
+  const zap = (a, d) => `<svg class="dy-zap" viewBox="0 0 20 40" style="--a:${a}deg;--d:${d}s" aria-hidden="true"><path d="M13 2 5 19h9L6 38" pathLength="100"/></svg>`;
+  const body = $('#dayBody'), dlg = $('#dlgDay');
+  body.className = 'dy';
+  body.innerHTML = `
+    <div class="dy-top">
+      <h2 class="dy-title"><span class="dy-zaps l">${zap(-35, .35)}${zap(-70, .45)}${zap(-105, .4)}</span><span class="dy-t">journée<br>terminée !</span><span class="dy-zaps r">${zap(35, .4)}${zap(70, .5)}${zap(105, .45)}</span></h2>
+      <div class="dy-cards">${cards.map(([ic, l, v], i) => `<div class="dy-card" style="--i:${i}"><b>${l}</b><span>${ico(ic)}<em data-n="${v}">0</em></span></div>`).join('')}</div>
+      ${mzRow('wink', 'dy-mz')}
+    </div>
+    <button class="pill solid wide dy-ok" id="dayOk">continuer</button>${confettiHTML(44)}`;
+  dyT.forEach(clearTimeout); dyT = [];
+  const at = (ms, fn) => dyT.push(setTimeout(() => { if (dlg.open) fn(); }, fast ? 0 : ms));
+  dlg.showModal();
+  haptic([14]); sfx('up', false);
+  at(380, () => haptic([8, 30, 8, 30, 8]));                                   // les éclairs
+  body.querySelectorAll('.dy-card').forEach((c, i) => at(700 + i * 260, () => {   // chaque carte atterrit, son nombre défile
+    haptic([18]); sfx('knock', i);
+    const em = c.querySelector('em'); countUp(em, +em.dataset.n, 650);
+  }));
+  at(1750, () => { body.classList.add('go'); haptic('party'); sfx('harvest'); });
+  mzShow(body.querySelector('.mz-row'), DAY_MSG[Math.floor(Date.now() / 864e5) % DAY_MSG.length], fast ? 0 : 2000);
+  requestAnimationFrame(() => body.classList.add('in'));
+}
+function bindDay() {
+  const dlg = $('#dlgDay');
+  $('#dayBody').addEventListener('click', e => { if (e.target.closest('#dayOk')) dlg.close(); });
+  dlg.addEventListener('close', () => { dyT.forEach(clearTimeout); dyT = []; $('#dayBody').className = 'dy'; maybeChest(300); });
+}
+
+/* ---- Dégel : un gel vient de sauver la série. La flamme est prise dans la glace ; on touche pour la libérer :
+   la glace se fend à chaque coup, éclate au dernier, la flamme renaît dans un éclair, puis les confettis et Nord. */
+let tw = null, twT = [], thawWant = 0, thawNext = null;
+function maybeThaw() {
+  const n = thawWant; thawWant = 0;
+  if (!n) return;
+  if (S.tuto === 1 && !document.querySelector('dialog[open]')) return showThaw(n);
+  const cur = currentStreak();
+  toast(`${n > 1 ? `${n} gels utilisés` : 'gel utilisé'} · ta série de ${cur} ${plural(cur, 'jour', 'jours')} est sauve`);
+  if (thawNext) { const f = thawNext; thawNext = null; setTimeout(f, 4000); }
+}
+function showThaw(n) {
+  const body = $('#thawBody'), dlg = $('#dlgThaw'), cur = currentStreak(), rnd = (a, b) => a + Math.random() * (b - a);
+  const cracks = ['M50 52 L42 36 L46 24 L38 10', 'M50 52 L64 44 L72 47 L88 36', 'M50 52 L56 66 L52 78 L60 92', 'M50 52 L35 58 L26 54 L12 64', 'M50 52 L60 32 L70 22', 'M50 52 L40 72 L30 86']
+    .map(d => `<path d="${d}" pathLength="100"/>`).join('');
+  const shards = Array.from({ length: 12 }, (_, k) => { const a = k / 12 * Math.PI * 2 + rnd(-.2, .2), d = rnd(8, 13);
+    return `<i style="--dx:${(Math.cos(a) * d).toFixed(1)}rem;--dy:${(Math.sin(a) * d + 3).toFixed(1)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--w:${rnd(.9, 1.8).toFixed(2)}rem;--t:${rnd(0, .08).toFixed(2)}s"></i>`; }).join('');
+  const sparks = Array.from({ length: 16 }, (_, k) => `<i class="${k % 3 ? '' : 'star'}" style="--a:${(k * 22.5 + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(5, 9).toFixed(1)}rem;--s:${rnd(.25, .55).toFixed(2)}rem;--t:${rnd(0, .12).toFixed(2)}s"></i>`).join('');
+  body.className = 'tw';
+  body.style.setProperty('--k', 0);
+  body.innerHTML = `
+    <div class="tw-top">
+      <div class="tw-stage" aria-hidden="true">
+        <i class="tw-rays"></i><i class="tw-glow"></i>
+        <div class="tw-fire">${ico('Flame')}</div>
+        <div class="tw-ice"><span class="tw-frozen">${ico('Flame')}</span><i class="tw-frost"></i><svg class="tw-cracks" viewBox="0 0 100 100">${cracks}</svg></div>
+        <div class="tw-shards">${shards}</div><span class="tw-burst">${sparks}</span>
+      </div>
+      <div class="tw-count"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
+      <p class="tw-hint" id="twHint">touche pour dégeler</p>
+      ${mzRow('happy', 'tw-mz')}
+    </div>
+    <button class="pill solid wide tw-ok" id="thawOk">continuer</button>${confettiHTML(36)}`;
+  tw = { taps: 0, need: 3, done: false, msg: n > 1 ? `ouf ! ${n} gels ont protégé ta flamme.` : 'ouf ! ton gel a protégé ta flamme.' };
+  twT.forEach(clearTimeout); twT = [];
+  dlg.showModal();
+  haptic('light');
+}
+function tapThaw() {
+  if (!tw || tw.done) return;
+  const body = $('#thawBody');
+  tw.taps++;
+  body.style.setProperty('--k', (tw.taps / tw.need).toFixed(3));
+  if (tw.taps >= tw.need) return meltThaw();
+  body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
+  haptic(tw.taps > 1 ? 'medium' : 'light'); sfx('crack', tw.taps);
+}
+function meltThaw() {
+  tw.done = true;
+  const body = $('#thawBody'), fast = calm.matches;
+  const at = (ms, fn) => twT.push(setTimeout(() => { if (tw) fn(); }, fast ? 0 : ms));
+  body.classList.remove('hit'); body.classList.add('melt');           // la glace éclate
+  haptic([60]); sfx('shatter');
+  at(320, () => { body.classList.add('lit'); haptic('ignite'); sfx('streak'); });   // la flamme renaît
+  at(1100, () => { body.classList.add('go'); haptic('success'); });
+  mzShow(body.querySelector('.mz-row'), tw.msg, fast ? 0 : 1500);
+}
+function bindThaw() {
+  const dlg = $('#dlgThaw'), body = $('#thawBody');
+  body.addEventListener('click', e => {
+    if (e.target.closest('#thawOk')) return dlg.close();
+    tapThaw();                                             // toucher n'importe où frappe la glace
+  });
+  dlg.addEventListener('keydown', e => { if (tw && !tw.done && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapThaw(); } });
+  dlg.addEventListener('close', () => {
+    twT.forEach(clearTimeout); twT = []; tw = null;
+    if (sub === 'streakPage') renderStreakPage();
+    if (thawNext) { const f = thawNext; thawNext = null; setTimeout(f, 600); }
+  });
+}
+
 function renderChest() {
   const n = S.chests.length, b = $('#chestBtn');
   b.classList.toggle('ready', n > 0);
@@ -2243,7 +2438,7 @@ function applyLoot(list) {
     if (l.k === 'coins') S.coins += l.n;
     else if (l.k === 'xp') { S.xp += l.n; S.xpLog[today()] = (S.xpLog[today()] || 0) + l.n; }
     else if (l.k === 'boost') { l.more = boostX() > 1; addBoost(l.n); }
-    else if (l.k === 'freeze') { S.freezes++; l.used = useFreezes(); }
+    else if (l.k === 'freeze') { S.freezes++; l.used = useFreezes(false); }
     return l;
   });
 }
@@ -2330,6 +2525,7 @@ function crackChest() {
         ? `<button class="pill solid wide" id="chNext">ouvrir le suivant · ${left}</button><button class="ghost" id="chLater">plus tard</button>`
         : `<button class="pill solid wide" id="chOk">continuer</button>`;
       body.classList.add('loot-on');
+      body.insertAdjacentHTML('beforeend', confettiHTML(ch.rar === 'epique' ? 50 : ch.rar === 'rare' ? 36 : 24, 'now'));
       if (loot.some(l => l.k === 'coins')) chT.push(setTimeout(() => sfx('harvest'), fast ? 0 : 350));
       achv(1600);
     }, fast ? 0 : 520));
@@ -2994,7 +3190,7 @@ function confirmBuy(label, price, icon, fn) {
 
 // Gel de série : chaque jour manqué juste avant aujourd'hui (au plus FREEZE_MAX) consomme un gel, si une série était en cours.
 // Renvoie true si un message « gel utilisé » va s'afficher.
-function useFreezes() {
+function useFreezes(show = true) {
   if (S.premium) S.freezes = FREEZE_MAX;              // code promo : gels toujours pleins
   if (!S.freezes) return false;
   const missed = [];
@@ -3004,7 +3200,7 @@ function useFreezes() {
   missed.forEach(x => { S.frozen[x] = 1; });
   S.freezes = S.premium ? FREEZE_MAX : S.freezes - missed.length;
   save();
-  setTimeout(() => toast(`${missed.length > 1 ? `${missed.length} gels utilisés` : 'gel utilisé'} · ta série de ${currentStreak()} ${plural(currentStreak(), 'jour', 'jours')} est sauve`), 1200);
+  if (show) { thawWant = missed.length; setTimeout(maybeThaw, 900); }   // écran de dégel (ou un message si un autre écran est ouvert)
   return true;
 }
 
@@ -3018,7 +3214,9 @@ function dailyLogin(after = false) {
   const gain = dayCoins(S.loginRun);
   S.coins += gain; save(); renderCoins();
   if (S.tuto !== 1) return;                          // pendant le tuto : pièces créditées sans message
-  setTimeout(() => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); }, after ? 5200 : 1400);
+  const show = () => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); };
+  if (after && thawWant) thawNext = show;              // après l'écran de dégel
+  else setTimeout(show, after ? 5200 : 1400);
 }
 
 function redeem(code) {
@@ -3701,7 +3899,7 @@ function init() {
   ['#dlgProfile', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
-  bindStreakUp(); bindChest(); bindRecap(); renderRecapBtn(); scheduleRecap();
+  bindStreakUp(); bindChest(); bindDay(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); if (taskHist) { taskHist = false; taskPop = true; history.back(); } });
   $('#askBody').addEventListener('click', async e => {
