@@ -1,0 +1,124 @@
+/* Bearing — serveur de notifications push (Cloudflare Worker + Durable Object).
+   Le téléphone s'abonne et envoie un petit résumé de son état (le même que lit le service worker : prénom, série,
+   tâches du jour, heures des rappels). Toutes les 5 minutes, le serveur regarde, pour chaque abonné et à son heure
+   locale, si un rappel est dû (même moteur que l'app : reminders.js) et l'envoie. Rien d'autre n'est gardé. */
+import '../reminders.js';
+import { makeVapid, sendPush } from './webpush.js';
+
+const R = globalThis.BearingReminders;
+const SUBJECT = 'https://matthicode.github.io/bearing/';
+const MAX_SUBS = 2000;
+// Seuls les vrais services de push sont acceptés comme adresse d'envoi.
+const PUSH_HOSTS = [/^web\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^android\.googleapis\.com$/];
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
+
+// L'heure qu'il est chez l'abonné, sous forme d'une date dont les champs « locaux » (UTC ici) sont les siens.
+function localNow(tz, at = new Date()) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz || 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      .formatToParts(at).map(x => [x.type, x.value]));
+    return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second));
+  } catch { return localNow('Europe/Paris', at); }
+}
+const okSub = s => {
+  try {
+    const u = new URL(s.endpoint);
+    return u.protocol === 'https:' && PUSH_HOSTS.some(r => r.test(u.hostname)) && typeof s.keys?.p256dh === 'string' && typeof s.keys?.auth === 'string'
+      && s.keys.p256dh.length < 200 && s.keys.auth.length < 100 && s.endpoint.length < 1000;
+  } catch { return false; }
+};
+const okTz = tz => typeof tz === 'string' && tz.length < 64 && (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } })();
+// Le résumé de l'app, réduit à ce dont le moteur de rappels a besoin.
+function cleanMeta(m = {}) {
+  const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  const num = v => Number.isFinite(+v) ? Math.max(0, Math.min(1e7, Math.floor(+v))) : 0;
+  const p = m.pending || {};
+  return {
+    enabled: !!m.enabled, level: ['soft', 'regular', 'loud'].includes(m.level) ? m.level : 'regular', time: /^\d\d:\d\d$/.test(m.time) ? m.time : '09:00',
+    name: s(m.name, 24), goal: s(m.goal, 120), since: s(m.since, 10), lastActive: s(m.lastActive, 10), streak: num(m.streak), xp: num(m.xp),
+    pending: { date: s(p.date, 10), count: num(p.count), title: s(p.title, 80) },
+  };
+}
+async function idOf(endpoint) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint)));
+  return 'sub:' + [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export class Hub {
+  constructor(state) { this.st = state.storage; }
+  async vapid() {
+    let v = await this.st.get('vapid');
+    if (!v) { v = await makeVapid(); await this.st.put('vapid', v); }
+    return v;
+  }
+  async send(id, rec, payload) {
+    const r = await sendPush(rec.sub, payload, await this.vapid(), SUBJECT);
+    if (r.status === 404 || r.status === 410) await this.st.delete(id);     // abonnement révoqué : on l'oublie
+    else if (r.status >= 400) console.log('push', r.status, r.text);
+    return r;
+  }
+  async fetch(req) {
+    const url = new URL(req.url), path = url.pathname;
+    if (path === '/key') return json({ key: (await this.vapid()).pub });
+    if (path === '/tick') { await this.tick(); return json({ ok: true }); }
+    let b;
+    try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    const s = b.sub || { endpoint: b.endpoint };
+    if (!s || typeof s.endpoint !== 'string') return json({ error: 'no endpoint' }, 400);
+    const id = await idOf(s.endpoint);
+    if (path === '/unsub') { await this.st.delete(id); return json({ ok: true }); }
+    const rec = await this.st.get(id);
+    if (path === '/sub') {
+      if (!okSub(s)) return json({ error: 'bad subscription' }, 400);
+      if (!rec && (await this.st.list({ prefix: 'sub:', limit: MAX_SUBS })).size >= MAX_SUBS) return json({ error: 'full' }, 503);
+      await this.st.put(id, { ...(rec || {}), sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : 'Europe/Paris', at: Date.now() });
+      return json({ ok: true });
+    }
+    if (!rec) return json({ error: 'unknown' }, 404);                          // l'app se réabonne alors
+    if (path === '/meta') {
+      await this.st.put(id, { ...rec, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : rec.tz, at: Date.now() });
+      return json({ ok: true });
+    }
+    if (path === '/test') {
+      const msg = R.preview(rec.meta, localNow(rec.tz));
+      const r = await this.send(id, rec, { title: msg.title, body: msg.body, tag: 'bearing-test' });
+      return json({ ok: r.status < 300, status: r.status });
+    }
+    return json({ error: 'not found' }, 404);
+  }
+  // Toutes les 5 minutes : un rappel par créneau échu, et le récap du dimanche midi.
+  async tick() {
+    const all = await this.st.list({ prefix: 'sub:' });
+    for (const [id, rec] of all) {
+      try {
+        if (!rec.meta?.enabled) continue;
+        const now = localNow(rec.tz), day = R.ymd(now);
+        if (now.getUTCDay() === 0 && now.getUTCHours() >= 12 && rec.recapSent !== day) {
+          rec.recapSent = day; await this.st.put(id, rec);
+          await this.send(id, rec, { title: 'ta semaine en bref est prête', body: 'tes chiffres de la semaine t’attendent dans bearing', tag: 'bearing-recap' });
+          continue;
+        }
+        const d = R.due({ ...rec.meta, lastSlot: rec.lastSlot }, now);
+        if (!d) continue;
+        rec.lastSlot = d.key; await this.st.put(id, rec);
+        if (d.msg) await this.send(id, rec, { title: d.msg.title, body: d.msg.body, tag: 'bearing-' + d.key });
+      } catch (e) { console.log('tick', id, e && e.message); }
+    }
+  }
+}
+
+const hub = env => env.HUB.get(env.HUB.idFromName('main'));
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const { pathname } = new URL(req.url);
+    if (req.method === 'GET' && pathname === '/') return json({ ok: true, name: 'bearing-push' });
+    if (!(req.method === 'GET' && pathname === '/key') && !(req.method === 'POST' && ['/sub', '/meta', '/unsub', '/test'].includes(pathname))) return json({ error: 'not found' }, 404);
+    if (req.method === 'POST' && +(req.headers.get('content-length') || 0) > 8192) return json({ error: 'too big' }, 413);
+    return hub(env).fetch(req);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(hub(env).fetch('https://hub/tick', { method: 'POST' }));
+  },
+};

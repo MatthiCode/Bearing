@@ -58,15 +58,21 @@ Réglages dans l'onglet paramètres : **rythme** doux (2 par jour), régulier (3
 - Dans l'app, l'écran « journée terminée » salue la fin de ta journée (un petit mot si elle l'était déjà) ; les caps de série (3, 7, 14, 30 jours…) ont un message spécial dans la popup de série.
 - Les messages sont dans `reminders.js` (moteur partagé par la page et le service worker).
 
-**Limite à connaître** : sans serveur de push, une page web ne peut pas programmer de notification à heure fixe quand elle est fermée.
+**Notifications push** : pour que les rappels arrivent à l'heure **même app fermée, y compris sur iPhone** (iOS 16.4 et plus, app ajoutée à l'écran d'accueil), un petit serveur les envoie : dossier `push/`, un Cloudflare Worker gratuit.
 
-| Appareil | Rappels |
+- En activant les rappels, l'app s'abonne au push et envoie au serveur le même petit résumé que lit le service worker : prénom, cap, série, date du dernier jour actif, nombre et titre de la prochaine tâche du jour, xp à récolter, rythme et heure des rappels, fuseau horaire. Ce résumé est renvoyé à chaque changement (et tout de suite quand l'app passe en arrière-plan). Rien d'autre ne quitte l'appareil. Couper les rappels supprime l'abonnement côté serveur.
+- Toutes les 5 minutes, le serveur regarde pour chaque abonné, à son heure locale, si un rappel est dû (même moteur : `reminders.js`) et l'envoie ; le dimanche à midi, il annonce le récap de la semaine. Un abonnement révoqué par le téléphone est oublié.
+- Le chiffrement des messages (aes128gcm) et la signature VAPID sont faits à la main avec WebCrypto (`push/webpush.js`), sans dépendance. La paire de clés VAPID est créée par le serveur au premier appel et gardée dans son stockage (Durable Object) ; l'app récupère la clé publique sur `/key`.
+- Le bouton « tester » des paramètres passe alors par le serveur : c'est le vrai chemin d'une notification.
+- Tant que l'adresse du serveur (`PUSH_URL` dans `app.js`) est vide, ou si l'abonnement échoue, l'app revient aux rappels du téléphone seul :
+
+| Appareil | Sans serveur push |
 | --- | --- |
 | Android + Chrome, app installée | même app fermée, heure approximative (Periodic Background Sync) |
 | iPhone / iPad (app ajoutée à l'écran d'accueil) | tant que l'app tourne en arrière-plan |
 | Ordinateur | tant que l'onglet reste ouvert |
 
-Pour des rappels à l'heure exacte partout, il faut un service de push côté serveur.
+**Mise en place du serveur** (une fois) : créer un compte Cloudflare gratuit et ouvrir « Workers & Pages » une fois (ça crée l'adresse `*.workers.dev`), créer un jeton d'API avec le modèle « Edit Cloudflare Workers », puis ajouter dans le dépôt GitHub (Settings → Secrets and variables → Actions) les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`. Le workflow `.github/workflows/push.yml` déploie alors `push/` à chaque changement (ou à la main, « Run workflow ») et affiche l'adresse du serveur, à mettre dans `PUSH_URL`.
 
 ## Mettre en ligne (GitHub Pages)
 
@@ -82,7 +88,7 @@ Icônes [Papicons](https://icons.papillon.bzh) (paquet npm `@getpapillon/papicon
 
 ## Tes données
 
-Elles ne quittent jamais l'appareil. Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.
+Elles ne quittent jamais l'appareil (sauf le petit résumé des rappels push, si tu les actives : voir plus haut). Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.
 
 ## Police
 

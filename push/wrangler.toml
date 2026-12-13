@@ -1,0 +1,16 @@
+# Serveur de notifications push de Bearing : déployé par .github/workflows/push.yml
+name = "bearing-push"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

@@ -2,7 +2,7 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v109';
+const VERSION = 'bearing-v110';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
@@ -47,7 +47,7 @@ async function writeMeta(patch) {
 // on envoie donc le dernier créneau échu qui n'a pas encore été traité.
 async function remind() {
   const meta = await readMeta();
-  if (!meta.enabled) return;
+  if (!meta.enabled || meta.push) return;                                // le serveur push s'en charge
   const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (open.some(c => c.visibilityState === 'visible')) return;          // tu es déjà dans l'app
   // Dimanche à partir de midi : le récap de la semaine est prêt (une fois par dimanche).
@@ -68,6 +68,15 @@ async function remind() {
     });
   }
 }
+
+// Notification push envoyée par le serveur (push/) : affichée telle quelle (iOS exige d'en montrer une à chaque push).
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'bearing', {
+    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || 'bearing',
+  }));
+});
 
 self.addEventListener('periodicsync', e => { if (e.tag === 'bearing-daily') e.waitUntil(remind()); });
 

@@ -2779,6 +2779,57 @@ const META_KEY = '/__bearing_meta';       // lu aussi par le service worker (cac
 const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
 const notifOn = () => S.settings.notif && canNotify() && Notification.permission === 'granted';
 
+/* ---- Notifications push : un petit serveur (dossier push/) envoie les rappels à l'heure, app fermée, même sur iPhone.
+   L'app s'y abonne et lui envoie le même résumé que lit le service worker ; lui décide quand rappeler. */
+const PUSH_URL = '';                       // adresse du serveur (Cloudflare Worker) ; vide tant qu'il n'est pas déployé
+const canPush = () => !!PUSH_URL && canNotify() && 'PushManager' in window;
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
+const u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let pushSub = null, pushT;
+async function pushApi(path, body, keepalive = false) {
+  return fetch(PUSH_URL + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive } : {});
+}
+// Clé publique du serveur : gardée sur l'appareil pour pouvoir s'abonner tout de suite au toucher (exigé par iOS).
+let keyP = null;
+function pushKey() {
+  const k = localStorage.getItem('bearing:pushkey');
+  if (k) return Promise.resolve(k);
+  return keyP = keyP || pushApi('/key').then(r => r.json()).then(j => { localStorage.setItem('bearing:pushkey', j.key); return j.key; }).finally(() => { keyP = null; });
+}
+// S'abonne (ou vérifie l'abonnement) et envoie l'état. Renvoie vrai si le serveur prend le relais.
+async function pushStart() {
+  if (!canPush() || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.ready, key = await pushKey();
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && b64(sub.options.applicationServerKey) !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    const r = await pushApi('/sub', { sub: sub.toJSON(), meta: buildMeta(), tz: zone() });
+    if (!r.ok) throw new Error('sub ' + r.status);
+    pushSub = sub; writeMeta({ push: true });
+    return true;
+  } catch (e) { pushSub = null; writeMeta({ push: false }); return false; }
+}
+async function pushStop() {
+  clearTimeout(pushT);
+  const sub = pushSub; pushSub = null; writeMeta({ push: false });
+  try {
+    const s = sub || (canPush() ? await (await navigator.serviceWorker.ready).pushManager.getSubscription() : null);
+    if (s) { pushApi('/unsub', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); }
+  } catch {}
+}
+// L'état change (tâche cochée, réglage…) : le serveur est prévenu peu après, et tout de suite quand l'app passe en arrière-plan.
+function pushMetaSoon(now = false) {
+  if (!pushSub) return;
+  clearTimeout(pushT);
+  const go = async () => {                           // keepalive : la requête part même si iOS gèle l'app juste après
+    try { const r = await pushApi('/meta', { endpoint: pushSub.endpoint, meta: buildMeta(), tz: zone() }, now); if (r.status === 404) pushStart(); } catch {}
+  };
+  if (now) go(); else pushT = setTimeout(go, 2000);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pushMetaSoon(true); });
+
 async function readMeta() {
   try { const r = await (await caches.open('bearing-meta')).match(META_KEY); return r ? await r.json() : {}; } catch { return {}; }
 }
@@ -2802,7 +2853,7 @@ function buildMeta() {
   };
 }
 let metaT;
-function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMeta(buildMeta()), 250); }
+function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMeta(buildMeta()), 250); pushMetaSoon(); }
 
 async function showNotif(msg, key) {
   const reg = await navigator.serviceWorker.ready;
@@ -2821,7 +2872,7 @@ async function registerPeriodic(on) {
 let remTimer;
 function scheduleReminders() {
   clearTimeout(remTimer);
-  if (!notifOn()) return;
+  if (!notifOn() || pushSub) return;                 // le serveur push s'en charge
   const times = R.slots(S.settings.level, S.settings.time), now = new Date();
   const at = t => { const [h, m] = t.split(':').map(Number), d = new Date(now); d.setHours(h, m, 0, 0); return d; };
   let next = times.map(at).find(d => d > now);
@@ -2841,9 +2892,10 @@ async function setNotif(on, opts = {}) {
     let p = Notification.permission;
     if (p === 'default') p = await Notification.requestPermission();
     if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); nope('notifications refusées'); return; }
-    S.settings.notif = true; registerPeriodic(true);
+    S.settings.notif = true;
     if (opts.loud) S.settings.level = 'loud';
-  } else { S.settings.notif = false; registerPeriodic(false); }
+    if (!(await pushStart())) registerPeriodic(true);  // sans serveur : rappels du téléphone seul
+  } else { S.settings.notif = false; registerPeriodic(false); pushStop(); }
   save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); achv();
 }
 
@@ -3141,7 +3193,8 @@ function notifNote() {
   if (!canNotify()) return "indisponible ici. sur iPhone et iPad : partager → « sur l'écran d'accueil », puis rouvre bearing depuis l'icône.";
   if (Notification.permission === 'denied') return 'bloquées pour ce site : autorise-les dans les réglages du navigateur.';
   if (!S.settings.notif) return "des rappels qui insistent un peu, comme un coach. ils s'arrêtent dès que tu as coché une tâche.";
-  return "android + chrome, app installée : ils arrivent même app fermée (heure approximative). iPhone, iPad et le reste : ils partent tant que l'app tourne en arrière-plan — iOS ne permet pas mieux sans serveur.";
+  if (pushSub) return "ils arrivent à l'heure, même app fermée. ils s'arrêtent dès que tu as coché une tâche.";
+  return "android + chrome, app installée : ils arrivent même app fermée (heure approximative). iPhone, iPad et le reste : ils partent tant que l'app tourne en arrière-plan.";
 }
 
 // ---- Paramètres : profil, rappels, vibrations, tuto, données
@@ -3462,6 +3515,12 @@ function bindNotif() {
     else if (e.target.closest('#importBtn')) $('#fileImport').click();
     else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings(); }
     else if (e.target.closest('#testNotif')) {
+      if (!pushSub && notifOn() && canPush()) await pushStart();   // abonnement rattrapé au toucher si besoin
+      if (pushSub) {                                   // le vrai chemin : le serveur envoie, l'iPhone reçoit
+        try { const r = await (await pushApi('/test', { endpoint: pushSub.endpoint })).json(); if (r.ok) toast('notification envoyée'); else nope("le serveur n'a pas pu l'envoyer"); }
+        catch { nope('serveur injoignable'); }
+        return;
+      }
       const msg = R.preview(buildMeta(), new Date());
       try { await showNotif(msg); toast('notification envoyée'); } catch { nope("impossible d'afficher la notification"); }
     }
@@ -3949,9 +4008,12 @@ function init() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {      // nouvelle version déployée → on la charge
       if (hadController && !reloaded && !document.querySelector('dialog[open]')) { reloaded = true; location.reload(); }
     });
-    navigator.serviceWorker.register('sw.js').then(() => {
-      writeMeta(buildMeta()); scheduleReminders();
-      if (S.settings.notif) registerPeriodic(true);
+    navigator.serviceWorker.register('sw.js').then(async () => {
+      writeMeta(buildMeta());
+      if (canPush()) pushKey().catch(() => {});            // clé prête pour un abonnement au toucher
+      if (notifOn() && canPush()) await pushStart();          // abonnement vérifié, état à jour
+      scheduleReminders(); renderNotif();
+      if (S.settings.notif && !pushSub) registerPeriodic(true);
     }).catch(() => {});
   }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
