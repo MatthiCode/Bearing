@@ -2850,7 +2850,17 @@ function buildMeta() {
     lastActive: last, streak: last ? streakAt(last) : 0,
     pending: { date: td, count: pend.length, title: pend[0] ? pend[0].title : '' },
     xp: S.rewards.filter(r => !r.claimed).reduce((a, r) => a + r.amount, 0),
+    timed: timedSoon(),
   };
+}
+// Tâches à heure fixe des 7 prochains jours, pas encore faites : le serveur push prévient 15 min avant, puis à l'heure.
+function timedSoon() {
+  const td = today(), out = [];
+  for (let i = 0; i < 7; i++) {
+    const ds = addDays(td, i);
+    S.tasks.forEach(t => { if (t.time && occursOn(t, ds) && !t.done[ds]) out.push({ d: ds, t: t.time, title: t.title.slice(0, 80), k: t.id }); });
+  }
+  return out.sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t)).slice(0, 60);
 }
 let metaT;
 function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMeta(buildMeta()), 250); pushMetaSoon(); }
