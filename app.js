@@ -3804,14 +3804,42 @@ function recapGo(i) {
   body.querySelectorAll('.rc-bars-top i').forEach((b, j) => { b.className = j < i ? 'done' : j === i ? 'run' : ''; });
   const bar = body.querySelectorAll('.rc-bars-top i')[i];
   if (bar && i < rc.slides.length - 1) { void bar.offsetWidth; } else if (bar) bar.className = 'done';
-  // Les nombres comptent jusqu'à leur valeur
-  body.querySelectorAll(`.rc-slide[data-i="${i}"] .rc-num`).forEach(el => {
+  // Les nombres comptent jusqu'à leur valeur, avec un tic qui suit le défilement et un coup sourd à l'arrivée
+  rcHx.forEach(clearTimeout); rcHx = [];
+  const nums = body.querySelectorAll(`.rc-slide[data-i="${i}"] .rc-num`);
+  nums.forEach((el, n) => {
     const to = Number(el.dataset.to) || 0, t0 = performance.now(), dur = calm.matches ? 0 : 900;
-    const step = now => { const p = dur ? Math.min(1, (now - t0) / dur) : 1; el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString('fr-FR'); if (p < 1 && rc) requestAnimationFrame(step); };
+    let last = 0, lastT = 0;
+    const step = now => {
+      if (!rc || rc.i !== i) return;
+      const p = dur ? Math.min(1, (now - t0) / dur) : 1, v = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      el.textContent = v.toLocaleString('fr-FR');
+      if (n === 0 && v !== last && now - lastT > 70 && p < 1) { haptic([4 + Math.round(p * 10)]); lastT = now; }
+      last = v;
+      if (p < 1) requestAnimationFrame(step); else if (n === 0 && to) haptic([28]);
+    };
     requestAnimationFrame(step);
   });
+  rcHaptics(rc.slides[i], i);
   if (i >= rc.slides.length - 2 && !rc.fileP) rc.fileP = recapImage(rc.d).then(f => { if (rc) rc.file = f; return f; }).catch(() => null);   // l'image se prépare en avance
   haptic('tick'); sfx(i === rc.slides.length - 1 ? 'achv' : 'pass', i);
+}
+// Vibrations calées sur les animations de chaque page (annulées si on change de page).
+let rcHx = [];
+function rcHaptics(k, i) {
+  if (calm.matches) return;
+  const at = (ms, v) => rcHx.push(setTimeout(() => { if (rc && rc.i === i) haptic(v); }, ms));
+  const d = rc.d;
+  if (k === 'intro') { at(150, [10]); at(330, [16]); at(520, [26]); }                       // le titre monte en puissance
+  else if (k === 'days') d.per.forEach((v, j) => at(600 + j * 90 + 120, v ? [22] : [5]));     // un coup par jour actif, un frôlement sinon
+  else if (k === 'chart') {
+    d.per.forEach((v, j) => at(500 + j * 70 + 250, j === d.best ? [40] : [6 + Math.round(v / Math.max(1, ...d.per) * 14)]));   // les barres poussent
+    at(1450, 'success');                                                                      // le meilleur jour s'affiche
+  }
+  else if (k === 'top') { at(200, [18]); at(560, [12, 40, 22]); }
+  else if (k === 'extra') [d.xp, d.read, d.ach, d.frz].filter(Boolean).forEach((_, j) => at(200 + j * 200, [12]));
+  else if (k === 'persona') { at(150, [8]); at(300, [8]); at(450, [12]); at(650, 'success'); }   // roulement, puis le profil tombe
+  else if (k === 'end') at(250, 'party');
 }
 // Image à poster en story (Instagram, etc.) : 1080 × 1920, dessinée sur un canvas aux couleurs de l'app.
 // Préparée dès l'arrivée sur la dernière page : au toucher, le partage part tout de suite (Safari exige un geste direct).
@@ -3891,7 +3919,7 @@ function bindRecap() {
   body.addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
     down = performance.now(); held = false;
-    holdT = setTimeout(() => { held = true; body.classList.add('paused'); }, 220);   // appui long : pause
+    holdT = setTimeout(() => { held = true; body.classList.add('paused'); haptic([8]); }, 220);   // appui long : pause
   });
   const release = () => { clearTimeout(holdT); if (held) body.classList.remove('paused'); };
   body.addEventListener('pointerup', release);
@@ -3910,7 +3938,7 @@ function bindRecap() {
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); recapGo(rc.i + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); recapGo(rc.i - 1); }
   });
-  dlg.addEventListener('close', () => { rc = null; });
+  dlg.addEventListener('close', () => { rc = null; rcHx.forEach(clearTimeout); rcHx = []; });
   $('#recapBtn').addEventListener('click', () => { sfx('tab'); openRecap(); });
 }
 function renderRecapBtn() {
