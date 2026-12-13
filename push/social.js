@@ -33,12 +33,13 @@ const monday = day => { const [y, m, d] = day.split('-').map(Number), w = (new D
 
 // Ce que l'app envoie de public : vérifié et borné.
 export function cleanPub(p = {}) {
-  const avatar = typeof p.avatar === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar) && p.avatar.length < 60000 ? p.avatar : '';
+  const pic = (v, max) => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < max ? v : '';
+  const avatar = pic(p.avatar, 60000), banner = pic(p.banner, 160000);   // photo 128 px, bannière 900 × 300 (profil seulement)
   const days = (Array.isArray(p.days) ? p.days : []).filter(isDate).slice(-400);
   const xpDays = {};
   Object.entries(p.xpDays && typeof p.xpDays === 'object' ? p.xpDays : {}).filter(([d]) => isDate(d)).sort().slice(-21).forEach(([d, v]) => { xpDays[d] = int(v, 1e6); });
   return {
-    name: str(p.name, 24), avatar, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
+    name: str(p.name, 24), avatar, banner, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
     rank: int(p.rank, 50), xp: int(p.xp), streak: int(p.streak, 1e5), best: int(p.best, 1e5), dist: int(p.dist, 1e4),
     days, xpDays,
   };
@@ -121,7 +122,7 @@ export class Social {
       const id = await this.st.get('h:' + decodeURIComponent(path.slice(3)).toLowerCase()), u = await this.user(id);
       if (!u) return J({ error: 'introuvable' }, 404);
       const me = await this.session(req);
-      const out = view(u);
+      const out = { ...view(u), banner: u.pub?.banner || '' };     // la bannière n'est envoyée que sur le profil
       if (me && me.id !== u.id) {
         out.rel = (me.friends || []).includes(u.id) ? 'friend' : (me.reqOut || []).includes(u.id) ? 'sent' : (me.reqIn || []).includes(u.id) ? 'asked' : 'none';
         if (out.rel === 'friend') out.fs = friendStreak(me, u, localDay(me.tz));

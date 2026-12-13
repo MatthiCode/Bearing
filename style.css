@@ -2005,11 +2005,16 @@ dialog.rank-full::backdrop { background: #000; }
 .fr-new.new small::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .4rem; border-radius: 50%; background: #ff5a4f; vertical-align: .08rem; }
 
 /* Profil d'un ami */
-.fp-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 2.2rem 1rem 1.4rem; border-radius: 1.6rem; text-align: center;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fc, var(--accent)) 26%, transparent), transparent 85%); }
-.fp-av { width: 6.4rem; height: 6.4rem; font-size: 2.4rem; box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--line); animation: fp-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fp-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding-bottom: .6rem; text-align: center; }
+/* Bannière de l'ami (image, sinon sa couleur, sinon un dégradé sombre), la photo à cheval dessous */
+.fp-banner { align-self: stretch; aspect-ratio: 3 / 1; border-radius: 1.3rem; background: linear-gradient(135deg, #1d1d1d, #0a0a0a) center / cover; }
+.fp-banner.col { background: linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(0, 0, 0, .28)), var(--fc); }
+.fp-banner.img { animation: fp-fade .4s ease both; }
+@keyframes fp-fade { from { opacity: 0; } }
+.fp-av { position: relative; z-index: 1; width: 6.4rem; height: 6.4rem; margin-top: -3.4rem; font-size: 2.4rem; box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--line); animation: fp-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fp-again .fp-av, .fp-again .fp-rank, .fp-again .fp-stat { animation: none; }
 @keyframes fp-pop { from { transform: scale(.4); opacity: 0; } }
-.fp-skel .fp-av { animation: fp-skel 1.2s ease-in-out infinite; }
+.fp-skel .fp-av, .fp-skel .fp-banner { animation: fp-skel 1.2s ease-in-out infinite; }
 @keyframes fp-skel { 50% { opacity: .5; } }
 .fp-name { margin: .7rem 0 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; }
 .fp-handle { color: var(--muted); font-size: .95rem; }

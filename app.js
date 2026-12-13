@@ -3696,31 +3696,33 @@ function applyBackup(bk) {
 
 /* ---- Synchro : chaque changement part ~4 s plus tard (tout de suite si l'app passe en arrière-plan) ;
    à l'ouverture, on récupère d'abord ce qu'un autre appareil aurait envoyé. */
-let pubAv = { src: null, out: '' };
-// Photo de profil réduite (128 px) pour le profil public.
-function avatarSmall() {
-  const src = S.profile.avatar || '';
-  if (src === pubAv.src) return Promise.resolve(pubAv.out);
-  if (!src) { pubAv = { src, out: '' }; return Promise.resolve(''); }
+// Images du profil public, réduites : photo 128 × 128, bannière 900 × 300 (gardées en mémoire tant qu'elles ne changent pas).
+const pubPic = {};
+function smallPic(key, W, H, q, max) {
+  const src = S.profile[key] || '', c0 = pubPic[key];
+  if (c0 && c0.src === src) return Promise.resolve(c0.out);
+  if (!src) { pubPic[key] = { src, out: '' }; return Promise.resolve(''); }
   return new Promise(res => {
     const im = new Image();
     im.onload = () => {
-      const c = document.createElement('canvas'), z = 128, k = Math.max(z / im.width, z / im.height), w = im.width * k, h = im.height * k;
-      c.width = c.height = z; c.getContext('2d').drawImage(im, (z - w) / 2, (z - h) / 2, w, h);
-      let out = ''; try { out = c.toDataURL('image/jpeg', .8); } catch {}
-      pubAv = { src, out: out.length < 60000 ? out : '' }; res(pubAv.out);
+      const c = document.createElement('canvas'), k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k;
+      c.width = W; c.height = H; c.getContext('2d').drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+      let out = ''; try { out = c.toDataURL('image/jpeg', q); } catch {}
+      pubPic[key] = { src, out: out.length < max ? out : '' }; res(pubPic[key].out);
     };
-    im.onerror = () => { pubAv = { src, out: '' }; res(''); };
+    im.onerror = () => { pubPic[key] = { src, out: '' }; res(''); };
     im.src = src;
   });
 }
+const avatarSmall = () => smallPic('avatar', 128, 128, .8, 60000);
+const bannerSmall = () => smallPic('banner', 900, 300, .72, 160000);
 const weekStart = (td = today()) => addDays(td, -((parse(td).getDay() + 6) % 7));
 const myWeekXp = () => { const from = weekStart(), td = today(); return Object.entries(S.xpLog).reduce((a, [d, v]) => d >= from && d <= td ? a + v : a, 0); };
 async function buildPub() {
   const xpDays = {};
   Object.keys(S.xpLog).sort().slice(-21).forEach(d => { xpDays[d] = S.xpLog[d]; });
   return {
-    name: S.profile.name, avatar: await avatarSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
+    name: S.profile.name, avatar: await avatarSmall(), banner: await bannerSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
     streak: currentStreak(), best: bestStreak(), dist: DIST.reduce((a, d) => a + distLv(d), 0),
     days: Object.keys(S.log).filter(d => S.log[d] > 0).sort().slice(-400), xpDays,
   };
@@ -3992,7 +3994,7 @@ async function refreshFriend() {
 function renderFriend() {
   const body = $('#friendBody'), u = fp && fp.u;
   const bar = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>`;
-  if (!u) { body.innerHTML = bar + (fp && fp.err ? `<div class="fr-hello"><p class="fr-none">${esc(fp.err)}</p></div>` : `<div class="fp-hero fp-skel"><span class="fr-av fp-av"></span></div>`); return; }
+  if (!u) { body.innerHTML = bar + (fp && fp.err ? `<div class="fr-hello"><p class="fr-none">${esc(fp.err)}</p></div>` : `<div class="fp-hero fp-skel"><div class="fp-banner"></div><span class="fr-av fp-av"></span></div>`); return; }
   const isMe = acct && u.id === acct.id, rel = isMe ? 'me' : u.rel || (acct ? 'none' : 'out'), fs = u.fs || { n: 0, lit: false };
   const c = /^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : '';
   const stat = (n, l) => `<div class="fp-stat"><b>${(+n || 0).toLocaleString('fr-FR')}</b><small>${l}</small></div>`;
@@ -4001,8 +4003,11 @@ function renderFriend() {
     : rel === 'sent' ? `<button class="primary fp-main" disabled>${ico('Clock')}demande envoyée</button>`
     : rel === 'none' ? `<button class="primary fp-main" id="fpAdd">${ico('Plus')}${fp.code ? 'devenir amis' : 'ajouter'}</button>`
     : rel === 'out' ? `<button class="fr-google fp-main" id="fpLogin">${GOOGLE_G}<span>continuer avec google</span></button>` : '';
+  body.classList.toggle('fp-again', fp.drawn === u.id); fp.drawn = u.id;   // rafraîchi : pas de nouvelle entrée animée
+  const ban = u.banner && /^data:image\/(jpeg|png|webp);base64,/.test(u.banner) ? u.banner : '';
   body.innerHTML = `${bar}
     <div class="fp-hero" ${c ? `style="--fc:${c}"` : ''}>
+      <div class="fp-banner ${ban ? 'img' : c ? 'col' : ''}" ${ban ? `style="background-image:url(&quot;${esc(ban)}&quot;)"` : ''}></div>
       ${avHTML(u, 'fp-av')}
       <h1 class="fp-name">${esc(frName(u))}</h1>
       <small class="fp-handle">@${esc(u.handle)}</small>
