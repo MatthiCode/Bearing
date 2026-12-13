@@ -2781,7 +2781,7 @@ const notifOn = () => S.settings.notif && canNotify() && Notification.permission
 
 /* ---- Notifications push : un petit serveur (dossier push/) envoie les rappels à l'heure, app fermée, même sur iPhone.
    L'app s'y abonne et lui envoie le même résumé que lit le service worker ; lui décide quand rappeler. */
-const PUSH_URL = '';                       // adresse du serveur (Cloudflare Worker) ; vide tant qu'il n'est pas déployé
+const PUSH_URL = 'https://bearing-push.bearing.workers.dev';   // serveur push (Cloudflare Worker, dossier push/)
 const canPush = () => !!PUSH_URL && canNotify() && 'PushManager' in window;
 const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 const u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
