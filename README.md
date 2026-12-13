@@ -75,6 +75,22 @@ Réglages dans l'onglet paramètres : **rythme** doux (2 par jour), régulier (3
 
 **Mise en place du serveur** (une fois) : créer un compte Cloudflare gratuit et ouvrir « Workers & Pages » une fois (ça crée l'adresse `*.workers.dev`), créer un jeton d'API avec le modèle « Edit Cloudflare Workers », puis ajouter dans le dépôt GitHub (Settings → Secrets and variables → Actions) les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`. Le workflow `.github/workflows/push.yml` déploie alors `push/` à chaque changement (ou à la main, « Run workflow ») et affiche l'adresse du serveur, à mettre dans `PUSH_URL`.
 
+## Amis et compte
+
+Un 4ᵉ onglet, **amis**, et un compte facultatif avec **Google**.
+
+- **Connexion** : « continuer avec google » (onglet amis ou paramètres → compte). Google renvoie sur l'app un jeton signé ; le serveur (`push/google.js`) vérifie sa signature (clés publiques de Google), son destinataire (l'identifiant client de l'app), son expiration et un nombre à usage unique. Seul l'identifiant Google anonyme (`sub`) est gardé : ni e-mail, ni nom, ni photo Google. Sur iPhone, si la page de retour s'ouvre hors de l'app, le serveur garde la connexion quelques minutes et l'app la récupère en revenant au premier plan.
+- **Pseudo** : choisi à la première connexion (3 à 20 lettres, chiffres, `.` ou `_`, proposé d'après ton prénom), vérifié en direct (« libre » / « déjà pris »), modifiable dans les paramètres.
+- **Sauvegarde synchronisée** : toute l'app est envoyée sur ton compte quelques secondes après chaque changement (tout de suite quand l'app passe en arrière-plan) et récupérée à l'ouverture sur un autre appareil. À la connexion : téléphone vide → la sauvegarde du compte revient ; deux sauvegardes différentes → Nord demande laquelle garder (ton compte ou ce téléphone, avec leurs tâches et leur xp).
+- **Profil public** : prénom, photo réduite (128 px), couleur de bannière, rang, xp, série, record, nombre de succès, et les jours actifs (pour les séries à deux). Tes tâches ne sont jamais visibles des autres.
+- **Ajouter des amis** : bouton « inviter » (menu de partage du téléphone, sinon lien copié) : le lien `…/Bearing/?ami=<pseudo>&c=<code>` ouvre ton profil chez l'autre et vous rend amis en un toucher (même s'il doit d'abord se connecter). Ou recherche par `@pseudo` puis demande d'ami, à accepter ou refuser.
+- **Séries à deux** : jours d'affilée où vous avez coché tous les deux au moins une tâche ; la flamme s'allume quand vous l'avez fait tous les deux aujourd'hui. À 20 h, si ta plus longue série à deux (2 jours et plus) va s'éteindre et que tu n'as rien coché, une notification te prévient.
+- **Classement de la semaine** : xp récoltée depuis lundi, toi et tes amis (couronne pour le premier, argent et bronze ensuite). Quand un ami te dépasse, tu reçois une notification (une fois par jour et par ami).
+- **Encouragements** : depuis le profil d'un ami, « encourager » (une fois par jour) lui envoie une notification adaptée (votre série à deux, sa journée déjà faite ou pas). Les demandes, nouveaux amis, encouragements et dépassements apparaissent dans « nouvelles », avec un point rouge sur l'onglet tant qu'ils ne sont pas vus ; toucher une de ces notifications ouvre l'onglet amis.
+- **Profil d'un ami** : sa couleur, sa photo, son pseudo, son badge de rang, votre série à deux (la flamme sursaute au toucher), sa série, son record, son xp de la semaine et ses succès ; « retirer des amis » par appui maintenu.
+- **Paramètres → compte** : ton pseudo, se déconnecter (les données restent sur le téléphone), **supprimer mon compte** (appui maintenu 3 s : compte, sauvegarde, pseudo et liens d'amitié effacés du serveur).
+- Côté serveur, tout vit dans le même Worker que les notifications (`push/social.js`). **Mise en place** (une fois) : dans Google Cloud Console, créer un projet, l'écran de consentement OAuth (externe, publié) et un identifiant client OAuth de type « application Web » avec l'origine `https://matthicode.github.io` et les URI de redirection `https://matthicode.github.io/Bearing/` ; mettre cet identifiant dans `GOOGLE_ID` (`app.js`) et `GOOGLE_CLIENT_ID` (`push/wrangler.toml`).
+
 ## Mettre en ligne (GitHub Pages)
 
 1. Fusionne la branche dans `main`.
@@ -89,7 +105,7 @@ Icônes [Papicons](https://icons.papillon.bzh) (paquet npm `@getpapillon/papicon
 
 ## Tes données
 
-Elles ne quittent jamais l'appareil (sauf le petit résumé des rappels push, si tu les actives : voir plus haut). Elles sont donc propres à chaque navigateur : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil. Vider les données du site efface la progression.
+Sans compte, elles ne quittent jamais l'appareil (sauf le petit résumé des rappels push, si tu les actives : voir plus haut) : utilise **Réglages → Exporter / Importer** pour sauvegarder ou changer d'appareil, et vider les données du site efface la progression. Avec un compte Google, elles sont sauvegardées sur ton compte et te suivent d'un appareil à l'autre (voir « Amis et compte »).
 
 ## Police
 

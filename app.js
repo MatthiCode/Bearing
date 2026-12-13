@@ -441,6 +441,22 @@ function watchTaps() {
   }, true);
 }
 
+// Compte (connexion Google, synchro) : déclaré ici car save() prévient la synchro. Le reste est dans « Compte et amis ».
+const ACCT_KEY = 'bearing:acct', NONCE_KEY = 'bearing:authN', FR_KEY = 'bearing:fr', INV_KEY = 'bearing:inv', SEEN_KEY = 'bearing:frSeen';
+const readJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+let acct = (a => a && a.token ? a : null)(readJ(ACCT_KEY));
+const wasDirty = !!(acct && acct.dirty);               // changements d'une session précédente pas encore envoyés
+let FR = acct ? readJ(FR_KEY) : null;                    // dernière liste d'amis reçue (affichée tout de suite à l'ouverture)
+function saveAcct() { try { acct ? localStorage.setItem(ACCT_KEY, JSON.stringify(acct)) : localStorage.removeItem(ACCT_KEY); } catch {} }
+let applying = false;
+let cloudT = null, cloudBusy = false, cloudReady = false;
+function cloudSoon() {
+  if (!acct || applying) return;
+  if (!acct.dirty) { acct.dirty = 1; saveAcct(); }
+  if (!cloudReady) return;
+  clearTimeout(cloudT); cloudT = setTimeout(cloudPush, 4000);
+}
+
 let warnedStorage = false;
 function save() {
   S.rewards = S.rewards.filter(r => !r.claimed || r.date === today());   // l'historique réclamé n'a plus besoin d'être gardé
@@ -448,7 +464,7 @@ function save() {
   catch {
     if (!warnedStorage) { warnedStorage = true; nope('stockage plein : exporte tes données'); }
   }
-  syncMetaSoon();
+  syncMetaSoon(); cloudSoon();
 }
 
 /* ============================== Domaine ============================== */
@@ -1409,7 +1425,7 @@ function claim(scope, el) {
 // sur grand écran il est toujours affiché à droite, l'onglet disparaît).
 const wide = matchMedia('(min-width: 980px)');
 let tab = 'home';
-const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#shopPage' };
+const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#shopPage', friends: '#friendsPage' };
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
   if (sub && !fromHistory) { const n = distOn ? 2 : 1; closeDist(true); closeSub(true); pendingTab = name; history.go(-n); return; }   // on referme d'abord la page ouverte
@@ -1419,7 +1435,9 @@ function setTab(name, fromHistory) {
   $('#tips').classList.toggle('open', name === 'tips');
   $('#settings').classList.toggle('open', name === 'settings');
   $('#shopPage').classList.toggle('open', name === 'shop');
+  $('#friendsPage').classList.toggle('open', name === 'friends');
   if (name === 'shop') { renderShop(); $('#shopPage').scrollTop = 0; }
+  if (name === 'friends') { renderFriends(); $('#friendsPage').scrollTop = 0; loadFriends(); if (acct && acct.handle && readJ(INV_KEY)) setTimeout(inviteAfterLogin, 300); }
   if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
@@ -2788,7 +2806,9 @@ const u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 let pushSub = null, pushT;
 async function pushApi(path, body, keepalive = false) {
-  return fetch(PUSH_URL + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive } : {});
+  const headers = { 'Content-Type': 'application/json' };
+  if (acct && !(body && body.logout)) headers.Authorization = 'Bearer ' + acct.token;   // l'abonnement est rattaché au compte
+  return fetch(PUSH_URL + path, body ? { method: 'POST', headers, body: JSON.stringify(body), keepalive } : {});
 }
 // Clé publique du serveur : gardée sur l'appareil pour pouvoir s'abonner tout de suite au toucher (exigé par iOS).
 let keyP = null;
@@ -3460,6 +3480,7 @@ function renderSettings() {
         ${ico('ChevronRight', 'set-go')}
       </button>
     </section>
+    ${accountSection()}
     <section class="set-sec">
       <h2 class="set-h">couleur</h2>
       <div class="set-card themes" role="radiogroup" aria-label="Couleur de l'app">
@@ -3504,7 +3525,7 @@ function renderSettings() {
         <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
         <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer<small>maintiens appuyé 3 secondes</small></span></button>
       </div>
-      <p class="note set-note">tout reste sur ton téléphone : rien n'est envoyé ailleurs.</p>
+      <p class="note set-note">${acct ? 'sauvegarde automatique sur ton compte.' : 'tout reste sur ton téléphone.'}</p>
     </section>`;
   $('#settings').scrollTop = prevScroll;
 }
@@ -3516,6 +3537,9 @@ function bindNotif() {
     const th = e.target.closest('.theme[data-theme]');
     if (th) pickTheme(th.dataset.theme);
     else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
+    else if (e.target.closest('#setLogin')) googleLogin();
+    else if (e.target.closest('#setHandle')) openHandle();
+    else if (e.target.closest('#setLogout')) { haptic('light'); signedOut(); toast('déconnecté'); }
     else if (e.target.closest('#setBack')) { setTab(wide.matches ? 'home' : 'panel'); haptic('tick'); }
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
@@ -3540,6 +3564,503 @@ function bindNotif() {
     S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings();
   });
 }
+
+/* ============================== Compte et amis ============================== */
+/* Connexion Google (le serveur push/ vérifie le jeton), pseudo, sauvegarde synchronisée, amis : classement de la semaine,
+   séries à deux, profils publics, encouragements. Le compte est rangé à part (bearing:acct), jamais dans S. */
+const GOOGLE_ID = '';                                   // identifiant client OAuth Google (type « application Web »)
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+async function api(path, body) {
+  const h = {};
+  if (body) h['Content-Type'] = 'application/json';
+  if (acct) h.Authorization = 'Bearer ' + acct.token;
+  const r = await fetch(PUSH_URL + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && acct && path !== '/auth') signedOut(true);
+  return { s: r.status, j };
+}
+const rnd = () => b64(crypto.getRandomValues(new Uint8Array(18)));
+
+/* ---- Connexion : on part chez Google, qui revient sur l'app avec #id_token=… (le jeton prouve le compte, le serveur le vérifie) */
+function googleLogin() {
+  if (!GOOGLE_ID) { nope('connexion bientôt disponible'); return; }
+  const n = rnd();
+  localStorage.setItem(NONCE_KEY, JSON.stringify({ n, at: Date.now() }));
+  const q = new URLSearchParams({ client_id: GOOGLE_ID, redirect_uri: APP_URL, response_type: 'id_token', scope: 'openid', nonce: n, state: n, prompt: 'select_account' });
+  haptic('light');
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+const pendingNonce = () => { const p = readJ(NONCE_KEY); return p && Date.now() - p.at < 15 * 60e3 ? p.n : ''; };
+// Retour de Google. Sur iPhone, il arrive que la page s'ouvre ailleurs que dans l'app : le serveur garde alors
+// le jeton quelques minutes et l'app le récupère en revenant au premier plan (authPoll).
+let authing = false;
+function authReturn() {
+  const h = new URLSearchParams(location.hash.slice(1)), tok = h.get('id_token'), st = h.get('state') || '';
+  if (!tok && !h.get('error')) return;
+  history.replaceState(history.state, '', APP_URL + location.search);
+  if (!tok) { localStorage.removeItem(NONCE_KEY); return; }
+  const mine = st && st === pendingNonce();
+  if (mine) localStorage.removeItem(NONCE_KEY);        // le relais (authPoll) n'a plus lieu d'être
+  authing = true;
+  api('/auth', { id_token: tok, nonce: st }).then(({ s, j }) => {
+    authing = false;
+    if (s !== 200 || !j.token) { whenReady(() => nope('connexion impossible')); return; }
+    if (mine) signedIn(j.token, j.me);
+    else whenReady(() => elsewhere(j));                   // page ouverte hors de l'app : l'app récupère la connexion d'elle-même
+  }).catch(() => { authing = false; whenReady(() => nope('serveur injoignable')); });
+}
+function elsewhere(j) {
+  const d = $('#dlgAcct');
+  $('#acctBody').innerHTML = `${mzRow('happy', 'ac-mz')}<button class="primary" id="acHere">continuer ici</button>`;
+  d.oncancel = null;
+  d.onclick = e => { if (e.target.closest('#acHere')) { d.close(); signedIn(j.token, j.me); } };
+  d.showModal(); mzShow(d.querySelector('.mz-row'), 'c’est bon ! retourne dans bearing.', 200);
+}
+async function authPoll() {
+  const n = pendingNonce();
+  if (!n || acct || authing) return;
+  try {
+    const { j } = await api('/auth/poll?n=' + encodeURIComponent(n));
+    if (!j.token) return;
+    localStorage.removeItem(NONCE_KEY);
+    acct = { token: j.token, id: '', handle: '', rev: 0 };
+    const me = await api('/me');
+    if (me.s === 200) signedIn(j.token, me.j.me); else { acct = null; saveAcct(); }
+  } catch {}
+}
+// Connecté : on décide quelle sauvegarde garder, puis le pseudo, puis les amis.
+async function signedIn(token, me) {
+  acct = { token, id: me.id, handle: me.handle, inv: me.inv, rev: 0, dirty: 0 }; saveAcct();
+  cloudReady = true;
+  haptic('success'); sfx('streak');
+  const local = S.tasks.length || S.xp > 0 || Object.keys(S.log).length;
+  if (me.hasBackup) {
+    const b = await api('/backup');
+    if (b.s === 200 && b.j.data) {
+      if (!local) { applyBackup(b.j); toast('sauvegarde récupérée'); }
+      else { await pickBackup(b.j); }
+    } else await cloudPush(true);
+  } else await cloudPush(true);
+  if (notifOn() && canPush()) pushStart();                 // l'abonnement push est rattaché au compte (encouragements, amis)
+  await loadFriends();
+  whenReady(() => { if (!acct.handle) openHandle(true); else inviteAfterLogin(); });
+  renderSettings();
+}
+function signedOut(expired) {
+  if (!acct) return;
+  const tok = acct.token; acct = null; FR = null; saveAcct();
+  try { localStorage.removeItem(FR_KEY); } catch {}
+  if (pushSub) pushApi('/meta', { endpoint: pushSub.endpoint, meta: buildMeta(), tz: zone(), logout: true }).catch(() => {});
+  if (!expired) fetch(PUSH_URL + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).catch(() => {});
+  renderFriends(); renderSettings(); frDot();
+}
+
+/* ---- Deux sauvegardes : celle du téléphone et celle du compte → on choisit */
+function pickBackup(bk) {
+  let cloud;
+  try { cloud = sanitize(JSON.parse(bk.data)); } catch { return cloudPush(true); }
+  const line = s => `${s.tasks.length} ${plural(s.tasks.length, 'tâche', 'tâches')} · ${s.xp.toLocaleString('fr-FR')} xp`;
+  return new Promise(res => {
+    $('#acctBody').innerHTML = `
+      ${mzRow('wow', 'ac-mz')}
+      <div class="ac-pick">
+        <button class="ac-opt" data-keep="cloud">${ico('Users', 'ac-ico')}<b>ton compte</b><small>${line(cloud)}</small></button>
+        <button class="ac-opt" data-keep="local">${ico('Home', 'ac-ico')}<b>ce téléphone</b><small>${line(S)}</small></button>
+      </div>`;
+    const d = $('#dlgAcct');
+    d.onclick = async e => {
+      const o = e.target.closest('[data-keep]'); if (!o) return;
+      d.onclick = null; d.close();
+      if (o.dataset.keep === 'cloud') { applyBackup(bk); toast('sauvegarde du compte récupérée'); }
+      else await cloudPush(true);
+      res();
+    };
+    d.oncancel = e => e.preventDefault();               // il faut choisir
+    d.addEventListener('close', function again() { if (d.onclick) setTimeout(() => d.showModal(), 50); else d.removeEventListener('close', again); });
+    whenReady(() => { d.showModal(); mzShow(d.querySelector('.mz-row'), 'deux sauvegardes ! laquelle on garde ?', 200); });
+  });
+}
+function applyBackup(bk) {
+  let data; try { data = sanitize(JSON.parse(bk.data)); } catch { return false; }
+  applying = true;
+  S = data; if (!S.dist) distReady(); checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
+  applying = false;
+  acct.rev = bk.rev; acct.dirty = 0; saveAcct();
+  if (tab === 'settings') renderSettings();
+  return true;
+}
+
+/* ---- Synchro : chaque changement part ~4 s plus tard (tout de suite si l'app passe en arrière-plan) ;
+   à l'ouverture, on récupère d'abord ce qu'un autre appareil aurait envoyé. */
+let pubAv = { src: null, out: '' };
+// Photo de profil réduite (128 px) pour le profil public.
+function avatarSmall() {
+  const src = S.profile.avatar || '';
+  if (src === pubAv.src) return Promise.resolve(pubAv.out);
+  if (!src) { pubAv = { src, out: '' }; return Promise.resolve(''); }
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'), z = 128, k = Math.max(z / im.width, z / im.height), w = im.width * k, h = im.height * k;
+      c.width = c.height = z; c.getContext('2d').drawImage(im, (z - w) / 2, (z - h) / 2, w, h);
+      let out = ''; try { out = c.toDataURL('image/jpeg', .8); } catch {}
+      pubAv = { src, out: out.length < 60000 ? out : '' }; res(pubAv.out);
+    };
+    im.onerror = () => { pubAv = { src, out: '' }; res(''); };
+    im.src = src;
+  });
+}
+const weekStart = (td = today()) => addDays(td, -((parse(td).getDay() + 6) % 7));
+const myWeekXp = () => { const from = weekStart(), td = today(); return Object.entries(S.xpLog).reduce((a, [d, v]) => d >= from && d <= td ? a + v : a, 0); };
+async function buildPub() {
+  const xpDays = {};
+  Object.keys(S.xpLog).sort().slice(-21).forEach(d => { xpDays[d] = S.xpLog[d]; });
+  return {
+    name: S.profile.name, avatar: await avatarSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
+    streak: currentStreak(), best: bestStreak(), dist: DIST.reduce((a, d) => a + distLv(d), 0),
+    days: Object.keys(S.log).filter(d => S.log[d] > 0).sort().slice(-400), xpDays,
+  };
+}
+async function cloudPush(force = false) {
+  if (!acct) return;
+  clearTimeout(cloudT);
+  if (cloudBusy) { cloudT = setTimeout(() => cloudPush(force), 1500); return; }
+  cloudBusy = true;
+  let again = false;
+  try {
+    const { s, j } = await api('/sync', { data: JSON.stringify(S), pub: await buildPub(), base: acct.rev || 0, tz: zone(), force });
+    if (s === 200 && acct) { acct.rev = j.rev; acct.at = j.at; acct.dirty = 0; saveAcct(); }
+    else if (s === 409) again = true;                    // un autre appareil a écrit entre-temps : ce téléphone vient d'agir, il l'emporte
+  } catch {} finally { cloudBusy = false; }
+  if (again) return cloudPush(true);
+}
+async function cloudPull() {
+  if (!acct) return;
+  try {
+    const { s, j } = await api('/me');
+    if (s !== 200 || !acct) return;
+    acct.handle = j.me.handle; acct.inv = j.me.inv; acct.id = j.me.id; saveAcct();
+    if ((j.me.rev || 0) > (acct.rev || 0) && !acct.dirty) {
+      const b = await api('/backup');
+      if (b.s === 200 && b.j.data && !acct.dirty) applyBackup(b.j);
+    } else if (acct.dirty) cloudPush();
+  } catch {}
+}
+// Ouverture : une session précédente avait des changements en attente → ils partent ; sinon on récupère avant d'écrire.
+async function cloudStart() {
+  if (!acct) return;
+  if (wasDirty) { cloudReady = true; await cloudPush(); }
+  else {
+    acct.dirty = 0;                                      // ce que l'ouverture a écrit (connexion du jour…) attend la récupération
+    await cloudPull(); cloudReady = true;
+    if (acct && acct.dirty) cloudSoon();
+  }
+  loadFriends();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!acct) { if (!document.hidden) authPoll(); return; }
+  if (document.hidden) { if (acct.dirty && cloudReady) cloudPush(); }
+  else { cloudPull(); if (tab === 'friends') loadFriends(); }
+});
+
+/* ---- Pseudo */
+const slug = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9_.]/g, '').replace(/^\.+|\.+$/g, '').slice(0, 20);
+let hT = null;
+function openHandle(first) {
+  const d = $('#dlgAcct');
+  let v = acct.handle || slug(S.profile.name);
+  if (v.length < 3) v = 'voyageur' + Math.floor(Math.random() * 900 + 100);
+  $('#acctBody').innerHTML = `
+    <form class="ac-handle" id="hForm">
+      <h3>ton pseudo</h3>
+      <label class="ac-in"><span>@</span><input id="hIn" value="${esc(v)}" maxlength="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+      <small class="ac-state" id="hState">&nbsp;</small>
+      <button class="primary" id="hOk" type="submit">valider</button>
+      ${first ? '' : '<button class="ghost" type="button" id="hNo">annuler</button>'}
+    </form>`;
+  d.oncancel = null; d.onclick = e => { if (e.target.closest('#hNo')) d.close(); };
+  d.showModal();
+  const inp = $('#hIn'), st = $('#hState'), ok = $('#hOk');
+  const check = async () => {
+    const h = inp.value.toLowerCase().trim();
+    if (h === acct.handle) { st.className = 'ac-state ok'; st.innerHTML = `${ico('Check')}c'est le tien`; ok.disabled = false; return; }
+    if (!/^[a-z0-9_.]{3,20}$/.test(h)) { st.className = 'ac-state'; st.textContent = '3 à 20 lettres, chiffres, . ou _'; ok.disabled = true; return; }
+    try {
+      const { j } = await api('/handle?h=' + encodeURIComponent(h));
+      if (inp.value.toLowerCase().trim() !== h) return;
+      st.className = 'ac-state ' + (j.free ? 'ok' : 'no'); st.innerHTML = j.free ? `${ico('Check')}libre` : 'déjà pris'; ok.disabled = !j.free;
+      if (!j.free && first && h === v && !inp.dataset.typed) { inp.value = (h.slice(0, 17) + Math.floor(Math.random() * 90 + 10)); check(); }
+    } catch { st.textContent = ''; ok.disabled = false; }
+  };
+  inp.oninput = () => { inp.dataset.typed = 1; inp.value = inp.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''); clearTimeout(hT); hT = setTimeout(check, 280); };
+  check();
+  $('#hForm').onsubmit = async e => {
+    e.preventDefault();
+    const h = inp.value.toLowerCase().trim(); ok.disabled = true;
+    try {
+      const { s, j } = await api('/handle', { handle: h });
+      if (s !== 200) { st.className = 'ac-state no'; st.textContent = j.error || 'impossible'; return; }
+      acct.handle = j.me.handle; saveAcct(); d.close(); haptic('success');
+      toast('@' + acct.handle); loadFriends(); renderSettings();
+      if (first) inviteAfterLogin();
+    } catch { nope('serveur injoignable'); } finally { ok.disabled = false; }
+  };
+}
+
+/* ---- Liens : …/?ami=<pseudo>&c=<code> (invitation, amis tout de suite) ou …/?ami=<pseudo> (profil public) */
+let openAmis = false;
+function readInvite() {
+  const q = new URLSearchParams(location.search), h = (q.get('ami') || '').toLowerCase();
+  if (q.get('tab') === 'amis') { openAmis = true; history.replaceState(history.state, '', APP_URL + location.hash); }
+  if (!h) return;
+  history.replaceState(history.state, '', APP_URL + location.hash);
+  if (/^[a-z0-9_.]{3,20}$/.test(h)) localStorage.setItem(INV_KEY, JSON.stringify({ h, c: (q.get('c') || '').slice(0, 20), at: Date.now() }));
+}
+function inviteAfterLogin() {
+  const v = readJ(INV_KEY);
+  if (!v || Date.now() - v.at > 7 * 864e5) return;
+  if (acct && v.h === acct.handle) { localStorage.removeItem(INV_KEY); return; }
+  localStorage.removeItem(INV_KEY);
+  if (tab !== 'friends') setTab('friends');
+  openFriend(v.h, v.c);
+}
+async function shareInvite() {
+  if (!acct) return googleLogin();
+  if (!acct.handle) return openHandle();
+  const url = `${APP_URL}?ami=${encodeURIComponent(acct.handle)}&c=${encodeURIComponent(acct.inv || '')}`;
+  haptic('light');
+  try { if (navigator.share) { await navigator.share({ title: 'bearing', text: `on fait une série ensemble sur bearing ? je suis @${acct.handle}`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('lien copié'); } catch { prompt('ton lien', url); }
+}
+
+/* ---- Onglet amis */
+let frBusy = false, frAt = 0;
+async function loadFriends() {
+  if (!acct || frBusy) return;
+  frBusy = true;
+  try {
+    const { s, j } = await api('/friends');
+    if (s === 200 && acct) { FR = j; frAt = Date.now(); try { localStorage.setItem(FR_KEY, JSON.stringify(j)); } catch {} if (j.me) { acct.handle = j.me.handle; acct.inv = j.me.inv; saveAcct(); } }
+  } catch {} finally { frBusy = false; }
+  if (tab === 'friends') renderFriends();
+  frDot();
+}
+// Point sur l'onglet : une demande d'ami ou une nouvelle pas encore vue.
+function frDot() {
+  const t = document.querySelector('.tab[data-tab="friends"]'); if (!t) return;
+  const seen = +localStorage.getItem(SEEN_KEY) || 0;
+  t.classList.toggle('dot', !!(FR && acct && ((FR.reqIn || []).length || (FR.news || []).some(n => n.at > seen))));
+}
+const frName = u => u.name || '@' + u.handle;
+function avHTML(u, cls = '') {
+  const c = /^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : '';
+  return u.avatar ? `<span class="fr-av ${cls}" style="background-image:url(&quot;${esc(u.avatar)}&quot;)"></span>`
+    : `<span class="fr-av ${cls}" ${c ? `style="--fc:${c}"` : ''}>${esc(frName(u).replace('@', '').charAt(0).toUpperCase() || '?')}</span>`;
+}
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`;
+}
+const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé' };
+let frSaid = false;
+function renderFriends() {
+  const b = $('#friendsBody'); if (!b) return;
+  if (!acct) {
+    b.innerHTML = `
+      <header class="shop-head"><h1>amis</h1></header>
+      <div class="fr-hello">
+        ${mzRow('wink', 'fr-mz')}
+        <button class="fr-google" id="frLogin">${GOOGLE_G}<span>continuer avec google</span></button>
+      </div>`;
+    mzShow(b.querySelector('.mz-row'), 'à deux, les séries tiennent plus longtemps.', calm.matches ? 0 : 250);
+    return;
+  }
+  const F = FR || { friends: [], reqIn: [], reqOut: [], news: [] }, td = today();
+  const meRow = { id: acct.id, handle: acct.handle, name: S.profile.name, avatar: S.profile.avatar || '', color: S.profile.bannerColor, wk: myWeekXp(), me: true };
+  const board = [meRow, ...F.friends].sort((a, c) => c.wk - a.wk || (a.me ? -1 : c.me ? 1 : 0));
+  const series = [...F.friends].sort((a, c) => c.fs.n - a.fs.n || c.fs.lit - a.fs.lit);
+  const seen = +localStorage.getItem(SEEN_KEY) || 0, news = (F.news || []).slice(0, 8);
+  const daysLeft = 6 - ((parse(td).getDay() + 6) % 7);
+  b.innerHTML = `
+    <header class="shop-head"><h1>amis</h1><button class="pill solid" id="frInvite">${ico('Plus')}inviter</button></header>
+    ${acct.handle ? '' : `<button class="set-card set-row fr-need" id="frHandle">${ico('User', 'set-ico')}<span>choisis ton pseudo</span>${ico('ChevronRight', 'set-go')}</button>`}
+    ${F.reqIn.length ? `<h2 class="sh-sec">demandes</h2><div class="fr-list">${F.reqIn.map(u => `
+      <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button>
+        <button class="fr-act yes" data-acc="${esc(u.id)}" aria-label="Accepter">${ico('Check')}</button><button class="fr-act" data-dec="${esc(u.id)}" aria-label="Refuser">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
+    ${F.friends.length ? `
+      <h2 class="sh-sec">séries à deux</h2>
+      <div class="fs-scroll">${series.map(f => `
+        <button class="fs-item ${f.fs.lit ? 'lit' : ''} ${f.fs.n ? '' : 'zero'}" data-prof="${esc(f.handle)}">
+          ${avHTML(f, 'fs-av')}<span class="fs-n">${ico('Flame')}<b>${f.fs.n}</b></span><small>${esc(frName(f))}</small>
+        </button>`).join('')}</div>
+      <h2 class="sh-sec lb-h"><span>classement</span><small>${daysLeft ? `encore ${daysLeft} j` : 'dernier jour'}</small></h2>
+      <div class="lb">${board.map((u, i) => `
+        <button class="lb-row ${u.me ? 'lb-me' : ''} ${i < 3 && u.wk ? 't' + (i + 1) : ''}" ${u.me ? 'data-me' : `data-prof="${esc(u.handle)}"`} style="--i:${i}">
+          <i class="lb-pos">${i === 0 && u.wk ? ico('Crown') : i + 1}</i>${avHTML(u)}
+          <b class="lb-name">${u.me ? 'toi' : esc(frName(u))}</b><span class="lb-xp"><b>${u.wk.toLocaleString('fr-FR')}</b> xp</span>
+        </button>`).join('')}</div>`
+    : `${mzRow('happy', 'fr-mz')}<button class="primary fr-big" id="frInvite2">${ico('Link')}inviter un ami</button>`}
+    ${news.length ? `<h2 class="sh-sec">nouvelles</h2><div class="fr-news">${news.map(n => `
+      <button class="fr-new ${n.at > seen ? 'new' : ''}" data-prof="${esc(n.who.handle)}">${avHTML(n.who)}<span><b>${esc(frName(n.who))}</b> ${NEWS[n.k] || ''}</span><small>${ago(n.at)}</small></button>`).join('')}</div>` : ''}
+    <h2 class="sh-sec">ajouter</h2>
+    <form class="promo fr-search" id="frSearch"><input id="frQ" placeholder="@pseudo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="21" enterkeyhint="search"></form>
+    <div class="fr-list" id="frHits"></div>
+    ${F.reqOut.length ? `<div class="fr-list fr-out">${F.reqOut.map(u => `
+      <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button><span class="fr-wait">${ico('Clock')}</span></div>`).join('')}</div>` : ''}`;
+  if (!F.friends.length) { const r = b.querySelector('.mz-row'); if (frSaid) { r.classList.add('in'); mascotSay(r.querySelector('.mz-say'), 'invite un ami : vos séries avancent ensemble.'); } else { frSaid = true; mzShow(r, 'invite un ami : vos séries avancent ensemble.', 250); } }
+  if (news.length) setTimeout(() => { localStorage.setItem(SEEN_KEY, String(Math.max(seen, ...news.map(n => n.at)))); frDot(); }, 1500);
+}
+let qT = null;
+async function searchFriends(q) {
+  const box = $('#frHits'); if (!box) return;
+  q = q.toLowerCase().replace(/^@/, '').trim();
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  try {
+    const { j } = await api('/search?q=' + encodeURIComponent(q));
+    if (($('#frQ') || {}).value === undefined) return;
+    box.innerHTML = (j.users || []).map(u => `
+      <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button>
+        ${u.rel === 'friend' ? `<span class="fr-wait">${ico('Check')}</span>` : u.rel === 'sent' ? `<span class="fr-wait">${ico('Clock')}</span>` : `<button class="fr-act yes" data-add="${esc(u.id)}" aria-label="Ajouter">${ico('Plus')}</button>`}</div>`).join('')
+      || `<p class="fr-none">personne avec ce pseudo</p>`;
+  } catch {}
+}
+async function frAction(path, id, msg) {
+  try {
+    const { s, j } = await api(path, { id });
+    if (s !== 200) { nope(j.error || 'impossible'); return null; }
+    if (msg) toast(msg);
+    await loadFriends();
+    return j;
+  } catch { nope('serveur injoignable'); return null; }
+}
+function bindFriends() {
+  const b = $('#friendsBody');
+  b.addEventListener('click', async e => {
+    const t = e.target;
+    if (t.closest('#frLogin')) googleLogin();
+    else if (t.closest('#frInvite') || t.closest('#frInvite2')) shareInvite();
+    else if (t.closest('#frHandle')) openHandle();
+    else if (t.closest('[data-acc]')) { const j = await frAction('/friend/accept', t.closest('[data-acc]').dataset.acc); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); } }
+    else if (t.closest('[data-dec]')) { haptic('light'); frAction('/friend/decline', t.closest('[data-dec]').dataset.dec); }
+    else if (t.closest('[data-add]')) {
+      const btn = t.closest('[data-add]'); btn.disabled = true;
+      try { const { s, j } = await api('/friend/add', { id: btn.dataset.add }); if (s === 200) { haptic('success'); toast(j.status === 'friend' ? 'nouvel ami' : 'demande envoyée'); loadFriends(); } else nope(j.error || 'impossible'); } catch { nope('serveur injoignable'); }
+    }
+    else if (t.closest('[data-prof]')) openFriend(t.closest('[data-prof]').dataset.prof);
+    else if (t.closest('[data-me]')) { haptic('tick'); openProfile(false); }
+  });
+  b.addEventListener('submit', e => { e.preventDefault(); searchFriends($('#frQ').value); });
+  b.addEventListener('input', e => { if (e.target.id === 'frQ') { clearTimeout(qT); qT = setTimeout(() => searchFriends(e.target.value), 300); } });
+  $('#friendPage').addEventListener('click', async e => {
+    const t = e.target;
+    if (t.closest('#fpCheer')) cheer();
+    else if (t.closest('#fpAdd')) addFromProfile();
+    else if (t.closest('#fpAcc')) { const j = await frAction('/friend/accept', fp.u.id); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); refreshFriend(); } }
+    else if (t.closest('#fpLogin')) googleLogin();
+    else if (t.closest('.fp-flame')) { const f = t.closest('.fp-flame'); f.classList.remove('poke'); void f.offsetWidth; f.classList.add('poke'); haptic(f.classList.contains('lit') ? 'ignite' : [12, 50, 12]); }
+  });
+}
+HOLDS.fpRemove = async () => {
+  if (!fp || !fp.u) return;
+  const j = await frAction('/friend/remove', fp.u.id, 'ami retiré');
+  if (j) closeSub();
+};
+
+/* ---- Profil d'un ami (ou de quelqu'un d'autre) */
+let fp = null;
+function openFriend(handle, code = '') {
+  const known = FR && [...(FR.friends || []), ...(FR.reqIn || []), ...(FR.reqOut || [])].find(u => u.handle === handle);
+  fp = { handle, code, u: known ? { ...known, rel: (FR.friends || []).includes(known) ? 'friend' : (FR.reqIn || []).includes(known) ? 'asked' : 'sent' } : null, err: '' };
+  renderFriend(); openSub('friendPage'); haptic('light');
+  refreshFriend();
+}
+async function refreshFriend() {
+  if (!fp) return;
+  const h = fp.handle;
+  try {
+    const { s, j } = await api('/p/' + encodeURIComponent(h));
+    if (!fp || fp.handle !== h) return;
+    if (s === 200) { const f = FR && (FR.friends || []).find(x => x.id === j.id); fp.u = { ...j, cheered: f ? f.cheered : false }; }
+    else fp.err = 'introuvable';
+  } catch { if (!fp.u) fp.err = 'serveur injoignable'; }
+  renderFriend();
+  if (fp.code && fp.u && acct && fp.u.rel === 'none') addFromProfile();
+}
+function renderFriend() {
+  const body = $('#friendBody'), u = fp && fp.u;
+  const bar = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>`;
+  if (!u) { body.innerHTML = bar + (fp && fp.err ? `<div class="fr-hello"><p class="fr-none">${esc(fp.err)}</p></div>` : `<div class="fp-hero fp-skel"><span class="fr-av fp-av"></span></div>`); return; }
+  const isMe = acct && u.id === acct.id, rel = isMe ? 'me' : u.rel || (acct ? 'none' : 'out'), fs = u.fs || { n: 0, lit: false };
+  const c = /^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : '';
+  const stat = (n, l) => `<div class="fp-stat"><b>${(+n || 0).toLocaleString('fr-FR')}</b><small>${l}</small></div>`;
+  const action = rel === 'friend' ? (u.cheered ? `<button class="primary fp-main" disabled>${ico('Heart')}encouragé aujourd’hui</button>` : `<button class="primary fp-main" id="fpCheer">${ico('Heart')}encourager</button>`)
+    : rel === 'asked' ? `<button class="primary fp-main" id="fpAcc">${ico('Check')}accepter</button>`
+    : rel === 'sent' ? `<button class="primary fp-main" disabled>${ico('Clock')}demande envoyée</button>`
+    : rel === 'none' ? `<button class="primary fp-main" id="fpAdd">${ico('Plus')}${fp.code ? 'devenir amis' : 'ajouter'}</button>`
+    : rel === 'out' ? `<button class="fr-google fp-main" id="fpLogin">${GOOGLE_G}<span>continuer avec google</span></button>` : '';
+  body.innerHTML = `${bar}
+    <div class="fp-hero" ${c ? `style="--fc:${c}"` : ''}>
+      ${avHTML(u, 'fp-av')}
+      <h1 class="fp-name">${esc(frName(u))}</h1>
+      <small class="fp-handle">@${esc(u.handle)}</small>
+      ${rankBadge(Math.min(u.rank || 0, RANKS.length - 1), 'fp-rank')}
+    </div>
+    ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''}" aria-label="Série à deux">${ico('Flame')}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}
+    <div class="fp-stats">${stat(u.streak, plural(u.streak, 'jour de série', 'jours de série'))}${stat(u.best, 'record')}${stat(u.wk, 'xp cette semaine')}${stat(u.dist, plural(u.dist, 'succès', 'succès'))}</div>
+    ${action}
+    ${rel === 'friend' ? `<button class="set-row set-danger hold-btn fp-rm" id="fpRemove" data-hold="2000" data-hold-hint="maintiens appuyé pour retirer cet ami">${ico('Cross', 'set-ico')}<span>retirer des amis</span></button>` : ''}`;
+}
+async function cheer() {
+  const btn = $('#fpCheer'); if (!btn || !fp) return;
+  btn.disabled = true;
+  try {
+    const { s, j } = await api('/cheer', { id: fp.u.id });
+    if (s === 200 || s === 429) {
+      fp.u.cheered = true; renderFriend(); haptic('success'); sfx('pop');
+      const m = $('#friendBody .fp-main'); if (m) { m.classList.add('sent'); m.insertAdjacentHTML('beforeend', `<span class="fp-hearts" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`); }
+      if (s === 200) toast('encouragement envoyé'); loadFriends();
+    } else { nope(j.error || 'impossible'); btn.disabled = false; }
+  } catch { nope('serveur injoignable'); btn.disabled = false; }
+}
+async function addFromProfile() {
+  if (!fp || !fp.u) return;
+  if (!acct) return googleLogin();
+  const code = fp.code; fp.code = '';
+  try {
+    const { s, j } = await api('/friend/add', { id: fp.u.id, code });
+    if (s !== 200) { nope(j.error || 'impossible'); return; }
+    if (j.status === 'friend') { haptic('party'); sfx('streak'); toast(`toi et ${frName(fp.u)}, c’est parti`); $('#friendBody').insertAdjacentHTML('beforeend', confettiHTML(36, 'now')); }
+    else { haptic('success'); toast('demande envoyée'); }
+    await loadFriends(); refreshFriend();
+  } catch { nope('serveur injoignable'); }
+}
+
+/* ---- Paramètres : compte */
+function accountSection() {
+  if (!acct) return `
+    <section class="set-sec">
+      <h2 class="set-h">compte</h2>
+      <button class="set-card set-row fr-google-row" id="setLogin">${GOOGLE_G}<span>continuer avec google</span>${ico('ChevronRight', 'set-go')}</button>
+    </section>`;
+  return `
+    <section class="set-sec">
+      <h2 class="set-h">compte</h2>
+      <div class="set-card set-list">
+        <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}${acct.at ? `<small>sauvegardé ${ago(acct.at) === 'à l’instant' ? 'à l’instant' : 'il y a ' + ago(acct.at)}</small>` : ''}</span>${ico('ChevronRight', 'set-go')}</button>
+        <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}<span>se déconnecter</span></button>
+        <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte<small>maintiens appuyé 3 secondes</small></span></button>
+      </div>
+    </section>`;
+}
+HOLDS.delAcct = async () => {
+  try {
+    const { s } = await api('/account/delete', {});
+    if (s !== 200) { nope('impossible pour le moment'); return; }
+    signedOut(true); toast('compte supprimé');
+  } catch { nope('serveur injoignable'); }
+};
 
 /* ============================== Données ============================== */
 function exportData() {
@@ -3625,7 +4146,7 @@ function bindNav() {
   $('#achvBtn').onclick = () => openAchv();
   $('#shopBtn').onclick = openShop;
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
-  bindShop();
+  bindShop(); bindFriends(); wireDialog($('#dlgAcct'));
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   $('#statStreak').onclick = openStreakPage;
   $('#streakPageBody').addEventListener('click', e => { const f = e.target.closest('.sp-flame'); if (f) pokeFlame(f); });
@@ -4000,6 +4521,7 @@ function hideSplash() {
 }
 
 function init() {
+  readInvite(); authReturn();
   applyTheme();
   dailyLogin(useFreezes());
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
@@ -4064,7 +4586,13 @@ function init() {
     else if (S.tuto === 2) coachRun();
     else if (!S.profile.name) { openProfile(true); $('#dlgProfile').addEventListener('close', () => setTimeout(askOnOpen, 500), { once: true }); }
     else setTimeout(askOnOpen, 800);
+    // Lien d'invitation (?ami=…) : profil de l'ami ; sans compte, le bouton Google l'y ramène après la connexion.
+    const v = readJ(INV_KEY);
+    if (openAmis && S.tuto === 1 && !v) setTab('friends');
+    if (v && S.tuto === 1 && !authing) { if (acct && acct.handle) setTimeout(inviteAfterLogin, 600); else if (!acct) { setTab('friends'); openFriend(v.h, v.c); } }
   });
+  cloudStart(); authPoll(); frDot();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tab === 'friends' && S.tuto === 1) { if (document.querySelector('dialog[open]')) return; setTab('friends'); } });
   hideSplash();
 }
 

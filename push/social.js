@@ -1,0 +1,270 @@
+/* Bearing — comptes (connexion Google), sauvegarde, amis, classement de la semaine, séries entre amis, encouragements.
+   Tout vit dans le même Durable Object que les notifications (stockage clé → valeur) :
+     u:<id>    l'utilisateur : pseudo, profil public, jours actifs, xp par jour, amis, demandes, nouvelles
+     g:<sub>   compte Google → id        h:<pseudo> → id        s:<empreinte du jeton> → session
+     b:<id>    la sauvegarde complète de l'app        n:<nonce> → jeton, le temps de revenir de Google */
+import { verifyGoogle } from './google.js';
+
+const te = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const rand = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', te.encode(s)));
+const isDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
+const int = (v, max = 1e9) => Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.floor(+v))) : 0;
+const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+export const HANDLE = /^[a-z0-9_.]{3,20}$/;
+const MAX_BACKUP = 1800000;
+
+// Dates « locales » : on reprend la même astuce que les rappels (date dont les champs UTC sont l'heure de l'abonné).
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(Date.UTC(y, m - 1, d + n))); };
+export function localDay(tz, at = new Date()) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); }
+  catch { return localDay('Europe/Paris', at); }
+}
+const monday = day => { const [y, m, d] = day.split('-').map(Number), w = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; return addDays(day, -w); };
+
+// Ce que l'app envoie de public : vérifié et borné.
+export function cleanPub(p = {}) {
+  const avatar = typeof p.avatar === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar) && p.avatar.length < 60000 ? p.avatar : '';
+  const days = (Array.isArray(p.days) ? p.days : []).filter(isDate).slice(-400);
+  const xpDays = {};
+  Object.entries(p.xpDays && typeof p.xpDays === 'object' ? p.xpDays : {}).filter(([d]) => isDate(d)).sort().slice(-21).forEach(([d, v]) => { xpDays[d] = int(v, 1e6); });
+  return {
+    name: str(p.name, 24), avatar, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
+    rank: int(p.rank, 50), xp: int(p.xp), streak: int(p.streak, 1e5), best: int(p.best, 1e5), dist: int(p.dist, 1e4),
+    days, xpDays,
+  };
+}
+export const weekXp = (u, day = localDay(u.tz)) => { const from = monday(day); return Object.entries(u.pub?.xpDays || {}).reduce((a, [d, v]) => d >= from && d <= day ? a + v : a, 0); };
+// Série entre amis : jours consécutifs où les deux ont coché au moins une tâche (aujourd'hui compte s'il est déjà fait par les deux).
+export function friendStreak(a, b, day) {
+  const A = new Set(a.pub?.days || []), B = new Set(b.pub?.days || []);
+  const both = d => A.has(d) && B.has(d);
+  const lit = both(day);
+  let d = lit ? day : addDays(day, -1), n = 0;
+  while (both(d) && n < 4000) { n++; d = addDays(d, -1); }
+  return { n, lit };
+}
+// Vue publique d'un utilisateur.
+export function view(u) {
+  const day = localDay(u.tz), p = u.pub || {};
+  return { id: u.id, handle: u.handle || '', name: p.name || u.handle || '', avatar: p.avatar || '', color: p.color || '', rank: p.rank || 0, xp: p.xp || 0,
+    streak: (p.days || []).includes(day) || (p.days || []).includes(addDays(day, -1)) ? p.streak || 0 : 0, best: p.best || 0, dist: p.dist || 0,
+    wk: weekXp(u, day), today: (p.days || []).includes(day) };
+}
+
+export class Social {
+  constructor(st, env, pushTo) { this.st = st; this.env = env; this.pushTo = pushTo; }
+  ids() { return String(this.env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean); }
+  async user(id) { return id ? await this.st.get('u:' + id) : null; }
+  async save(u) { await this.st.put('u:' + u.id, u); }
+  async session(req) {
+    const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
+    if (!m) return null;
+    const s = await this.st.get('s:' + await sha(m[1]));
+    return s ? await this.user(s.uid) : null;
+  }
+  async news(u, item) { u.news = [{ ...item, at: Date.now() }, ...(u.news || [])].slice(0, 30); }
+  me(u) {
+    return { ...view(u), friends: u.friends || [], reqIn: u.reqIn || [], reqOut: u.reqOut || [], inv: u.inv, hasBackup: !!u.rev, rev: u.rev || 0 };
+  }
+
+  async route(req, path, url) {
+    const J = (o, s = 200) => ({ body: o, status: s });
+    // ---- Connexion
+    if (path === '/auth' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      if (!this.ids().length) return J({ error: 'google non configuré' }, 503);
+      let g;
+      try { g = await verifyGoogle(b.id_token, { clientIds: this.ids(), nonce: b.nonce, fetcher: this.env.fetcher || fetch }); }
+      catch (e) { return J({ error: 'connexion refusée', why: e.message }, 401); }
+      let id = await this.st.get('g:' + g.sub), u = await this.user(id), created = false;
+      if (!u) {
+        id = rand(9); created = true;
+        u = { id, g: g.sub, handle: '', pub: cleanPub({}), tz: 'Europe/Paris', friends: [], reqIn: [], reqOut: [], news: [], inv: rand(6), created: Date.now() };
+        await this.save(u); await this.st.put('g:' + g.sub, id);
+      }
+      const token = rand(32);
+      await this.st.put('s:' + await sha(token), { uid: id, at: Date.now() });
+      if (b.nonce) await this.st.put('n:' + await sha(String(b.nonce)), { token, at: Date.now() });   // pour l'autre fenêtre (iPhone)
+      return J({ token, created, me: this.me(u) });
+    }
+    if (path === '/auth/poll') {
+      const n = url.searchParams.get('n') || '', k = 'n:' + await sha(n), v = n && await this.st.get(k);
+      if (!v || Date.now() - v.at > 15 * 60e3) return J({ pending: true });
+      await this.st.delete(k);
+      return J({ token: v.token });
+    }
+    if (path.startsWith('/p/')) {                                   // profil public, par pseudo
+      const id = await this.st.get('h:' + decodeURIComponent(path.slice(3)).toLowerCase()), u = await this.user(id);
+      if (!u) return J({ error: 'introuvable' }, 404);
+      const me = await this.session(req);
+      const out = view(u);
+      if (me && me.id !== u.id) {
+        out.rel = (me.friends || []).includes(u.id) ? 'friend' : (me.reqOut || []).includes(u.id) ? 'sent' : (me.reqIn || []).includes(u.id) ? 'asked' : 'none';
+        if (out.rel === 'friend') out.fs = friendStreak(me, u, localDay(me.tz));
+      }
+      return J(out);
+    }
+    if (path === '/handle' && req.method === 'GET') {
+      const h = (url.searchParams.get('h') || '').toLowerCase();
+      return J({ ok: HANDLE.test(h), free: HANDLE.test(h) && !(await this.st.get('h:' + h)) });
+    }
+
+    const u = await this.session(req);
+    if (!u) return J({ error: 'non connecté' }, 401);
+    const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+
+    if (path === '/me') return J({ me: this.me(u) });
+    if (path === '/logout') {
+      const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
+      await this.st.delete('s:' + await sha(m[1]));
+      return J({ ok: true });
+    }
+    if (path === '/handle') {
+      const h = String(b.handle || '').toLowerCase().trim();
+      if (!HANDLE.test(h)) return J({ error: 'pseudo invalide' }, 400);
+      const owner = await this.st.get('h:' + h);
+      if (owner && owner !== u.id) return J({ error: 'pseudo déjà pris' }, 409);
+      if (u.handle && u.handle !== h) await this.st.delete('h:' + u.handle);
+      u.handle = h; await this.st.put('h:' + h, u.id); await this.save(u);
+      return J({ me: this.me(u) });
+    }
+    // ---- Sauvegarde et profil public
+    if (path === '/sync') {
+      const before = weekXp(u);
+      if (b.pub) u.pub = cleanPub(b.pub);
+      if (typeof b.tz === 'string' && b.tz.length < 64) { try { localDay(b.tz); u.tz = b.tz; } catch {} }
+      let conflict = false;
+      if (typeof b.data === 'string') {
+        if (b.data.length > MAX_BACKUP) return J({ error: 'sauvegarde trop lourde' }, 413);
+        if (!b.force && (b.base || 0) !== (u.rev || 0)) conflict = true;
+        else { u.rev = (u.rev || 0) + 1; u.at = Date.now(); await this.st.put('b:' + u.id, { rev: u.rev, at: u.at, data: b.data }); }
+      }
+      await this.save(u);
+      await this.overtake(u, before);
+      return J(conflict ? { conflict: true, rev: u.rev, at: u.at } : { rev: u.rev || 0, at: u.at || 0 }, conflict ? 409 : 200);
+    }
+    if (path === '/backup') {
+      const bk = await this.st.get('b:' + u.id);
+      return J(bk || { rev: 0, data: null });
+    }
+    // ---- Amis
+    if (path === '/friends') {
+      const day = localDay(u.tz), ids = [...new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])];
+      const all = new Map((await Promise.all(ids.map(id => this.user(id)))).filter(Boolean).map(x => [x.id, x]));
+      const v = id => all.get(id);
+      const friends = (u.friends || []).map(v).filter(Boolean).map(f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day }));
+      const newsIds = [...new Set((u.news || []).map(n => n.from))].filter(id => !all.has(id));
+      (await Promise.all(newsIds.map(id => this.user(id)))).filter(Boolean).forEach(x => all.set(x.id, x));
+      return J({
+        me: { ...this.me(u), wk: weekXp(u, day) }, friends,
+        reqIn: (u.reqIn || []).map(v).filter(Boolean).map(view), reqOut: (u.reqOut || []).map(v).filter(Boolean).map(view),
+        news: (u.news || []).filter(n => all.has(n.from)).map(n => ({ ...n, who: view(all.get(n.from)) })),
+        week: { from: monday(day), to: addDays(monday(day), 6), day },
+      });
+    }
+    if (path === '/search') {
+      const q = (url.searchParams.get('q') || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_.]/g, '');
+      if (q.length < 2) return J({ users: [] });
+      const hits = await this.st.list({ prefix: 'h:' + q, limit: 10 });
+      const users = (await Promise.all([...hits.values()].filter(id => id !== u.id).map(id => this.user(id)))).filter(Boolean).map(x => ({
+        ...view(x), rel: (u.friends || []).includes(x.id) ? 'friend' : (u.reqOut || []).includes(x.id) ? 'sent' : (u.reqIn || []).includes(x.id) ? 'asked' : 'none' }));
+      return J({ users });
+    }
+    if (path === '/friend/add') {
+      const id = b.id || await this.st.get('h:' + String(b.handle || '').toLowerCase()), t = await this.user(id);
+      if (!t || t.id === u.id) return J({ error: 'introuvable' }, 404);
+      if ((u.friends || []).includes(t.id)) return J({ status: 'friend' });
+      if ((u.friends || []).length >= 200) return J({ error: 'trop d’amis' }, 400);
+      const viaLink = b.code && b.code === t.inv, asked = (u.reqIn || []).includes(t.id);
+      if (viaLink || asked) { await this.link(u, t); return J({ status: 'friend' }); }
+      u.reqOut = [...new Set([...(u.reqOut || []), t.id])]; t.reqIn = [...new Set([...(t.reqIn || []), u.id])];
+      await this.news(t, { k: 'req', from: u.id });
+      await this.save(u); await this.save(t);
+      await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} veut être ton ami`, body: 'ouvre bearing pour accepter.', tag: 'bearing-req-' + u.id });
+      return J({ status: 'sent' });
+    }
+    if (path === '/friend/accept' || path === '/friend/decline' || path === '/friend/remove') {
+      const t = await this.user(b.id);
+      if (!t) return J({ error: 'introuvable' }, 404);
+      if (path === '/friend/accept') {
+        if (!(u.reqIn || []).includes(t.id)) return J({ error: 'pas de demande' }, 400);
+        await this.link(u, t); return J({ status: 'friend' });
+      }
+      const drop = (x, y) => { x.friends = (x.friends || []).filter(i => i !== y.id); x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); };
+      drop(u, t); drop(t, u);
+      await this.save(u); await this.save(t);
+      return J({ ok: true });
+    }
+    if (path === '/cheer') {
+      const t = await this.user(b.id), day = localDay(u.tz);
+      if (!t || !(u.friends || []).includes(t.id)) return J({ error: 'pas ami' }, 400);
+      u.cheers = Object.fromEntries(Object.entries(u.cheers || {}).filter(([, d]) => d === day));
+      if (u.cheers[t.id] === day) return J({ error: 'déjà encouragé aujourd’hui' }, 429);
+      u.cheers[t.id] = day;
+      await this.news(t, { k: 'cheer', from: u.id });
+      await this.save(u); await this.save(t);
+      const who = view(u).name || '@' + u.handle, fs = friendStreak(u, t, day);
+      const lines = fs.n >= 2 ? [`${who} t’encourage`, `votre série de ${fs.n} jours compte sur toi.`] : t && view(t).today ? [`${who} t’encourage`, 'belle journée, continue comme ça !'] : [`${who} t’encourage`, 'une petite tâche aujourd’hui ?'];
+      await this.pushTo(t.id, { title: lines[0], body: lines[1], tag: 'bearing-cheer-' + u.id });
+      return J({ ok: true });
+    }
+    if (path === '/account/delete') {
+      for (const id of new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])) {
+        const t = await this.user(id); if (!t) continue;
+        t.friends = (t.friends || []).filter(i => i !== u.id); t.reqIn = (t.reqIn || []).filter(i => i !== u.id); t.reqOut = (t.reqOut || []).filter(i => i !== u.id);
+        t.news = (t.news || []).filter(n => n.from !== u.id);
+        await this.save(t);
+      }
+      const sess = await this.st.list({ prefix: 's:' });
+      for (const [k, s] of sess) if (s.uid === u.id) await this.st.delete(k);
+      if (u.handle) await this.st.delete('h:' + u.handle);
+      await this.st.delete('g:' + u.g); await this.st.delete('b:' + u.id); await this.st.delete('u:' + u.id);
+      return J({ ok: true });
+    }
+    return J({ error: 'not found' }, 404);
+  }
+
+  async link(u, t) {
+    const add = (x, y) => { x.friends = [...new Set([...(x.friends || []), y.id])]; x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); };
+    add(u, t); add(t, u);
+    await this.news(t, { k: 'friend', from: u.id });
+    await this.save(u); await this.save(t);
+    await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} et toi êtes amis`, body: 'votre série commune commence aujourd’hui.', tag: 'bearing-friend-' + u.id });
+  }
+  // Après une synchro : les amis que tu viens de dépasser au classement de la semaine sont prévenus (une fois par jour et par ami).
+  async overtake(u, before) {
+    const now = weekXp(u), day = localDay(u.tz);
+    if (now <= before) return;
+    for (const id of u.friends || []) {
+      const t = await this.user(id); if (!t) continue;
+      const theirs = weekXp(t, day);
+      if (!(before <= theirs && now > theirs)) continue;
+      t.passed = Object.fromEntries(Object.entries(t.passed || {}).filter(([, d]) => d === day));
+      if (t.passed[u.id]) continue;
+      t.passed[u.id] = day;
+      await this.news(t, { k: 'pass', from: u.id });
+      await this.save(t);
+      await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} t’a dépassé`, body: `${now} xp cette semaine, contre ${theirs} pour toi. tu reprends ta place ?`, tag: 'bearing-pass-' + u.id });
+    }
+  }
+  // Le soir (20 h, heure de l'abonné) : une série entre amis va s'éteindre si tu ne coches rien.
+  async eveningWarn(uid, localHour) {
+    if (localHour !== 20) return null;
+    const u = await this.user(uid); if (!u) return null;
+    const day = localDay(u.tz);
+    if ((u.pub?.days || []).includes(day) || u.warned === day) return null;
+    let best = null;
+    for (const id of u.friends || []) {
+      const t = await this.user(id); if (!t) continue;
+      const fs = friendStreak(u, t, day);
+      if (fs.n >= 2 && (!best || fs.n > best.n)) best = { n: fs.n, who: view(t).name || '@' + t.handle };
+    }
+    if (!best) return null;
+    u.warned = day; await this.save(u);
+    return { title: `ta série avec ${best.who} s’éteint à minuit`, body: `${best.n} jours ensemble. une tâche suffit pour la garder.`, tag: 'bearing-fs' };
+  }
+}

@@ -4,13 +4,14 @@
    locale, si un rappel est dû (même moteur que l'app : reminders.js) et l'envoie. Rien d'autre n'est gardé. */
 import '../reminders.js';
 import { makeVapid, sendPush } from './webpush.js';
+import { Social } from './social.js';
 
 const R = globalThis.BearingReminders;
 const SUBJECT = 'https://matthicode.github.io/bearing/';
 const MAX_SUBS = 2000;
 // Seuls les vrais services de push sont acceptés comme adresse d'envoi.
 const PUSH_HOSTS = [/^web\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^android\.googleapis\.com$/];
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
 
 // L'heure qu'il est chez l'abonné, sous forme d'une date dont les champs « locaux » (UTC ici) sont les siens.
@@ -66,7 +67,12 @@ async function idOf(endpoint) {
 }
 
 export class Hub {
-  constructor(state) { this.st = state.storage; }
+  constructor(state, env = {}) { this.st = state.storage; this.social = new Social(this.st, env, (uid, p) => this.pushTo(uid, p)); }
+  // Toutes les notifications d'un utilisateur connecté (un abonnement par appareil).
+  async pushTo(uid, payload) {
+    const all = await this.st.list({ prefix: 'sub:' });
+    for (const [id, rec] of all) if (rec.uid === uid && rec.meta?.enabled) { try { await this.send(id, rec, payload); } catch {} }
+  }
   async vapid() {
     let v = await this.st.get('vapid');
     if (!v) { v = await makeVapid(); await this.st.put('vapid', v); }
@@ -82,6 +88,11 @@ export class Hub {
     const url = new URL(req.url), path = url.pathname;
     if (path === '/key') return json({ key: (await this.vapid()).pub });
     if (path === '/tick') { await this.tick(); return json({ ok: true }); }
+    if (!['/sub', '/meta', '/unsub', '/test'].includes(path)) {           // comptes et amis
+      const r = await this.social.route(req, path, url);
+      return json(r.body, r.status);
+    }
+    const who = await this.social.session(req);                           // appareil d'un utilisateur connecté
     let b;
     try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
     const s = b.sub || { endpoint: b.endpoint };
@@ -92,12 +103,12 @@ export class Hub {
     if (path === '/sub') {
       if (!okSub(s)) return json({ error: 'bad subscription' }, 400);
       if (!rec && (await this.st.list({ prefix: 'sub:', limit: MAX_SUBS })).size >= MAX_SUBS) return json({ error: 'full' }, 503);
-      await this.st.put(id, { ...(rec || {}), sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : 'Europe/Paris', at: Date.now() });
+      await this.st.put(id, { ...(rec || {}), sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : 'Europe/Paris', at: Date.now(), uid: who ? who.id : (rec || {}).uid || '' });
       return json({ ok: true });
     }
     if (!rec) return json({ error: 'unknown' }, 404);                          // l'app se réabonne alors
     if (path === '/meta') {
-      await this.st.put(id, { ...rec, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : rec.tz, at: Date.now() });
+      await this.st.put(id, { ...rec, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : rec.tz, at: Date.now(), uid: who ? who.id : b.logout ? '' : rec.uid || '' });
       return json({ ok: true });
     }
     if (path === '/test') {
@@ -128,6 +139,10 @@ export class Hub {
           await this.send(id, rec, { title: 'ta semaine en bref est prête', body: 'tes chiffres de la semaine t’attendent dans bearing', tag: 'bearing-recap' });
           continue;
         }
+        if (rec.uid) {                                      // le soir : une série entre amis en danger
+          const w = await this.social.eveningWarn(rec.uid, now.getUTCHours());
+          if (w) { await this.send(id, rec, w); continue; }
+        }
         const d = R.due({ ...rec.meta, lastSlot: rec.lastSlot }, now);
         if (!d) continue;
         rec.lastSlot = d.key; await this.st.put(id, rec);
@@ -143,8 +158,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const { pathname } = new URL(req.url);
     if (req.method === 'GET' && pathname === '/') return json({ ok: true, name: 'bearing-push' });
-    if (!(req.method === 'GET' && pathname === '/key') && !(req.method === 'POST' && ['/sub', '/meta', '/unsub', '/test'].includes(pathname))) return json({ error: 'not found' }, 404);
-    if (req.method === 'POST' && +(req.headers.get('content-length') || 0) > 8192) return json({ error: 'too big' }, 413);
+    if (pathname === '/tick') return json({ error: 'not found' }, 404);
+    if (req.method === 'POST' && +(req.headers.get('content-length') || 0) > (pathname === '/sync' ? 2e6 : 16384)) return json({ error: 'too big' }, 413);
     return hub(env).fetch(req);
   },
   async scheduled(event, env, ctx) {

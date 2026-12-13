@@ -138,6 +138,10 @@
 <section class="page tip-page" id="streakPage" aria-label="Série"><div class="page-inner sub-inner" id="streakPageBody"></div></section>
 <section class="page" id="shopPage" aria-label="Boutique"><div class="page-inner sub-inner shop" id="shopBody"></div></section>
 
+<!-- Amis : classement de la semaine, séries à deux, demandes ; profil d'un ami par-dessus -->
+<section class="page" id="friendsPage" aria-label="Amis"><div class="page-inner sub-inner shop fr" id="friendsBody"></div></section>
+<section class="page tip-page" id="friendPage" aria-label="Profil"><div class="page-inner sub-inner fp" id="friendBody"></div></section>
+
 <!-- Paramètres : profil, rappels, vibrations, tuto, données -->
 <section class="page" id="settings" aria-label="Paramètres"><div class="page-inner" id="setBody"></div></section>
 
@@ -152,6 +156,9 @@
   </button>
   <button class="tab" data-tab="shop" aria-label="Boutique">
     <span data-ico="Coin"></span><span>boutique</span>
+  </button>
+  <button class="tab" data-tab="friends" aria-label="Amis">
+    <span data-ico="Users"></span><span>amis</span>
   </button>
 </nav>
 
@@ -237,6 +244,7 @@
 
 <!-- Nouveau rang -->
 <dialog id="dlgAsk" class="pop"><div class="pop-body" id="askBody"></div></dialog>
+<dialog id="dlgAcct" class="pop"><div class="pop-body ac" id="acctBody"></div></dialog>
 <dialog id="dlgRankUp" class="chest-full rank-full"><div class="ru" id="rankUpBody" tabindex="-1" autofocus></div></dialog>
 <dialog id="dlgStreak" class="streak-full" aria-label="Série"><div class="sf" id="streakBody"></div></dialog>
 <dialog id="dlgChest" class="chest-full" aria-label="Coffre"><div class="ch" id="chestBody"></div></dialog>
