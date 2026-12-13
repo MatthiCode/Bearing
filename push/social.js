@@ -13,6 +13,12 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
 const int = (v, max = 1e9) => Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.floor(+v))) : 0;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 export const HANDLE = /^[a-z0-9_.]{3,20}$/;
+const HANDOFF_MS = 2 * 60e3;
+// Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
+async function netOf(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  return sha(ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
+}
 const MAX_BACKUP = 1800000;
 
 // Dates « locales » : on reprend la même astuce que les rappels (date dont les champs UTC sont l'heure de l'abonné).
@@ -77,25 +83,39 @@ export class Social {
     if (path === '/auth' && req.method === 'POST') {
       const b = await req.json().catch(() => ({}));
       if (!this.ids().length) return J({ error: 'google non configuré' }, 503);
+      // Le nombre à usage unique est obligatoire, et un jeton Google ne sert qu'une fois.
+      if (typeof b.nonce !== 'string' || b.nonce.length < 16 || b.nonce.length > 100) return J({ error: 'connexion refusée' }, 401);
+      const used = 'un:' + await sha(b.nonce);
+      if (await this.st.get(used)) return J({ error: 'connexion refusée' }, 401);
       let g;
       try { g = await verifyGoogle(b.id_token, { clientIds: this.ids(), nonce: b.nonce, fetcher: this.env.fetcher || fetch }); }
-      catch (e) { return J({ error: 'connexion refusée', why: e.message }, 401); }
+      catch { return J({ error: 'connexion refusée' }, 401); }
+      await this.st.put(used, { at: Date.now() });
       let id = await this.st.get('g:' + g.sub), u = await this.user(id), created = false;
       if (!u) {
         id = rand(9); created = true;
         u = { id, g: g.sub, handle: '', pub: cleanPub({}), tz: 'Europe/Paris', friends: [], reqIn: [], reqOut: [], news: [], inv: rand(6), created: Date.now() };
         await this.save(u); await this.st.put('g:' + g.sub, id);
       }
+      // Relais vers l'app (iPhone : page de retour ouverte hors de l'app). Seulement si l'app le demande, gardé 2 minutes,
+      // et remis uniquement à un appareil sur le même réseau : un lien de connexion fabriqué ailleurs ne rapporte rien.
+      if (b.handoff) {
+        await this.st.put('n:' + await sha(b.nonce), { uid: id, at: Date.now(), net: await netOf(req) });
+        return J({ handoff: true });
+      }
       const token = rand(32);
       await this.st.put('s:' + await sha(token), { uid: id, at: Date.now() });
-      if (b.nonce) await this.st.put('n:' + await sha(String(b.nonce)), { token, at: Date.now() });   // pour l'autre fenêtre (iPhone)
       return J({ token, created, me: this.me(u) });
     }
     if (path === '/auth/poll') {
       const n = url.searchParams.get('n') || '', k = 'n:' + await sha(n), v = n && await this.st.get(k);
-      if (!v || Date.now() - v.at > 15 * 60e3) return J({ pending: true });
+      if (!v) return J({ pending: true });
+      if (Date.now() - v.at > HANDOFF_MS) { await this.st.delete(k); return J({ pending: true }); }
+      if (v.net !== await netOf(req)) return J({ pending: true });     // autre réseau : jamais de session
       await this.st.delete(k);
-      return J({ token: v.token });
+      const token = rand(32);
+      await this.st.put('s:' + await sha(token), { uid: v.uid, at: Date.now() });
+      return J({ token });
     }
     if (path.startsWith('/p/')) {                                   // profil public, par pseudo
       const id = await this.st.get('h:' + decodeURIComponent(path.slice(3)).toLowerCase()), u = await this.user(id);
@@ -249,6 +269,13 @@ export class Social {
       await this.news(t, { k: 'pass', from: u.id });
       await this.save(t);
       await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} t’a dépassé`, body: `${now} xp cette semaine, contre ${theirs} pour toi. tu reprends ta place ?`, tag: 'bearing-pass-' + u.id });
+    }
+  }
+  // Ménage : relais de connexion et nombres déjà utilisés, au-delà d'une heure.
+  async sweep() {
+    for (const pre of ['n:', 'un:']) {
+      const all = await this.st.list({ prefix: pre, limit: 500 });
+      for (const [k, v] of all) if (!v || Date.now() - (v.at || 0) > 3600e3) await this.st.delete(k);
     }
   }
   // Le soir (20 h, heure de l'abonné) : une série entre amis va s'éteindre si tu ne coches rien.

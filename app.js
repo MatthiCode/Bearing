@@ -3604,18 +3604,20 @@ function authReturn() {
   const mine = st && st === pendingNonce();
   if (mine) localStorage.removeItem(NONCE_KEY);        // le relais (authPoll) n'a plus lieu d'être
   authing = true;
-  api('/auth', { id_token: tok, nonce: st }).then(({ s, j }) => {
+  // Connexion lancée ici : la session est pour cette page. Sinon (page ouverte hors de l'app, ou lien fabriqué par
+  // quelqu'un d'autre) : jamais de session ici ; le serveur la garde 2 min pour l'app, sur le même réseau seulement.
+  api('/auth', { id_token: tok, nonce: st, handoff: !mine }).then(({ s, j }) => {
     authing = false;
-    if (s !== 200 || !j.token) { whenReady(() => nope('connexion impossible')); return; }
-    if (mine) signedIn(j.token, j.me);
-    else whenReady(() => elsewhere(j));                   // page ouverte hors de l'app : l'app récupère la connexion d'elle-même
+    if (s !== 200) { whenReady(() => nope('connexion impossible')); return; }
+    if (mine && j.token) signedIn(j.token, j.me);
+    else if (j.handoff) whenReady(elsewhere);
   }).catch(() => { authing = false; whenReady(() => nope('serveur injoignable')); });
 }
-function elsewhere(j) {
+function elsewhere() {
   const d = $('#dlgAcct');
-  $('#acctBody').innerHTML = `${mzRow('happy', 'ac-mz')}<button class="primary" id="acHere">continuer ici</button>`;
+  $('#acctBody').innerHTML = `${mzRow('happy', 'ac-mz')}<button class="primary" id="acOk">ok</button>`;
   d.oncancel = null;
-  d.onclick = e => { if (e.target.closest('#acHere')) { d.close(); signedIn(j.token, j.me); } };
+  d.onclick = e => { if (e.target.closest('#acOk')) d.close(); };
   d.showModal(); mzShow(d.querySelector('.mz-row'), 'c’est bon ! retourne dans bearing.', 200);
 }
 async function authPoll() {
@@ -3985,8 +3987,7 @@ async function refreshFriend() {
     if (s === 200) { const f = FR && (FR.friends || []).find(x => x.id === j.id); fp.u = { ...j, cheered: f ? f.cheered : false }; }
     else fp.err = 'introuvable';
   } catch { if (!fp.u) fp.err = 'serveur injoignable'; }
-  renderFriend();
-  if (fp.code && fp.u && acct && fp.u.rel === 'none') addFromProfile();
+  renderFriend();                                         // un lien d'invitation n'ajoute personne sans un toucher sur « devenir amis »
 }
 function renderFriend() {
   const body = $('#friendBody'), u = fp && fp.u;

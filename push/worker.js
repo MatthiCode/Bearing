@@ -120,6 +120,7 @@ export class Hub {
   }
   // Toutes les 5 minutes : un rappel par créneau échu, et le récap du dimanche midi.
   async tick() {
+    try { await this.social.sweep(); } catch {}
     const all = await this.st.list({ prefix: 'sub:' });
     for (const [id, rec] of all) {
       try {
