@@ -4,6 +4,10 @@ main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
 
+# Identifiant client OAuth Google de l'app (public, pas un secret) : la connexion vérifie que le jeton lui est destiné.
+[vars]
+GOOGLE_CLIENT_ID = "43577623667-4pehcfnvj0hlrl1dcbc572nte18ujqqh.apps.googleusercontent.com"
+
 [triggers]
 crons = ["*/5 * * * *"]
 
