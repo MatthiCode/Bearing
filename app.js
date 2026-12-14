@@ -1487,7 +1487,7 @@ function setTab(name, fromHistory) {
   if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
-  if (name === 'tips') { ptPop = null; renderTips(); $('#tips').scrollTop = 0; requestAnimationFrame(scrollToNext); }
+  if (name === 'tips') { ptPop = null; ptQuiet = performance.now() + 500; renderTips(); $('#tips').scrollTop = 0; requestAnimationFrame(scrollToNext); }
   if (name === 'panel') $('#panel').scrollTop = 0;
   // Bouton « retour » d'Android : revient à l'écran principal au lieu de quitter l'app.
   if (!fromHistory) { if (prev === 'home') history.pushState({ tab: name }, ''); else if (name === 'home') history.back(); else history.replaceState({ tab: name }, ''); }
@@ -1619,12 +1619,6 @@ function stepLocked(id) {
   const n = nextStep(); return !!n && i > PATH.indexOf(n);
 }
 const ZIG = [0, -.72, -1, -.72, 0, .72, 1, .72];   // le chemin serpente (multiplié par l'amplitude, et inversé une rubrique sur deux)
-// Logo du quiz : une bulle de dialogue épaisse, un point d'interrogation (une coche une fois réussi) découpé dedans,
-// et deux reflets clairs en haut à gauche. Dessiné dans un ton foncé de la couleur de la rubrique.
-const quizLogo = ok => `<svg class="pt-ql" viewBox="0 0 48 48" aria-hidden="true">
-  <path class="ql-b" d="M15 6h18a10 10 0 0 1 10 10v9a10 10 0 0 1-10 10H23l-8.2 6.6c-1 .8-2.3 0-2.3-1.2V34.6A10 10 0 0 1 5 25v-9A10 10 0 0 1 15 6z"/>
-  ${ok ? '<path class="ql-q" d="M16.5 21.5l5 4.8 9.5-10"/>' : '<path class="ql-q" d="M19.6 16.4a4.6 4.6 0 1 1 6.6 4.1c-1.4.7-2.2 1.7-2.2 3.1v.4"/><circle class="ql-d" cx="24" cy="29.6" r="2.3"/>'}
-  <ellipse class="ql-h" cx="11.6" cy="14.2" rx="2" ry="3.4" transform="rotate(32 11.6 14.2)"/><ellipse class="ql-h" cx="16" cy="10.4" rx="1.4" ry="1.9" transform="rotate(60 16 10.4)"/></svg>`;
 const SPARK = '<span class="pt-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';   // étoiles qui scintillent autour
 let ptJust = null;              // étape qui vient d'être faite : elle « éclate » au retour sur le parcours
 // Au retour sur le parcours après une 1re lecture ou une 1re réussite de quiz : l'étape rebondit dans une gerbe de
@@ -1651,7 +1645,7 @@ function renderTips() {
     const x = k => (ZIG[k % ZIG.length] * side * 4.8).toFixed(2) + 'rem';
     const rows = r.tips.map((t, k) => {
       const read = !!S.read[t.id], isNext = nx && nx.id === t.id, locked = stepLocked(t.id);
-      const icon = read ? 'Check' : locked ? 'Lock' : 'Star';
+      const icon = nodeIco(r, k);
       return `<div class="pt-row" style="--x:${x(k)};--sd:${(k * .45).toFixed(2)}s">
         ${isNext ? `<span class="pt-start">commencer</span>${SPARK}` : ''}
         <button class="pt-node ${read ? 'read' : ''} ${isNext ? 'next' : ''} ${locked ? 'locked' : ''}" data-node="${t.id}" aria-label="${esc(t.t)}${read ? ', lue' : locked ? ', verrouillée' : ''}">${ico(icon)}</button>
@@ -1661,16 +1655,16 @@ function renderTips() {
     const qid = 'quiz:' + r.id, qNext = nx && nx.id === qid, qLocked = stepLocked(qid);
     const quiz = r.quiz ? `<div class="pt-row pt-row-quiz" style="--x:${x(r.tips.length)};--sd:${(r.tips.length * .45).toFixed(2)}s">
         ${qNext ? `<span class="pt-start">quiz</span>${SPARK}` : ''}
-        <button class="pt-node pt-quiz ${qOk ? 'read' : ''} ${qNext ? 'next' : ''} ${qLocked ? 'locked' : ''}" data-node="${qid}" aria-label="Quiz ${esc(r.name)}${qOk ? ', réussi' : qLocked ? ', verrouillé' : ''}">${quizLogo(qOk)}</button>
+        <button class="pt-node pt-quiz ${qOk ? 'read' : ''} ${qNext ? 'next' : ''} ${qLocked ? 'locked' : ''}" data-node="${qid}" aria-label="Quiz ${esc(r.name)}${qOk ? ', réussi' : qLocked ? ', verrouillé' : ''}">${ico('HelpCircle')}</button>
         ${ptPop === qid ? quizPopHTML(r, qOk, qLocked) : ''}</div>` : '';
     const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
     const chest = `<div class="pt-row" style="--x:${x(r.tips.length + 1)}">
       ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>
       ${ptPop === key ? chestPopHTML(r, opened, all - n, qOk) : ''}</div>`;
-    return `<section class="pt-unit-wrap" style="--c:${rubColor(r)}">
-      <header class="pt-unit ${full ? 'full' : ''}">
-        <div class="pt-unit-txt"><small>rubrique ${u + 1}</small><b>${esc(r.name)}</b></div>
-      </header>
+    // Une rubrique encore fermée (sa 1re étape est verrouillée) : tout son chemin est grisé, mascotte comprise.
+    const shut = stepLocked(r.tips[0] ? r.tips[0].id : 'quiz:' + r.id);
+    return `<section class="pt-unit-wrap ${shut ? 'shut' : ''}" data-unit="${u}" style="--c:${rubColor(r)}">
+      ${u ? `<div class="pt-div"><span>${esc(r.name)}</span></div>` : ''}
       <div class="pt-path">
         <div class="pt-mz ${side > 0 ? 'right' : 'left'}" aria-hidden="true">${mascotSvg(u % 3 === 1 ? 'wink' : 'happy')}</div>
         ${rows}${quiz}${chest}
@@ -1679,10 +1673,59 @@ function renderTips() {
   }).join('');
   body.innerHTML = `
     <header class="top pt-top"><h1 class="word"><span>rubriques</span></h1>
-      <span class="pt-counts"><span class="pt-count" aria-label="${lus} fiches lues sur ${total}">${ico('Lightbulb')}<span><b>${lus}</b>/${total}</span></span>
-      <span class="pt-count pt-count-q" aria-label="${quizOk} quiz réussis sur ${T.RUBRIQUES.length}"><i>?</i><span><b>${quizOk}</b>/${T.RUBRIQUES.length}</span></span></span></header>
-    <div class="pt">${units}</div>
-    <p class="pt-end">${!nx ? 'tu as tout lu et réussi tous les quiz. bravo !' : 'de nouvelles fiches arrivent avec les mises à jour.'}</p>`;
+      <span class="pt-counts"><span class="pt-count" aria-label="${lus} fiches lues sur ${total}">${ico('Rubrique')}<span><b>${lus}</b>/${total}</span></span>
+      <span class="pt-count pt-count-q" aria-label="${quizOk} quiz réussis sur ${T.RUBRIQUES.length}">${ico('HelpCircle')}<span><b>${quizOk}</b>/${T.RUBRIQUES.length}</span></span></span></header>
+    <div class="pt"><div class="pt-head" aria-live="polite">${unitHead(ptCur)}</div>${units}</div>
+    <p class="pt-end">${!nx ? 'tu as tout lu et réussi tous les quiz. bravo !' : 'de nouvelles fiches arrivent avec les mises à jour.'}</p>
+    <button class="pt-jump" id="ptJump" aria-label="Revenir à l’étape à faire" hidden>${ico('ArrowDown')}</button>`;
+  ptCur = -1; ptScroll();
+}
+// La grande bannière, unique, collée en haut : elle montre la rubrique qu'on parcourt.
+function unitHead(u) {
+  const r = T.RUBRIQUES[Math.max(0, u)]; if (!r) return '';
+  return `<header class="pt-unit" style="--c:${rubColor(r)}"><div class="pt-unit-txt"><small>rubrique ${T.RUBRIQUES.indexOf(r) + 1}</small><b>${esc(r.name)}</b></div></header>`;
+}
+// Les icônes des fiches (Papicons) : la 1re porte le symbole de la rubrique, les suivantes alternent.
+const NODE_ICO = ['Star', 'Bookmark', 'Lightbulb', 'Star', 'Pen', 'Sparkles'];
+const nodeIco = (r, k) => k ? NODE_ICO[(k - 1) % NODE_ICO.length] : (r.ico || 'Star');
+/* Changement de rubrique en défilant : quand le séparateur de la rubrique suivante (son nom entre deux traits) passe
+   sous la bannière, la bannière prend d'un coup sa couleur et son nom, avec un petit rebond, un tic de vibration et
+   une gerbe d'étincelles. En remontant, elle reprend la rubrique d'avant. La flèche en bas à droite ramène à l'étape
+   à faire quand elle est sortie de l'écran (vers le bas ou vers le haut selon où elle est). */
+let ptCur = -1, ptRaf = 0, ptQuiet = 0;   // ptQuiet : pas d'effet tant qu'on n'a pas défilé soi-même (ouverture de l'onglet)
+function ptScroll() {
+  ptRaf = 0;
+  const head = $('#tipsBody .pt-head'); if (!head) return;
+  const hr = head.getBoundingClientRect(), line = hr.bottom;
+  head.classList.toggle('stuck', head.parentElement.getBoundingClientRect().top < hr.top - 1);
+  let u = 0;
+  document.querySelectorAll('#tipsBody .pt-unit-wrap').forEach(w => { const d = w.querySelector('.pt-div'); if (d && d.getBoundingClientRect().top + d.offsetHeight / 2 < line) u = +w.dataset.unit; });
+  if (u !== ptCur) {
+    const first = ptCur < 0; ptCur = u;
+    head.innerHTML = unitHead(u);
+    if (!first && tab === 'tips' && performance.now() > ptQuiet) {
+      const b = head.firstElementChild;
+      if (!calm.matches) b.classList.add('swap');
+      burst(b, { color: rubColor(T.RUBRIQUES[u]), n: 10, dist: 3.4, stars: .4 }); haptic('tick');
+    }
+  }
+  const jump = $('#ptJump'), nx = $('#tipsBody .pt-node.next');
+  if (!jump) return;
+  if (!nx) { jump.hidden = true; return; }
+  const r = nx.getBoundingClientRect(), pg = $('#tips'), top = pg.getBoundingClientRect().top;
+  const above = r.bottom < line, below = r.top > top + pg.clientHeight - 6 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  jump.hidden = !(above || below);
+  if (!jump.hidden) {
+    const dir = above ? 'up' : 'down';
+    if (jump.dataset.dir !== dir) { jump.dataset.dir = dir; jump.innerHTML = ico(above ? 'ArrowUp' : 'ArrowDown'); }
+    jump.style.setProperty('--c', getComputedStyle(nx).getPropertyValue('--c'));
+  }
+}
+function ptJumpGo() {
+  const nx = $('#tipsBody .pt-node.next'); if (!nx) return;
+  haptic('light'); sfx('tab');
+  const pg = $('#tips'), r = nx.getBoundingClientRect();
+  pg.scrollTo({ top: pg.scrollTop + r.top - pg.getBoundingClientRect().top - pg.clientHeight * .45, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 // La bulle d'une fiche, sous son bouton.
 function popHTML(t, r, read, locked) {
@@ -1911,12 +1954,14 @@ function tryTip() {
 function bindTips() {
   $('#tipsBody').addEventListener('click', e => {
     const tip = e.target.closest('[data-tip]'), node = e.target.closest('[data-node]'), chest = e.target.closest('[data-chest]'), qb = e.target.closest('[data-quiz]');
-    if (tip) openTip(tip.dataset.tip);
+    if (e.target.closest('#ptJump')) ptJumpGo();
+    else if (tip) openTip(tip.dataset.tip);
     else if (qb) openQuiz(qb.dataset.quiz);
     else if (node) tapNode(node.dataset.node);
     else if (chest) tapRubChest(chest.dataset.chest);
     else if (!e.target.closest('.pt-pop')) closePtPop();
   });
+  $('#tips').addEventListener('scroll', () => { if (!ptRaf) ptRaf = requestAnimationFrame(ptScroll); }, { passive: true });
   $('#tipBody').addEventListener('click', e => {
     const nx = e.target.closest('#tipNext');
     if (nx) openTip(nx.dataset.next);                     // data-next (pas data-tip) : rien d'autre ne l'intercepte
@@ -3482,7 +3527,7 @@ function tutoReviewSlides(install, ios) {
     `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
      <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
      <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${DIST.length} distinctions</li></ul>`,
-    `<div class="tuto-art">${ico('Lightbulb')}</div><h2>les rubriques</h2>
+    `<div class="tuto-art">${ico('Rubrique')}</div><h2>les rubriques</h2>
      <p>un parcours de fiches de conseils de productivité qui se lisent en deux minutes, un quiz à la fin de chaque rubrique, et des idées de tâches à essayer en un appui.</p>`,
     notif,
     `<div class="tuto-art on">${ico('Sparkles')}</div><h2>à toi de jouer</h2>
@@ -4841,7 +4886,7 @@ function recapSlideHTML(k, d) {
       <p class="rc-k">et aussi</p>
       <div class="rc-grid">
         ${d.xp ? `<div>${ico('Star')}${num(d.xp)}<span>xp récoltée</span></div>` : ''}
-        ${d.read ? `<div>${ico('Lightbulb')}${num(d.read)}<span>${plural(d.read, 'fiche lue', 'fiches lues')}</span></div>` : ''}
+        ${d.read ? `<div>${ico('Rubrique')}${num(d.read)}<span>${plural(d.read, 'fiche lue', 'fiches lues')}</span></div>` : ''}
         ${d.ach ? `<div>${ico('Crown')}${num(d.ach)}<span>${plural(d.ach, 'niveau de distinction', 'niveaux de distinction')}</span></div>` : ''}
         ${d.frz ? `<div>${ico('Snow')}${num(d.frz)}<span>${plural(d.frz, 'gel utilisé', 'gels utilisés')}</span></div>` : ''}
       </div>`;

@@ -482,11 +482,16 @@ small { color: var(--muted); }
 .pt-count svg { width: 1.15rem; height: 1.15rem; color: #f2b928; }
 .pt-count b { color: var(--text); font-weight: 700; }
 .pt-counts { display: flex; align-items: center; gap: .9rem; }
-.pt-count-q i { width: 1.15rem; height: 1.15rem; border-radius: 50%; display: grid; place-items: center; background: #5b8cff; color: #fff; font-style: normal; font-size: .75rem; font-weight: 800; }
+.pt-count-q svg { color: #5b8cff; }
 .pt { margin-top: 1.6rem; }
 .pt-unit-wrap { --lip: color-mix(in srgb, var(--c) 62%, #000); }
-/* La bannière de la rubrique : collée en haut tant qu'on parcourt ses fiches */
-.pt-unit { position: sticky; top: max(env(safe-area-inset-top), .6rem); z-index: 6; display: flex; align-items: center; gap: 1rem; overflow: hidden;
+.pt-unit-wrap + .pt-unit-wrap { margin-top: .6rem; }
+/* La bannière, unique, collée en haut du parcours : elle prend la couleur et le nom de la rubrique qu'on parcourt.
+   Un fond dégradé derrière elle masque le chemin qui défile au-dessus. */
+.pt-head { position: sticky; top: 0; z-index: 9; padding: max(env(safe-area-inset-top), .6rem) 0 .5rem; margin-top: calc(-1 * max(env(safe-area-inset-top), .6rem)); }
+.pt-head::before { content: ""; position: absolute; z-index: -1; inset: 0 -1.5rem; pointer-events: none; background: linear-gradient(var(--bg) 82%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+.pt-head.stuck::before { top: -5rem; }   /* collée : le fond monte aussi jusqu'au bord de l'écran */
+.pt-unit { --lip: color-mix(in srgb, var(--c) 62%, #000); position: relative; display: flex; align-items: center; gap: 1rem; overflow: hidden;
   padding: 1rem 1rem 1rem 1.2rem; border-radius: 1.3rem; color: #fff;
   background: linear-gradient(135deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 42%, color-mix(in srgb, var(--c) 86%, #000) 100%);
   box-shadow: 0 .3rem 0 var(--lip), 0 .6rem 1.4rem rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
@@ -496,6 +501,26 @@ small { color: var(--muted); }
 .pt-unit-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .pt-unit small { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
 .pt-unit b { font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+/* Changement de rubrique : la bannière bascule d'un coup, avec un petit rebond et une brillance */
+.pt-unit.swap { animation: pt-swap .42s cubic-bezier(.2, 1.5, .4, 1); }
+.pt-unit.swap::after { animation: pt-swipe .6s ease-out; }
+@keyframes pt-swap { 0% { transform: scale(.96, .9); } 55% { transform: scale(1.02, 1.04); } 100% { transform: none; } }
+@keyframes pt-swipe { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
+/* Séparateur entre deux rubriques : leur nom entre deux traits */
+.pt-div { display: flex; align-items: center; gap: .8rem; margin: .2rem 0 -.4rem; color: var(--muted); font-size: .95rem; font-weight: 600; }
+.pt-div::before, .pt-div::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.pt-div span { max-width: 70%; text-align: center; }
+/* Rubrique encore fermée : sa mascotte reste dans l'ombre */
+.pt-unit-wrap.shut .pt-mz { filter: grayscale(1) brightness(.45); }
+.pt-unit-wrap.shut .pt-mz .mz-svg { animation: none; }
+/* Flèche flottante : ramène à l'étape à faire quand elle est hors de l'écran */
+.pt-jump { position: fixed; z-index: 30; right: max(1rem, calc(50% - 16rem)); bottom: calc(max(.5rem, env(safe-area-inset-bottom) - .7rem) + 4.6rem);
+  width: 3.1rem; height: 3.1rem; border-radius: 1rem; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--c, var(--text)); box-shadow: 0 .25rem 0 var(--line), 0 .5rem 1.2rem rgba(0, 0, 0, .5); animation: pt-jump-in .3s var(--ease); -webkit-tap-highlight-color: transparent; }
+.pt-jump[hidden] { display: none; }
+.pt-jump svg { width: 1.5rem; height: 1.5rem; }
+.pt-jump:active { transform: translateY(.25rem); box-shadow: 0 0 0 var(--line); }
+@keyframes pt-jump-in { from { opacity: 0; transform: scale(.6); } }
 /* Le chemin : une ligne par fiche, le bouton décalé à gauche ou à droite (--x) */
 .pt-path { position: relative; padding: 2.4rem 0 2.8rem; }
 .pt-row { position: relative; display: flex; justify-content: center; align-items: center; height: 7rem; }
@@ -518,7 +543,8 @@ small { color: var(--muted); }
 .pt-node:active, .pt-chest:active { transform: translateY(.5rem); box-shadow: 0 0 0 var(--lip) !important; }
 .pt-node.locked { --qf: #3a3a41; --qi: #25252a; background: radial-gradient(70% 55% at 28% 22%, rgba(255, 255, 255, .06), transparent 70%), var(--qf); box-shadow: 0 .5rem 0 #17171a; }
 .pt-node.locked::after { opacity: .35; }
-.pt-node.locked svg { width: 1.6rem; height: 1.6rem; }
+.pt-node.locked svg { width: 1.8rem; height: 1.8rem; }
+.pt-node.pt-quiz svg { width: 2.6rem; height: 2.6rem; }
 .pt-node.locked::before, .pt-chest.locked::before, .pt-chest.opened::before { display: none; }
 /* Juste fait : il rebondit */
 .pt-node.just { animation: pt-just .7s cubic-bezier(.2, 1.6, .4, 1); }
@@ -528,12 +554,6 @@ small { color: var(--muted); }
 .pt-node.pt-quiz { width: 5.7rem; height: 4.8rem; box-shadow: 0 .6rem 0 var(--lip); }
 .pt-node.pt-quiz.locked { box-shadow: 0 .6rem 0 #17171a; }
 .pt-node.pt-quiz:active { transform: translateY(.6rem); }
-.pt-node.pt-quiz svg.pt-ql { width: 2.85rem; height: 2.85rem; }
-.pt-ql .ql-b { fill: currentColor; }
-.pt-ql .ql-q { fill: none; stroke: var(--qf); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.pt-ql .ql-d { fill: var(--qf); }
-.pt-ql .ql-h { fill: rgba(255, 255, 255, .32); }
-.pt-node.locked .ql-h { fill: rgba(255, 255, 255, .06); }
 .pt-row-quiz .pt-start { bottom: calc(50% + 3.1rem); }
 /* La fiche à lire : « commencer » qui flotte au-dessus, et des étoiles autour */
 .pt-node.next::before { animation-duration: 2.4s; animation-delay: 0s; }
@@ -590,7 +610,7 @@ small { color: var(--muted); }
 .pb i.st { width: calc(var(--s) * 1.7); height: calc(var(--s) * 1.7); margin: calc(var(--s) * -.85); border-radius: 0; background: #fff; box-shadow: none; filter: drop-shadow(0 0 .3rem var(--pc));
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
 @keyframes pb-fly { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(.15) rotate(180deg); } }
-@media (prefers-reduced-motion: reduce) { .pt-start, .pt-chest.ready, .pt-mz .mz-svg, .pt-mz .mz-tufts, .pt-pop.in, .pt-node::before, .pt-chest::before, .pt-unit::after, .pt-spark i, .pt-node.just { animation: none; } .pt-spark { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pt-start, .pt-chest.ready, .pt-mz .mz-svg, .pt-mz .mz-tufts, .pt-pop.in, .pt-node::before, .pt-chest::before, .pt-unit::after, .pt-spark i, .pt-node.just, .pt-jump { animation: none; } .pt-spark { display: none; } }
 
 /* ---------- Quiz d'une rubrique (plein écran) ---------- */
 dialog.quiz-full { color: var(--text); }
