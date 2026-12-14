@@ -2139,6 +2139,29 @@ function reachGoals(n) {
   if (got.length) { save(); renderCoins(); renderChest(); }
   return got;
 }
+// Flamme de la série : trois langues (extérieure, milieu, cœur) qui ondulent chacune à son rythme, et deux flammèches qui s'échappent.
+const FIRE = (() => {
+  const OUT = 'M50 114C27 114 14 98 15 78c1-18 12-28 16-42 2 10 6 15 11 17-2-15 2-33 14-49 2 16 10 27 19 39 8 11 12 23 11 37-1 19-14 34-36 34z';
+  const MID = 'M50 112c-15 0-24-11-23-25 1-13 9-20 12-30 3 7 6 10 9 11-1-11 3-22 10-32 2 12 8 20 13 28 5 8 5 16 4 24-2 14-11 24-25 24z';
+  const CORE = 'M50 111c-9 0-14-7-14-15 0-9 6-14 9-21 2 6 5 8 7 9 0-6 2-11 5-15 3 8 7 14 7 24 0 11-6 18-14 18z';
+  const TIP = 'M0 0c2 4 4 7 4 10a4 4 0 0 1-8 0c0-3 2-6 4-10z';
+  const st = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
+  return {
+    base: `<svg class="fx" viewBox="0 0 100 120" aria-hidden="true"><path d="${OUT}"/></svg>`,
+    fire: `<svg class="fx" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
+      <defs>
+        <radialGradient id="sfgO" cx="50%" cy="88%" r="85%">${st(0, 'var(--accent)')}${st(.55, 'color-mix(in srgb, var(--accent) 88%, #000)')}${st(1, 'color-mix(in srgb, var(--accent) 58%, #000)')}</radialGradient>
+        <radialGradient id="sfgM" cx="50%" cy="90%" r="80%">${st(0, 'color-mix(in srgb, var(--accent) 35%, #fff)')}${st(1, 'var(--accent)')}</radialGradient>
+        <radialGradient id="sfgC" cx="50%" cy="85%" r="75%">${st(0, '#fff')}${st(1, 'color-mix(in srgb, var(--accent) 30%, #fff)')}</radialGradient>
+      </defs>
+      <g class="fx-tip t1"><path transform="translate(60 26)" d="${TIP}" fill="url(#sfgO)"/></g>
+      <g class="fx-tip t2"><path transform="translate(38 40) scale(.8)" d="${TIP}" fill="url(#sfgO)"/></g>
+      <path class="fx-o" d="${OUT}" fill="url(#sfgO)"/>
+      <path class="fx-m" d="${MID}" fill="url(#sfgM)"/>
+      <path class="fx-c" d="${CORE}" fill="url(#sfgC)"/>
+    </svg>`,
+  };
+})();
 let streakT, sf = null;
 function showStreakUp(prev, n) {
   const got = reachGoals(n), milestone = R.MILESTONES.includes(n) || got.length;
@@ -2157,7 +2180,7 @@ function showStreakUp(prev, n) {
   body.innerHTML = `
     <div class="sf-top" role="button" aria-label="Glisse vers le haut pour allumer ta série">
       <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
-        <span class="sf-base">${ico('Flame')}</span><span class="sf-fill">${ico('Flame')}</span><span class="sf-inner">${ico('Flame')}</span><i class="sf-core"></i>
+        <span class="sf-base">${FIRE.base}</span><i class="sf-core"></i><span class="sf-fill">${FIRE.fire}</span>
         <i class="sf-ring"></i><i class="sf-ring two"></i>
         <span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
       </div>
