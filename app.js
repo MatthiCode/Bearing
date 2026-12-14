@@ -3862,18 +3862,15 @@ const SHOP_ART = (() => {
   const star = (x, y, r, o = 1) => `<path d="M${x} ${y - r}l${r * .28} ${r * .72} ${r * .72} ${r * .28}-${r * .72} ${r * .28}-${r * .28} ${r * .72}-${r * .28}-${r * .72}-${r * .72}-${r * .28} ${r * .72}-${r * .28}z" fill="#fff" opacity="${o}"/>`;
 
   // Boost : une fiole d'énergie, liquide doré qui pétille, un éclair dessus.
-  const boost = svg(`${shadow(16)}
-    <rect x="26.5" y="3.5" width="11" height="6" rx="2" fill="url(#bxK)"/>
-    <path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z" fill="#ffffff" opacity=".1"/>
-    <clipPath id="bxC"><path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z"/></clipPath>
-    <g clip-path="url(#bxC)"><path d="M10 31c5-3 9 2 14-1s9-2 13 0 8 3 17-1v30H10z" fill="url(#bxL)"/>
-      <path d="M10 31c5-3 9 2 14-1s9-2 13 0 8 3 17-1" fill="none" stroke="#fff3c4" stroke-width="1.4" opacity=".8"/>
-      <circle cx="24" cy="44" r="1.6" fill="#fff" opacity=".55"/><circle cx="40" cy="40" r="1.1" fill="#fff" opacity=".55"/><circle cx="36" cy="47" r=".9" fill="#fff" opacity=".5"/></g>
-    <path d="M27.5 9h9v8.5c7.6 2.1 13 9 13 17.2C49.5 44.8 41.7 52 32 52s-17.5-7.2-17.5-17.3c0-8.2 5.4-15.1 13-17.2z" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/>
-    <path d="M20 31c1-4 3.5-7 7-8.5" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M34.5 29 26 41h6l-2 9 9-12.5h-6z" fill="#fff" stroke="#b35f00" stroke-width="1.3" stroke-linejoin="round"/>
-    ${star(51, 12, 3.2)}${star(13, 20, 2, .75)}`,
-    `${lin('bxL', ['#ffd75e', '#ff9d0a', '#e86a00'])}${lin('bxK', ['#d9a06a', '#8a5426'])}`);
+  // Boost d'xp : l'icône xp en grand, remplie d'un dégradé doré-orangé, avec un reflet clair en haut et des étoiles.
+  const XPA = self.ICONS.Xp;
+  const boost = svg(`${shadow(17)}
+    <circle cx="32" cy="31" r="27" fill="url(#bxA)"/>
+    <g transform="translate(6 5) scale(2.1667)"><g fill="url(#bxL)">${XPA}</g></g>
+    <clipPath id="bxC"><g transform="translate(6 5) scale(2.1667)">${XPA}</g></clipPath>
+    <rect x="0" y="0" width="64" height="25" fill="#fff" opacity=".22" clip-path="url(#bxC)"/>
+    ${star(52, 10, 3.2)}${star(11, 16, 2, .75)}`,
+    `${lin('bxL', ['#ffe27a', '#ffa41f', '#e86a00'])}<radialGradient id="bxA"><stop offset=".3" stop-color="#ffb43d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb43d" stop-opacity="0"/></radialGradient>`);
 
   // Coffres : l'icône de la rareté (rare, épique, légendaire) en grand, remplie d'un dégradé à sa couleur, avec un
   // reflet clair en haut ; un halo et des étoiles pour l'épique et le légendaire.
