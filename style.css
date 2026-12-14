@@ -433,14 +433,13 @@ small { color: var(--muted); }
 .tabbar.dragging .tab.on:not(.hov) { color: #8a8a90; }
 .tab.hov { color: var(--accent); }
 .tab {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
-  min-width: 4.3rem; padding: .55rem .7rem .45rem; border-radius: 999px; color: #8a8a90; font-size: .62rem; letter-spacing: .01em;
+  display: flex; align-items: center; justify-content: center;
+  min-width: 3.9rem; padding: .8rem .9rem; border-radius: 999px; color: #8a8a90;
   transition: color .25s var(--ease), transform .2s var(--ease);
 }
-.tab > svg, .tab-ico > svg { width: 1.3rem; height: 1.3rem; }
+.tab > svg, .tab-ico > svg { width: 1.5rem; height: 1.5rem; }
 .tab > [data-ico] { display: block; line-height: 0; }
-.tab > [data-ico] svg { width: 1.3rem; height: 1.3rem; }
-.tab span { line-height: 1; font-weight: 500; }
+.tab > [data-ico] svg { width: 1.5rem; height: 1.5rem; }
 .tab:hover, .tab.on { color: var(--accent); }
 .tab:active { transform: scale(.92); }
 .tabbar.dragging .tab:active { transform: none; }
