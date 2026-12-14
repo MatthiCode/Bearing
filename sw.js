@@ -2,11 +2,11 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v129';
+const VERSION = 'bearing-v130';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   ...['ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold'].map(w => `fonts/CollabSans-${w}.woff2`)];
 
 self.addEventListener('install', e => {
