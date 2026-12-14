@@ -3861,7 +3861,6 @@ const SHOP_ART = (() => {
   const shadow = (rx = 22) => `<ellipse cx="32" cy="58" rx="${rx}" ry="3.6" fill="#000" opacity=".5"/>`;
   const star = (x, y, r, o = 1) => `<path d="M${x} ${y - r}l${r * .28} ${r * .72} ${r * .72} ${r * .28}-${r * .72} ${r * .28}-${r * .28} ${r * .72}-${r * .28}-${r * .72}-${r * .72}-${r * .28} ${r * .72}-${r * .28}z" fill="#fff" opacity="${o}"/>`;
 
-  // Boost : une fiole d'énergie, liquide doré qui pétille, un éclair dessus.
   // Boost d'xp : l'icône xp en grand, remplie d'un dégradé doré-orangé, avec un reflet clair en haut et des étoiles.
   const XPA = self.ICONS.Xp;
   const boost = svg(`${shadow(17)}
