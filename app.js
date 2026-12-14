@@ -2120,7 +2120,7 @@ function weekRow(anim) {
   const td = today(), mon = addDays(td, -((parse(td).getDay() + 6) % 7));
   return `<div class="wk">${DAY_L.map((l, i) => {
     const ds = addDays(mon, i), st = ds > td ? 'next' : S.log[ds] > 0 ? 'done' : S.frozen[ds] ? 'frz' : 'miss';
-    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}" style="--i:${i}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}${anim && ds === td ? `<em class="wk-coin">${ico('Coin')}</em>` : ''}</i></div>`;
+    return `<div class="wk-d ${st}${ds === td ? ' today' : ''}${anim && ds === td ? ' pop' : ''}" style="--i:${i}"><span>${l}</span><i>${st === 'done' ? ico('Check') : st === 'frz' ? ico('Snow') : ''}${anim && ds === td ? `<em class="wk-coin" aria-hidden="true"><span class="wk-c"><b class="f">${ico('Flame')}</b>${'<u></u>'.repeat(7)}<b class="k">${ico('Check')}</b></span></em>` : ''}</i></div>`;
   }).join('')}</div>`;
 }
 const nextGoal = n => GOALS.find(g => g.n > n);
@@ -2144,10 +2144,9 @@ function showStreakUp(prev, n) {
   const got = reachGoals(n), milestone = R.MILESTONES.includes(n) || got.length;
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'la flamme est allumée. reviens demain pour la faire grandir.' : 'une journée de plus. la flamme tient bon.';
-  const ng = nextGoal(n);
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
-    : ng ? `<div class="sf-goal">${ico('Flame')}<span><b>prochain palier : ${ng.n} jours</b><small>encore ${ng.n - n} ${plural(ng.n - n, 'jour', 'jours')} · +${coinTxt(ng.c)}</small></span></div>` : '';
+    : '';
   // Particules : étincelles à l'embrasement, braises qui montent ensuite, confettis pour un palier.
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sparks = Array.from({ length: 18 }, (_, i) => `<i class="${i % 3 ? '' : 'star'}" style="--a:${(i * 20 + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(5, 9.5).toFixed(1)}rem;--s:${rnd(.25, .6).toFixed(2)}rem;--t:${rnd(0, .12).toFixed(2)}s"></i>`).join('');
@@ -2222,9 +2221,15 @@ function sfLight() {
         if (!sf) return;
         body.classList.add('go');
         sfHx(fast ? 0 : 450, 'heavy');                     // le nombre bascule et rebondit
-        sfHx(fast ? 0 : 780, 'success');                   // aujourd'hui se coche
-        sfHx(fast ? 0 : 1150, sf.milestone ? 'party' : 'success');   // confettis
-        mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1500);   // Nord sort de son nuage et parle
+        if (!fast) {                                       // la pastille tombe en tournoyant, se pose, saute et se retourne sur la coche
+          setTimeout(() => { if (sf) sfx('later'); }, 280);
+          [520, 680, 840, 1000].forEach((d, k) => sfHx(d, [4 + k * 3]));
+          setTimeout(() => { if (sf) sfx('knock', 2); }, 1060);
+          sfHx(1060, 'heavy');
+          sfHx(1480, [10]);
+        }
+        sfHx(fast ? 0 : 1520, sf.milestone ? 'party' : 'success');   // aujourd'hui est coché, confettis
+        mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1750);   // Nord sort de son nuage et parle
         setTimeout(() => { if (sf && sf.got.length) sfx('harvest'); }, 500);
       }, fast ? 0 : 450);
     }, fast ? 0 : 750);

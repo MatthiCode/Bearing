@@ -801,28 +801,48 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .wk-d.next i { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .wk-d.pop i { background: var(--surface-2); }
 .wk-d.pop i svg { opacity: 0; }
-.go .wk-d.pop i { background: var(--accent); transition: background 0s 1.15s; animation: wk-pop .55s cubic-bezier(.2, 1.8, .4, 1) 1.15s both; }
-.wk-coin { position: absolute; inset: -.1rem; border-radius: 50%; display: grid; place-items: center; opacity: 0; pointer-events: none;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 45%, #fff), var(--accent) 60%, color-mix(in srgb, var(--accent) 65%, #000));
-  color: color-mix(in srgb, var(--accent) 55%, #000); box-shadow: inset 0 -.15rem 0 color-mix(in srgb, var(--accent) 60%, #000); }
-.wk-d i .wk-coin svg { width: 1.35rem; height: 1.35rem; opacity: 1; }
-.go .wk-coin { animation: wk-coin 1.25s cubic-bezier(.3, .6, .4, 1) .3s both; }
-@keyframes wk-coin {
-  0% { opacity: 0; transform: translateY(-4.5rem) scale(.8); }
-  10% { opacity: 1; }
-  38% { opacity: 1; transform: translateY(0) scale(1.2, .8); }
-  50% { transform: translateY(-.7rem) scale(.92, 1.1); }
-  62% { transform: translateY(0) scale(1.06, .95); }
-  72% { opacity: 1; transform: rotateY(0) scale(1); }
-  100% { opacity: 0; transform: rotateY(90deg) scale(1.1); }
+.go .wk-d.pop i { background: var(--accent); transition: background 0s 1.5s; }
+/* Pastille 3D : deux faces (flamme, coche) et une tranche faite de disques empilés */
+.wk-coin { position: absolute; inset: -.1rem; z-index: 1; opacity: 0; pointer-events: none; }
+.wk-c { position: absolute; inset: 0; transform-style: preserve-3d; }
+.wk-c > * { position: absolute; inset: 0; border-radius: 50%; }
+.wk-c u { background: color-mix(in srgb, var(--accent) 58%, #000); }
+.wk-c u:nth-of-type(1) { transform: translateZ(-3px); } .wk-c u:nth-of-type(2) { transform: translateZ(-2px); }
+.wk-c u:nth-of-type(3) { transform: translateZ(-1px); } .wk-c u:nth-of-type(4) { transform: translateZ(0); background: color-mix(in srgb, var(--accent) 70%, #000); }
+.wk-c u:nth-of-type(5) { transform: translateZ(1px); } .wk-c u:nth-of-type(6) { transform: translateZ(2px); }
+.wk-c u:nth-of-type(7) { transform: translateZ(3px); }
+.wk-c b { display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.wk-c b.f { transform: translateZ(3.5px); color: color-mix(in srgb, var(--accent) 45%, #000);
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--accent) 35%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 75%, #000));
+  box-shadow: inset 0 0 0 .14rem color-mix(in srgb, var(--accent) 60%, #fff), inset 0 -.2rem .3rem color-mix(in srgb, var(--accent) 55%, #000); }
+.wk-c b.k { transform: rotateY(180deg) translateZ(3.5px); background: var(--accent); color: var(--on-accent); }
+.wk-d i .wk-c b.f svg { width: 1.25rem; height: 1.25rem; opacity: 1; }
+.wk-d i .wk-c b.k svg { width: 1rem; height: 1rem; opacity: 1; }
+/* La chute (position, écrasement) et la rotation 3D sont sur deux éléments : une opacité animée aplatirait la 3D. */
+.go .wk-coin { animation: wk-drop 1.3s linear .25s both; }
+.go .wk-c { animation: wk-spin 1.3s linear .25s both; }
+@keyframes wk-drop {
+  0%   { opacity: 0; transform: translateY(-11rem) scale(2.8, 2.8); animation-timing-function: cubic-bezier(.45, 0, .85, .55); }
+  6%   { opacity: 1; }
+  62%  { opacity: 1; transform: translateY(0) scale(1.28, .74); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  78%  { transform: translateY(-1.5rem) scale(1.04, 1.04); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  92%  { transform: translateY(0) scale(1.14, .86); animation-timing-function: ease-out; }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
 }
-/* La semaine se dévoile jour après jour, puis aujourd'hui se coche avec une onde */
+@keyframes wk-spin {
+  0%   { transform: perspective(500px) rotateX(28deg) rotateY(0deg); animation-timing-function: cubic-bezier(.45, 0, .85, .55); }
+  62%  { transform: perspective(500px) rotateX(0deg) rotateY(1440deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  78%  { transform: perspective(500px) rotateX(-12deg) rotateY(1530deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  92%  { transform: perspective(500px) rotateX(0deg) rotateY(1620deg); animation-timing-function: ease-out; }
+  100% { transform: perspective(500px) rotateX(0deg) rotateY(1620deg); }
+}
+/* La semaine se dévoile jour après jour, puis aujourd'hui reçoit sa pastille avec une onde */
 .sf.show .wk-d { animation: wk-in .45s cubic-bezier(.2, 1.6, .4, 1) calc(.2s + var(--i) * .06s) both; }
 @keyframes wk-in { from { opacity: 0; transform: translateY(.8rem) scale(.5); } }
 .wk-d i { position: relative; }
-.go .wk-d.pop i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: wk-ripple .8s ease-out 1.2s both; }
-@keyframes wk-ripple { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
-.go .wk-d.pop i svg { opacity: 1; transition: opacity .15s 1.2s; }
+.go .wk-d.pop i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: wk-ripple .8s ease-out 1.06s both; }
+@keyframes wk-ripple { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+.go .wk-d.pop i svg { opacity: 1; transition: opacity 0s 1.5s; }
 @keyframes wk-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } }
 /* Palier : atteint (pièces gagnées) ou prochain */
 .sf-goal { display: flex; align-items: center; gap: .8rem; width: 100%; max-width: 21rem; margin-top: 1.6rem; padding: .85rem 1rem; text-align: left; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); }
