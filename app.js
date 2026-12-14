@@ -1012,17 +1012,19 @@ function completeTask(t) {
     card.classList.toggle('done', completing); card.classList.add(completing ? 'striking' : 'unstriking');
     setTimeout(() => { if (card.isConnected) slideRender(id); }, completing ? 520 : 440);
   } else render();
-  achv(completing && cheerAfter(lit, ds) ? 4500 : 700);
+  if (completing) openXp(t, ds, () => achv(cheerAfter(lit, ds) ? 4500 : 700));   // page de récolte de l'xp, puis la suite
+  else achv(700);
 }
 
 function toggleSub(id, sid) {
   const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] li.sub[data-sub="${CSS.escape(sid)}"]`))) return;
-  const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid);
+  const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid), wasDone = !!t.done[ds];
   setSub(t, sid, ds, on);
   if (on && t.subs.every(s => subsDone(t, ds).includes(s.id))) setMain(t, ds, true);   // dernière étape → tâche faite
   haptic('tick'); sfx(on ? (t.done[ds] ? 'check' : 'sub') : 'uncheck'); if (on) stampHour();
   syncStreakReward(ds); save(); slideRender(id);
-  achv(on && cheerAfter(lit, ds) ? 4500 : 700);
+  if (on && !wasDone && t.done[ds]) openXp(t, ds, () => achv(cheerAfter(lit, ds) ? 4500 : 700));   // dernière étape : la tâche est finie
+  else achv(on && cheerAfter(lit, ds) ? 4500 : 700);
 }
 
 let undo = null;
@@ -2354,6 +2356,98 @@ function bindDay() {
   const dlg = $('#dlgDay');
   $('#dayBody').addEventListener('click', e => { if (e.target.closest('#dayOk')) dlg.close(); });
   dlg.addEventListener('close', () => { dyT.forEach(clearTimeout); dyT = []; $('#dayBody').className = 'dy'; maybeChest(300); });
+}
+
+/* ---- Récolte de l'xp : dès qu'une tâche est finie, une page plein écran s'ouvre. Une grosse bulle d'xp à maintenir
+   appuyée : son anneau se charge, elle éclate, l'xp file vers la jauge du rang qui se remplit, puis Nord dit un mot.
+   « plus tard » : l'xp reste à récolter dans la liste. Le reste (série, journée terminée, coffre) suit à la fermeture. */
+const XP_MSG = ['et de une !', 'bien joué, c’est dans la poche.', 'encore un pas vers ton cap.', 'propre ! la suivante ?', 'ça, c’est fait.', 'une de moins sur ta liste.'];
+let xr = null, xrT = [];
+const xpOf = (tid, ds) => S.rewards.filter(r => !r.claimed && r.date === ds && (r.tid === tid || r.tid === 'streak'));
+const rankPct = xp => { const i = rankIndex(xp), cur = RANKS[i], next = RANKS[i + 1]; return next ? Math.min(100, Math.max(0, (xp - cur.xp) / (next.xp - cur.xp) * 100)) : 100; };
+function openXp(t, ds, then) {
+  const list = xpOf(t.id, ds);
+  if (xr || S.tuto !== 1 || !list.length || document.querySelector('dialog[open]')) { then(); return; }   // une page à la fois
+  const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m, own = list.filter(r => r.tid === t.id).reduce((a, r) => a + r.amount, 0) * m, st = sum - own;
+  const i = rankIndex(S.xp), next = RANKS[i + 1], rnd = (a, b) => a + Math.random() * (b - a);
+  const sparks = Array.from({ length: 18 }, (_, k) => { const a = k / 18 * Math.PI * 2 + rnd(-.2, .2), d = rnd(6, 10);
+    return `<i class="${k % 3 ? '' : 'star'}" style="--dx:${(Math.cos(a) * d).toFixed(1)}rem;--dy:${(Math.sin(a) * d).toFixed(1)}rem;--s:${rnd(.25, .55).toFixed(2)}rem;--t:${rnd(0, .1).toFixed(2)}s"></i>`; }).join('');
+  const me = xr = { tid: t.id, ds, then, done: false, from: S.xp, ri: i };
+  const body = $('#xpBody');
+  body.className = 'xr';
+  body.innerHTML = `
+    <div class="xr-top">
+      <p class="xr-task">${ico('Check')}<span>${esc(t.title)}</span></p>
+      <div class="xr-stage">
+        <div class="xr-orbw"><button class="xr-orb" id="xrOrb" data-hold="1100" data-hold-hint="maintiens appuyé pour récolter" aria-label="Maintenir pour récolter ${sum} xp">
+          <svg class="xr-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="47"/><circle class="run" cx="50" cy="50" r="47" pathLength="100"/></svg>
+          <span class="xr-core">${ico('Sparkles')}<b>+${sum.toLocaleString('fr-FR')}</b><small>xp</small></span>
+          ${m > 1 ? `<em class="xr-boost">${ico('Bolt')}×${m}</em>` : ''}
+        </button></div>
+        <div class="xr-sparks" aria-hidden="true">${sparks}</div>
+        <div class="xr-won" aria-hidden="true"><b>+${sum.toLocaleString('fr-FR')}</b><span>xp</span></div>
+      </div>
+      ${st ? `<div class="xr-chips"><span>${ico('Check')}+${own}</span><span>${ico('Flame')}+${st}</span></div>` : ''}
+      <div class="xr-gauge">
+        ${rankBadge(i, 'xr-rb')}
+        <div class="xr-bar"><i id="xrFill" style="width:${rankPct(S.xp).toFixed(1)}%"></i></div>
+        <span class="xr-next">${next ? next.name : ''}</span>
+      </div>
+      <p class="xr-total"><b id="xrNow">${S.xp.toLocaleString('fr-FR')}</b> xp</p>
+      ${mzRow('happy', 'xr-mz')}
+    </div>
+    <button class="pill wide xr-ok" id="xrOk">plus tard</button>`;
+  setTimeout(() => {
+    if (xr !== me) return;
+    if (document.querySelector('dialog[open]')) { xr = null; me.then(); return; }
+    $('#dlgXp').showModal(); haptic([10]); sfx('pop');
+    requestAnimationFrame(() => body.classList.add('in'));
+  }, calm.matches ? 0 : 560);                                  // le trait finit de rayer la tâche
+}
+// Un nombre qui défile d'une valeur à une autre.
+function countFrom(el, from, to, ms) {
+  if (!el) return;
+  if (calm.matches) { el.textContent = to.toLocaleString('fr-FR'); return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString('fr-FR'); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+HOLDS.xrOrb = () => {
+  if (!xr || xr.done) return;
+  const list = xpOf(xr.tid, xr.ds);
+  if (!list.length) { $('#dlgXp').close(); return; }
+  const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m;
+  list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // comme la récolte de la liste
+  S.xp += sum; S.xpLog[today()] = (S.xpLog[today()] || 0) + sum;
+  save(); render();
+  xr.done = true; xr.to = S.xp; xr.ri2 = rankIndex(S.xp);
+  const body = $('#xpBody'), fast = calm.matches, up = xr.ri2 > xr.ri;
+  const at = (ms, fn) => xrT.push(setTimeout(() => { if (xr) fn(); }, fast ? 0 : ms));
+  body.classList.add('got'); haptic('success'); sfx('harvest');
+  at(420, () => {                                              // l'xp file dans la jauge
+    const fill = $('#xrFill');
+    fill.style.width = (up ? 100 : rankPct(S.xp)).toFixed(1) + '%';
+    countFrom($('#xrNow'), xr.from, xr.to, 900);
+    [0, 120, 240, 360, 480, 600].forEach((d, k) => at(420 + d, () => haptic([5 + k * 2])));
+  });
+  if (up) at(1300, () => { body.classList.add('full'); haptic('heavy'); });
+  at(1250, () => {
+    body.classList.add('go');
+    const ok = $('#xrOk'); ok.textContent = 'continuer'; ok.classList.add('solid');
+    mzShow(body.querySelector('.mz-row'), up ? 'la jauge est pleine… regarde ça !' : XP_MSG[(xr.to + xr.tid.length) % XP_MSG.length], 0);
+  });
+};
+function bindXp() {
+  const dlg = $('#dlgXp');
+  $('#xpBody').addEventListener('click', e => { if (e.target.closest('#xrOk')) dlg.close(); });
+  dlg.addEventListener('close', () => {
+    xrT.forEach(clearTimeout); xrT = [];
+    const x = xr; xr = null; $('#xpBody').className = 'xr';
+    if (!x) return;
+    if (x.done && x.ri2 > x.ri) {                               // nouveau rang : son écran d'abord, puis la suite (série, journée…)
+      setTimeout(() => { showRankUp(x.ri2, x.ri); $('#dlgRankUp').addEventListener('close', () => x.then(), { once: true }); }, calm.matches ? 0 : 250);
+    } else x.then();
+  });
 }
 
 /* ---- Dégel : un gel vient de sauver la série. La flamme est prise dans la glace ; on touche pour la libérer :
@@ -4542,7 +4636,7 @@ function init() {
   ['#dlgProfile', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
-  bindStreakUp(); bindChest(); bindDay(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
+  bindStreakUp(); bindChest(); bindDay(); bindXp(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); if (taskHist) { taskHist = false; taskPop = true; history.back(); } });
   $('#askBody').addEventListener('click', async e => {
