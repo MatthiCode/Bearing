@@ -703,22 +703,15 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 /* Flamme, nombre et libellé forment un groupe centré ; il remonte quand la carte de la semaine arrive (FLIP) */
 .sf-fw { position: relative; display: flex; flex-direction: column; align-items: center; }
 .sf-flame { position: relative; width: 8.5rem; height: 8.5rem; }
-/* La transformation (formes animées en SVG, 0,79 s) : grise, elle prend la couleur pendant qu'elle est en galet,
-   et finit sur la flamme ; à sa naissance elle rebondit (étirée, écrasée), puis respire doucement */
-.sf-morph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 95%; }
+/* La transformation (formes SVG animées à 60 images par seconde, 1 s) : grise, elle prend la couleur pendant qu'elle
+   est en galet, renaît en flamme, puis ondule sans fin. La couche grise s'efface une fois couverte. */
+.sf-morph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .sf-morph, .sf-morph path { stroke: none; }
 .sf-morph .mo-col { opacity: 0; }
-.sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .12s both; }
+.sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .13s both; }
 @keyframes sf-tint { from { opacity: 0; } to { opacity: 1; } }
-.sf.play .sf-morph { animation: sf-born .55s linear .72s forwards, sf-breath 2.6s ease-in-out 1.4s infinite; }
-@keyframes sf-born {
-  0%   { transform: none; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  26%  { transform: scale(.86, 1.16); animation-timing-function: ease-in-out; }
-  52%  { transform: scale(1.07, .93); animation-timing-function: ease-in-out; }
-  76%  { transform: scale(.98, 1.02); animation-timing-function: ease-out; }
-  100% { transform: none; }
-}
-@keyframes sf-breath { 0%, 100% { transform: none; } 50% { transform: scale(1.025, .975); } }
+.sf.play .sf-morph .mo-gray { animation: sf-gone .01s linear .45s forwards; }
+@keyframes sf-gone { to { opacity: 0; } }
 /* L'ombre reste au sol : elle prend la couleur avec le galet, se resserre sous la goutte, s'étale à l'impact */
 .sf-shadow { position: absolute; left: 50%; top: 95%; width: 4.6rem; height: .95rem; margin: -.475rem 0 0 -2.3rem; border-radius: 50%; background: #1c1c1e; pointer-events: none; }
 .sf.play .sf-shadow { animation: sf-shadow .9s linear both; }
