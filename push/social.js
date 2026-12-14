@@ -14,6 +14,8 @@ const int = (v, max = 1e9) => Number.isFinite(+v) ? Math.max(0, Math.min(max, Ma
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 export const HANDLE = /^[a-z0-9_.]{3,20}$/;
 const HANDOFF_MS = 2 * 60e3;
+const SESSION_IDLE = 90 * 864e5, MAX_SESSIONS = 10;        // une session non utilisée pendant 90 jours expire ; 10 appareils au plus
+const ADDS_PER_DAY = 30, MAX_REQ = 100, DECLINE_MS = 30 * 864e5;
 // Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
 async function netOf(req) {
   const ip = req.headers.get('CF-Connecting-IP') || '';
@@ -68,10 +70,30 @@ export class Social {
   async user(id) { return id ? await this.st.get('u:' + id) : null; }
   async save(u) { await this.st.put('u:' + u.id, u); }
   async session(req) {
-    const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
+    const m = /^Bearer (.{20,100})$/.exec(req.headers.get('Authorization') || '');
     if (!m) return null;
-    const s = await this.st.get('s:' + await sha(m[1]));
-    return s ? await this.user(s.uid) : null;
+    const k = 's:' + await sha(m[1]), s = await this.st.get(k), now = Date.now();
+    if (!s) return null;
+    const seen = s.seen || s.at || 0;
+    if (now - seen > SESSION_IDLE) { await this.st.delete(k); return null; }
+    if (now - seen > 864e5) await this.st.put(k, { ...s, seen: now });   // « vue » au plus une fois par jour
+    const u = await this.user(s.uid);
+    if (!u) await this.st.delete(k);
+    return u || null;
+  }
+  // Nouvelle session : 10 appareils au plus, la plus ancienne est fermée au-delà.
+  async newSession(u) {
+    const token = rand(32), h = await sha(token);
+    await this.st.put('s:' + h, { uid: u.id, at: Date.now(), seen: Date.now() });
+    u.sess = [...(u.sess || []), h];
+    while (u.sess.length > MAX_SESSIONS) await this.st.delete('s:' + u.sess.shift());
+    await this.save(u);
+    return token;
+  }
+  async dropSessions(u) {
+    const all = await this.st.list({ prefix: 's:' });
+    for (const [k, s] of all) if (s && s.uid === u.id) await this.st.delete(k);
+    u.sess = [];
   }
   async news(u, item) { u.news = [{ ...item, at: Date.now() }, ...(u.news || [])].slice(0, 30); }
   me(u) {
@@ -104,8 +126,7 @@ export class Social {
         await this.st.put('n:' + await sha(b.nonce), { uid: id, at: Date.now(), net: await netOf(req) });
         return J({ handoff: true });
       }
-      const token = rand(32);
-      await this.st.put('s:' + await sha(token), { uid: id, at: Date.now() });
+      const token = await this.newSession(u);
       return J({ token, created, me: this.me(u) });
     }
     if (path === '/auth/poll') {
@@ -114,9 +135,9 @@ export class Social {
       if (Date.now() - v.at > HANDOFF_MS) { await this.st.delete(k); return J({ pending: true }); }
       if (v.net !== await netOf(req)) return J({ pending: true });     // autre réseau : jamais de session
       await this.st.delete(k);
-      const token = rand(32);
-      await this.st.put('s:' + await sha(token), { uid: v.uid, at: Date.now() });
-      return J({ token });
+      const owner = await this.user(v.uid);
+      if (!owner) return J({ pending: true });
+      return J({ token: await this.newSession(owner) });
     }
     if (path.startsWith('/p/')) {                                   // profil public, par pseudo
       const id = await this.st.get('h:' + decodeURIComponent(path.slice(3)).toLowerCase()), u = await this.user(id);
@@ -140,8 +161,10 @@ export class Social {
 
     if (path === '/me') return J({ me: this.me(u) });
     if (path === '/logout') {
-      const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
-      await this.st.delete('s:' + await sha(m[1]));
+      if (b.all) { await this.dropSessions(u); await this.save(u); return J({ ok: true }); }   // tous les appareils
+      const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || ''), h = await sha(m[1]);
+      await this.st.delete('s:' + h);
+      u.sess = (u.sess || []).filter(x => x !== h); await this.save(u);
       return J({ ok: true });
     }
     if (path === '/handle') {
@@ -200,12 +223,26 @@ export class Social {
       if (!t || t.id === u.id) return J({ error: 'introuvable' }, 404);
       if ((u.friends || []).includes(t.id)) return J({ status: 'friend' });
       if ((u.friends || []).length >= 200) return J({ error: 'trop d’amis' }, 400);
-      const viaLink = b.code && b.code === t.inv, asked = (u.reqIn || []).includes(t.id);
+      const viaLink = typeof b.code === 'string' && b.code.length > 0 && b.code === t.inv, asked = (u.reqIn || []).includes(t.id);
       if (viaLink || asked) { await this.link(u, t); return J({ status: 'friend' }); }
+      if ((u.reqOut || []).includes(t.id)) return J({ status: 'sent' });             // déjà demandé : ni doublon, ni notification
+      // Anti-spam : 30 demandes par jour, 100 en attente de chaque côté, et une demande refusée ne revient pas avant 30 jours.
+      const day = localDay(u.tz);
+      u.adds = u.adds && u.adds.d === day ? u.adds : { d: day, n: 0 };
+      if (u.adds.n >= ADDS_PER_DAY) return J({ error: 'trop de demandes aujourd’hui' }, 429);
+      if ((u.reqOut || []).length >= MAX_REQ) return J({ error: 'trop de demandes en attente' }, 429);
+      if ((t.reqIn || []).length >= MAX_REQ) return J({ error: 'cette personne a trop de demandes' }, 429);
+      u.adds.n++;
+      const refused = (t.declined || {})[u.id];
+      if (refused && Date.now() - refused < DECLINE_MS) { await this.save(u); return J({ status: 'sent' }); }   // en silence
       u.reqOut = [...new Set([...(u.reqOut || []), t.id])]; t.reqIn = [...new Set([...(t.reqIn || []), u.id])];
+      // Une seule notification par jour et par personne, même si la demande est annulée puis refaite.
+      t.reqPush = Object.fromEntries(Object.entries(t.reqPush || {}).filter(([, d]) => d === localDay(t.tz)));
+      const notify = !t.reqPush[u.id];
+      t.reqPush[u.id] = localDay(t.tz);
       await this.news(t, { k: 'req', from: u.id });
       await this.save(u); await this.save(t);
-      await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} veut être ton ami`, body: 'ouvre bearing pour accepter.', tag: 'bearing-req-' + u.id });
+      if (notify) await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} veut être ton ami`, body: 'ouvre bearing pour accepter.', tag: 'bearing-req-' + u.id });
       return J({ status: 'sent' });
     }
     if (path === '/friend/accept' || path === '/friend/decline' || path === '/friend/remove') {
@@ -214,6 +251,10 @@ export class Social {
       if (path === '/friend/accept') {
         if (!(u.reqIn || []).includes(t.id)) return J({ error: 'pas de demande' }, 400);
         await this.link(u, t); return J({ status: 'friend' });
+      }
+      if (path === '/friend/decline' && (u.reqIn || []).includes(t.id)) {          // refusée : pas de nouvelle demande avant 30 jours
+        u.declined = Object.fromEntries(Object.entries(u.declined || {}).filter(([, at]) => Date.now() - at < DECLINE_MS));
+        u.declined[t.id] = Date.now();
       }
       const drop = (x, y) => { x.friends = (x.friends || []).filter(i => i !== y.id); x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); };
       drop(u, t); drop(t, u);
@@ -240,8 +281,7 @@ export class Social {
         t.news = (t.news || []).filter(n => n.from !== u.id);
         await this.save(t);
       }
-      const sess = await this.st.list({ prefix: 's:' });
-      for (const [k, s] of sess) if (s.uid === u.id) await this.st.delete(k);
+      await this.dropSessions(u);
       if (u.handle) await this.st.delete('h:' + u.handle);
       await this.st.delete('g:' + u.g); await this.st.delete('b:' + u.id); await this.st.delete('u:' + u.id);
       return J({ ok: true });

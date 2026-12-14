@@ -8,7 +8,7 @@ import { Social } from './social.js';
 
 const R = globalThis.BearingReminders;
 const SUBJECT = 'https://matthicode.github.io/bearing/';
-const MAX_SUBS = 2000;
+const MAX_SUBS = 5000, MAX_DEVICES = 10, STALE_MS = 60 * 864e5;   // abonnements muets depuis 60 jours : oubliés
 // Seuls les vrais services de push sont acceptés comme adresse d'envoi.
 const PUSH_HOSTS = [/^web\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^android\.googleapis\.com$/];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
@@ -66,12 +66,40 @@ async function idOf(endpoint) {
   return 'sub:' + [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Limites de débit, en mémoire (une seule instance du serveur) : clé → [début de la fenêtre, nombre].
+const LIMITS = {
+  all: [240, 60e3],          // toutes requêtes, par adresse
+  auth: [20, 10 * 60e3],     // connexions
+  look: [60, 60e3],          // profils, pseudos, recherche
+  write: [60, 60e3],         // actions de compte (amis, encouragements, synchro…)
+  newsub: [10, 3600e3],      // nouveaux abonnements push
+  test: [5, 3600e3],         // notification de test, par appareil
+};
 export class Hub {
-  constructor(state, env = {}) { this.st = state.storage; this.social = new Social(this.st, env, (uid, p) => this.pushTo(uid, p)); }
-  // Toutes les notifications d'un utilisateur connecté (un abonnement par appareil).
+  constructor(state, env = {}) { this.st = state.storage; this.rl = new Map(); this.social = new Social(this.st, env, (uid, p) => this.pushTo(uid, p)); }
+  hit(kind, who) {
+    const [max, ms] = LIMITS[kind], k = kind + '|' + who, now = Date.now();
+    if (this.rl.size > 20000) for (const [key, v] of this.rl) if (now - v[0] > 3600e3) this.rl.delete(key);
+    let v = this.rl.get(k);
+    if (!v || now - v[0] > ms) { v = [now, 0]; this.rl.set(k, v); }
+    return ++v[1] > max;
+  }
+  // Abonnements d'un utilisateur connecté (un par appareil, 10 au plus) : index us:<id> pour ne pas tout parcourir.
+  async linkSub(uid, id, on) {
+    if (!uid) return;
+    let list = (await this.st.get('us:' + uid)) || [];
+    if (on && list.includes(id)) return;                  // déjà rangé : pas d'écriture
+    list = list.filter(x => x !== id);
+    if (on) { list.push(id); if (list.length > MAX_DEVICES) list = list.slice(-MAX_DEVICES); }
+    if (list.length) await this.st.put('us:' + uid, list); else await this.st.delete('us:' + uid);
+  }
   async pushTo(uid, payload) {
-    const all = await this.st.list({ prefix: 'sub:' });
-    for (const [id, rec] of all) if (rec.uid === uid && rec.meta?.enabled) { try { await this.send(id, rec, payload); } catch {} }
+    const list = (await this.st.get('us:' + uid)) || [];
+    for (const id of list) {
+      const rec = await this.st.get(id);
+      if (!rec || rec.uid !== uid) { await this.linkSub(uid, id, false); continue; }
+      if (rec.meta?.enabled) { try { await this.send(id, rec, payload); } catch {} }
+    }
   }
   async vapid() {
     let v = await this.st.get('vapid');
@@ -80,16 +108,22 @@ export class Hub {
   }
   async send(id, rec, payload) {
     const r = await sendPush(rec.sub, payload, await this.vapid(), SUBJECT);
-    if (r.status === 404 || r.status === 410) await this.st.delete(id);     // abonnement révoqué : on l'oublie
+    if (r.status === 404 || r.status === 410) { await this.st.delete(id); if (rec.uid) await this.linkSub(rec.uid, id, false); }   // abonnement révoqué : on l'oublie
     else if (r.status >= 400) console.log('push', r.status, r.text);
     return r;
   }
   async fetch(req) {
     const url = new URL(req.url), path = url.pathname;
-    if (path === '/key') return json({ key: (await this.vapid()).pub });
     if (path === '/tick') { await this.tick(); return json({ ok: true }); }
+    const ip = req.headers.get('CF-Connecting-IP') || '';
+    const slow = () => json({ error: 'trop de requêtes, réessaie dans un moment' }, 429);
+    if (this.hit('all', ip)) return slow();
+    if (path === '/key') return json({ key: (await this.vapid()).pub });
     if (!['/sub', '/meta', '/unsub', '/test'].includes(path)) {           // comptes et amis
-      const r = await this.social.route(req, path, url);
+      const kind = path === '/auth' ? 'auth' : path === '/auth/poll' ? null : path.startsWith('/p/') || path === '/search' || (path === '/handle' && req.method === 'GET') ? 'look' : req.method === 'POST' ? 'write' : null;
+      if (kind && this.hit(kind, ip)) return slow();
+      let r;
+      try { r = await this.social.route(req, path, url); } catch (e) { console.log('route', path, e && e.message); return json({ error: 'requête invalide' }, 400); }
       return json(r.body, r.status);
     }
     const who = await this.social.session(req);                           // appareil d'un utilisateur connecté
@@ -98,19 +132,27 @@ export class Hub {
     const s = b.sub || { endpoint: b.endpoint };
     if (!s || typeof s.endpoint !== 'string') return json({ error: 'no endpoint' }, 400);
     const id = await idOf(s.endpoint);
-    if (path === '/unsub') { await this.st.delete(id); return json({ ok: true }); }
+    if (path === '/unsub') { const old = await this.st.get(id); await this.st.delete(id); if (old && old.uid) await this.linkSub(old.uid, id, false); return json({ ok: true }); }
     const rec = await this.st.get(id);
     if (path === '/sub') {
       if (!okSub(s)) return json({ error: 'bad subscription' }, 400);
+      if (!rec && this.hit('newsub', ip)) return slow();
       if (!rec && (await this.st.list({ prefix: 'sub:', limit: MAX_SUBS })).size >= MAX_SUBS) return json({ error: 'full' }, 503);
-      await this.st.put(id, { ...(rec || {}), sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : 'Europe/Paris', at: Date.now(), uid: who ? who.id : (rec || {}).uid || '' });
+      const uid = who ? who.id : (rec || {}).uid || '';
+      await this.st.put(id, { ...(rec || {}), sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : 'Europe/Paris', at: Date.now(), uid });
+      if (rec && rec.uid && rec.uid !== uid) await this.linkSub(rec.uid, id, false);
+      await this.linkSub(uid, id, true);
       return json({ ok: true });
     }
     if (!rec) return json({ error: 'unknown' }, 404);                          // l'app se réabonne alors
     if (path === '/meta') {
-      await this.st.put(id, { ...rec, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : rec.tz, at: Date.now(), uid: who ? who.id : b.logout ? '' : rec.uid || '' });
+      const uid = who ? who.id : b.logout ? '' : rec.uid || '';
+      await this.st.put(id, { ...rec, meta: cleanMeta(b.meta), tz: okTz(b.tz) ? b.tz : rec.tz, at: Date.now(), uid });
+      if (rec.uid !== uid) await this.linkSub(rec.uid, id, false);
+      await this.linkSub(uid, id, true);
       return json({ ok: true });
     }
+    if (path === '/test' && this.hit('test', id)) return slow();
     if (path === '/test') {
       const msg = R.preview(rec.meta, localNow(rec.tz));
       const r = await this.send(id, rec, { title: msg.title, body: msg.body, tag: 'bearing-test' });
@@ -122,8 +164,13 @@ export class Hub {
   async tick() {
     try { await this.social.sweep(); } catch {}
     const all = await this.st.list({ prefix: 'sub:' });
+    if (!(await this.st.get('mig:us'))) {                 // une fois : index des abonnements par utilisateur
+      for (const [id, rec] of all) if (rec.uid) await this.linkSub(rec.uid, id, true);
+      await this.st.put('mig:us', 1);
+    }
     for (const [id, rec] of all) {
       try {
+        if (Date.now() - (rec.at || 0) > STALE_MS) { await this.st.delete(id); if (rec.uid) await this.linkSub(rec.uid, id, false); continue; }
         if (!rec.meta?.enabled) continue;
         const now = localNow(rec.tz), day = R.ymd(now);
         const timed = timedDue(rec, now);                   // tâches à heure fixe
@@ -154,13 +201,33 @@ export class Hub {
 }
 
 const hub = env => env.HUB.get(env.HUB.idFromName('main'));
+async function readCapped(req, max) {
+  if (+(req.headers.get('content-length') || 0) > max) return null;
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { try { await reader.cancel(); } catch {} return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.byteLength; }
+  return out;
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const { pathname } = new URL(req.url);
     if (req.method === 'GET' && pathname === '/') return json({ ok: true, name: 'bearing-push' });
     if (pathname === '/tick') return json({ error: 'not found' }, 404);
-    if (req.method === 'POST' && +(req.headers.get('content-length') || 0) > (pathname === '/sync' ? 2e6 : 16384)) return json({ error: 'too big' }, 413);
+    if (req.method === 'POST') {                       // corps lu avec une taille maximale, même sans Content-Length
+      const max = pathname === '/sync' ? 2e6 : 16384, body = await readCapped(req, max);
+      if (!body) return json({ error: 'too big' }, 413);
+      req = new Request(req.url, { method: 'POST', headers: req.headers, body });
+    }
     return hub(env).fetch(req);
   },
   async scheduled(event, env, ctx) {

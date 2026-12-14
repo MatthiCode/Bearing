@@ -17,7 +17,7 @@ export async function verifyGoogle(token, { clientIds, nonce, fetcher = fetch, n
   const head = JSON.parse(new TextDecoder().decode(dec64(parts[0]))), body = JSON.parse(new TextDecoder().decode(dec64(parts[1])));
   if (head.alg !== 'RS256') throw new Error('alg');
   let jwk = (await keys(fetcher)).find(k => k.kid === head.kid);
-  if (!jwk) { jwks = null; jwk = (await keys(fetcher)).find(k => k.kid === head.kid); }      // clés renouvelées entre-temps
+  if (!jwk && Date.now() - jwksAt > 60e3) { jwks = null; jwk = (await keys(fetcher)).find(k => k.kid === head.kid); }   // clés renouvelées (au plus une fois par minute)
   if (!jwk) throw new Error('kid');
   const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, dec64(parts[2]), enc.encode(parts[0] + '.' + parts[1]));

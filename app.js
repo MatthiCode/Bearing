@@ -3540,6 +3540,10 @@ function bindNotif() {
     else if (e.target.closest('#setLogin')) googleLogin();
     else if (e.target.closest('#setHandle')) openHandle();
     else if (e.target.closest('#setLogout')) { haptic('light'); signedOut(); toast('déconnecté'); }
+    else if (e.target.closest('#setLogoutAll')) {
+      try { const { s } = await api('/logout', { all: true }); if (s !== 200) { nope('impossible pour le moment'); return; } } catch { nope('serveur injoignable'); return; }
+      haptic('light'); signedOut(true); toast('déconnecté de tous tes appareils');
+    }
     else if (e.target.closest('#setBack')) { setTab(wide.matches ? 'home' : 'panel'); haptic('tick'); }
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
@@ -4056,6 +4060,7 @@ function accountSection() {
       <div class="set-card set-list">
         <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}${acct.at ? `<small>sauvegardé ${ago(acct.at) === 'à l’instant' ? 'à l’instant' : 'il y a ' + ago(acct.at)}</small>` : ''}</span>${ico('ChevronRight', 'set-go')}</button>
         <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}<span>se déconnecter</span></button>
+        <button class="set-row" id="setLogoutAll">${ico('Lock', 'set-ico')}<span>se déconnecter partout</span></button>
         <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte<small>maintiens appuyé 3 secondes</small></span></button>
       </div>
     </section>`;
