@@ -2154,15 +2154,15 @@ const FLAME = {
 };
 const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
 const flameSvg = (cls = '') => `<svg class="ff ${cls}" viewBox="0 0 100 120" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
-// Formes de la transformation (viewBox de la flamme, 100 × 120, sol à y = 114) : flamme grise → sa pointe plie → elle
-// fond → galet (il prend la couleur) → boule qui décolle → goutte → elle flotte → chute étirée → flaque à l'impact →
-// la flamme pointe → elle jaillit étirée, s'écrase, se pose. Les formes à 4 courbes sont recoupées en 6 (sans changer
-// leur dessin) pour suivre celles de la flamme.
+// Formes de la transformation (viewBox de la flamme, 100 × 120, sol à y = 114) : une goutte de feu grise → elle
+// s'affaisse en galet (il prend la couleur) → boule qui décolle → goutte qui flotte → elle s'étire comme un liquide
+// (cou fin, petite boule au sommet) → elle s'écrase en flaque (la petite boule s'envole) → la flamme pointe → elle
+// jaillit étirée, s'écrase, se pose. Toutes les formes ont 8 courbes (3 par flanc) : celles qui en ont moins sont
+// recoupées, sans changer leur dessin.
 // Fluidité : une courbe continue passe par toutes les formes (vitesse qui ne retombe pas à zéro à chaque étape, sauf
 // aux arrêts voulus ; cassure nette à l'impact), puis elle est échantillonnée à 60 images par seconde.
 const MORPH = (() => {
   const S4 = {
-    slump: [64, 60, 76, 60, 88, 76, 88, 92, 88, 108, 70, 114, 50, 114, 30, 114, 13, 107, 13, 93, 13, 74, 40, 58, 64, 60],
     pill: [50, 86, 70, 86, 86, 88, 86, 100, 86, 112, 70, 114, 50, 114, 30, 114, 14, 112, 14, 100, 14, 88, 30, 86, 50, 86],
     pill2: [50, 84, 71, 84, 87, 87, 87, 99, 87, 112, 70, 114, 50, 114, 30, 114, 13, 112, 13, 99, 13, 87, 29, 84, 50, 84],
     ball: [50, 48, 64, 49, 76, 61, 76, 76, 76, 92, 64, 104, 50, 104, 36, 104, 24, 92, 24, 76, 24, 61, 36, 49, 50, 48],
@@ -2171,16 +2171,22 @@ const MORPH = (() => {
     splat: [50, 90, 74, 90, 91, 96, 91, 106, 91, 113, 72, 114, 50, 114, 28, 114, 9, 113, 9, 106, 9, 96, 26, 90, 50, 90],
     rise: [56, 68, 70, 76, 87, 90, 87, 104, 87, 113, 70, 114, 50, 114, 30, 114, 13, 113, 13, 104, 13, 90, 40, 80, 56, 68],
   };
-  // Recoupe la 4e courbe (flanc gauche → sommet) en trois, au tiers puis à la moitié du reste (de Casteljau).
+  // Coupe une courbe en deux (de Casteljau) ; en trois : au tiers, puis à la moitié du reste.
   const cut = (p, t) => { const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const [a, b, c, e] = p, ab = l(a, b), bc = l(b, c), ce = l(c, e), abc = l(ab, bc), bce = l(bc, ce), m = l(abc, bce);
     return [[a, ab, abc, m], [m, bce, ce, e]]; };
-  const six = s => { const pt = i => [s[i], s[i + 1]], last = [pt(18), pt(20), pt(22), pt(24)];
-    const [q1, rest] = cut(last, 1 / 3), [q2, q3] = cut(rest, .5);
-    return [...s.slice(0, 20), ...[q1, q2, q3].flatMap(q => [...q[1], ...q[2], ...q[3]])]; };
-  const F = FLAME.out, FC = FLAME.core, K = {};
-  for (const k in S4) K[k] = six(S4[k]);
+  const third = q => { const [q1, rest] = cut(q, 1 / 3); return [q1, ...cut(rest, .5)]; };
+  const segs = a => { const r = []; for (let i = 2; i < a.length; i += 6) r.push([[a[i - 2], a[i - 1]], [a[i], a[i + 1]], [a[i + 2], a[i + 3]], [a[i + 4], a[i + 5]]]); return r; };
+  const join = ss => [...ss[0][0], ...ss.flatMap(q => [...q[1], ...q[2], ...q[3]])];
+  // 4 courbes (sommet → droite → bas → gauche → sommet) : les deux flancs hauts en trois ; la flamme (6) : son flanc droit.
+  const to8 = a => { const s = segs(a); return s.length === 4 ? join([...third(s[0]), s[1], s[2], ...third(s[3])]) : s.length === 6 ? join([...third(s[0]), ...s.slice(1)]) : a; };
+  const F = to8(FLAME.out), FC = to8(FLAME.core), K = {};
+  for (const k in S4) K[k] = to8(S4[k]);
+  // La goutte de feu du départ, penchée, sa queue pointée vers le haut à gauche ; et l'étirement (cou fin, petite boule).
+  const DROP = [30, 56, 34, 62, 40, 66, 46, 68, 52, 70, 58, 70, 64, 72, 70, 74, 74, 84, 74, 94, 74, 106, 64, 114, 52, 114, 40, 114, 30, 106, 30, 96, 30, 91, 30, 86, 30, 82, 30, 77, 30, 72, 30, 68, 30, 64, 28, 60, 30, 56];
+  const NECK = [50, 0, 54, 2, 56, 7, 55, 12, 54, 18, 52, 30, 53, 40, 54, 56, 69, 72, 69, 90, 69, 104, 60, 112, 50, 112, 40, 112, 31, 104, 31, 90, 31, 72, 46, 56, 47, 40, 48, 30, 46, 18, 45, 12, 44, 7, 46, 2, 50, 0];
   const up = (a, dy) => a.map((v, i) => i % 2 ? v + dy : v);
+  const right = (a, dx) => a.map((v, i) => i % 2 ? v : v + dx);
   // Étirer / écraser depuis le pied (50, 114) ; pencher : le haut glisse de côté (plus il est haut, plus il bouge).
   const sq = (a, sx, sy) => a.map((v, i) => i % 2 ? 114 - (114 - v) * sy : 50 + (v - 50) * sx);
   const lean = (a, dx, sy = 1) => a.map((v, i, r) => { if (i % 2) return 114 - (114 - v) * sy; const h = (114 - r[i + 1]) / 108; return v + dx * h * h; });
@@ -2189,16 +2195,15 @@ const MORPH = (() => {
     const cy = (y0 + y1) / 2, k = .42, dy = (y1 - y0) * .2; return a.map((v, i) => i % 2 ? cy + (v - cy) * k + dy : 50 + (v - 50) * k); };
   // [temps (ms), contour, cœur, mode] — mode : 'stop' (vitesse nulle), 'sharp' (cassure : l'impact), sinon continu.
   const KEYS = [
-    [0, F, FC, 'stop'],
-    [45, lean(sq(F, 1.04, .9), 10), lean(sq(FC, 1.04, .92), 5)],        // la pointe plie
-    [95, K.slump, core(K.slump)],                                        // elle fond
-    [150, K.pill, core(K.pill)],                                         // galet
-    [270, K.pill2, core(K.pill2)],
-    [325, K.ball, core(K.ball)],                                         // boule qui décolle
-    [395, K.drop, core(K.drop)],                                         // goutte
+    [0, DROP, right(core(DROP), 7), 'stop'],                             // goutte de feu grise
+    [75, K.pill, right(core(K.pill), 4)],                                // elle s'affaisse en galet
+    [160, K.pill, core(K.pill)],
+    [290, K.pill2, core(K.pill2)],                                       // il a pris la couleur
+    [335, K.ball, core(K.ball)],                                         // boule qui décolle
+    [390, K.drop, core(K.drop)],                                         // goutte
     [470, up(K.drop, -4), core(up(K.drop, -4)), 'stop'],                 // en haut, elle flotte
-    [580, up(K.drop, -2), core(up(K.drop, -2)), 'stop'],
-    [640, K.fall, core(K.fall), 'sharp'],                                // chute étirée
+    [590, up(K.drop, -2), core(up(K.drop, -2)), 'stop'],
+    [640, NECK, core(up(K.ball, 10)), 'sharp'],                          // elle s'étire comme un liquide
     [670, K.splat, core(K.splat), 'sharp'],                              // impact
     [715, K.rise, core(K.rise)],                                         // la flamme pointe
     [770, sq(F, .86, 1.16), sq(FC, .88, 1.14)],                          // elle jaillit, étirée
@@ -2242,10 +2247,10 @@ const MORPH = (() => {
   const idle = col => `<animate class="mo-i" attributeName="d" values="${frames(LOOP, col, IDLE, 60, true)}" dur="${IDLE / 1000}s" begin="indefinite" repeatCount="indefinite"/>`;
   const p = (sh, attr, anim) => `<path d="${flamePath(sh)}" ${attr}>${anim}</path>`;
   return {
-    end: END,
+    end: END, final: [flamePath(F), flamePath(FC)],
     svg: () => `<svg class="sf-morph" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
-    <g class="mo-gray">${p(F, 'fill="#3a3a3d"', main(1))}${p(FC, 'fill="#5c5c61"', main(2))}</g>
-    <g class="mo-col">${p(F, 'style="fill:var(--accent)"', main(1) + idle(1))}${p(FC, 'style="fill:var(--flame-core)"', main(2) + idle(2))}</g></svg>`,
+    <g class="mo-gray">${p(KEYS[0][1], 'fill="#3a3a3d"', main(1))}${p(KEYS[0][2], 'fill="#86868c"', main(2))}</g>
+    <g class="mo-col">${p(KEYS[0][1], 'style="fill:var(--accent)"', main(1) + idle(1))}${p(KEYS[0][2], 'style="fill:var(--flame-core)"', main(2) + idle(2))}</g></svg>`,
   };
 })();
 let streakT, sf = null;
@@ -2259,7 +2264,7 @@ function showStreakUp(prev, n) {
   // Particules : éclats carrés et gouttelettes à l'impact, braises qui montent ensuite, confettis pour un palier.
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sparks = Array.from({ length: 12 }, (_, i) => `<i class="c${i % 3}" style="--a:${(i * 30 + rnd(-10, 10)).toFixed(0)}deg;--d:${rnd(3.2, 5.4).toFixed(1)}rem;--s:${rnd(.22, .42).toFixed(2)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--du:${rnd(.8, 1.2).toFixed(2)}s;--t:${rnd(0, .05).toFixed(2)}s"></i>`).join('');
-  const bits = [[.4, -5.2, .62, 'dia'], [-2.6, -3.4, .32, ''], [2.4, -2.2, .26, ''], [-1.2, -4.4, .22, '']]
+  const bits = [[-2.6, -3.4, .32, ''], [2.4, -2.2, .26, ''], [-1.2, -4.4, .22, '']]
     .map(([x, y, s, c]) => `<i class="${c}" style="--x:${x}rem;--y:${y}rem;--s:${s}rem"></i>`).join('');
   const embers = Array.from({ length: 3 }, (_, i) => `<i style="--x:${rnd(-.3, .3).toFixed(2)}rem;--dx:${rnd(-.6, .6).toFixed(1)}rem;--du:${rnd(1.6, 2.2).toFixed(1)}s;--t:${(i * 1.1 + .2).toFixed(2)}s;--s:${rnd(.2, .3).toFixed(2)}rem"></i>`).join('');
   const body = $('#streakBody');
@@ -2269,7 +2274,7 @@ function showStreakUp(prev, n) {
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
           <i class="sf-shadow"></i>${MORPH.svg()}
-          <span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
+          <i class="sf-blob"></i><span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')}</p>
@@ -2299,7 +2304,10 @@ const SF_HIT = 670;
 function sfPlay() {
   if (!sf) return;
   const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
-  if (fast) { body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
+  if (fast) {                                              // directement la flamme, posée
+    body.querySelectorAll('.sf-morph .mo-col path').forEach((el, i) => el.setAttribute('d', MORPH.final[i]));
+    body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return;
+  }
   body.classList.add('play');
   body.querySelectorAll('.sf-morph .mo-a').forEach(a => { try { a.beginElement(); } catch {} });
   body.querySelectorAll('.sf-morph .mo-i').forEach(a => { try { a.beginElementAt(MORPH.end / 1000); } catch {} });   // puis elle ondule sans fin

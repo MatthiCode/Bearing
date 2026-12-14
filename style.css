@@ -708,7 +708,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-morph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .sf-morph, .sf-morph path { stroke: none; }
 .sf-morph .mo-col { opacity: 0; }
-.sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .13s both; }
+.sf.play .sf-morph .mo-col { animation: sf-tint .2s linear .1s both; }
 @keyframes sf-tint { from { opacity: 0; } to { opacity: 1; } }
 .sf.play .sf-morph .mo-gray { animation: sf-gone .01s linear .45s forwards; }
 @keyframes sf-gone { to { opacity: 0; } }
@@ -818,7 +818,15 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-goal.won { border-color: var(--accent); }
 .sf-goal.won > svg { color: var(--accent); }
 .sf-goal.won small { color: var(--text); font-weight: 600; }
-/* Impact : éclats carrés tout autour, gouttelettes (dont un losange) projetées vers le haut ; ensuite des braises montent */
+/* Impact : la petite boule au bout du cou se détache et s'envole ; éclats carrés tout autour, gouttelettes projetées
+   vers le haut ; ensuite des braises montent */
+.sf-blob { position: absolute; left: 50%; top: 0; width: .62rem; height: .95rem; margin-left: -.31rem; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; }
+.sf.play .sf-blob { animation: sf-blob .62s linear .665s forwards; }
+@keyframes sf-blob {
+  0%   { opacity: 1; translate: 0 0; scale: .8 1.25; animation-timing-function: cubic-bezier(.15, .75, .35, 1); }
+  45%  { opacity: 1; translate: 0 -1.3rem; scale: .95 1.05; animation-timing-function: ease-in; }
+  100% { opacity: 0; translate: 0 -1.7rem; scale: .5; }
+}
 .sf-burst, .sf-embers, .sf-bits { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
 .sf-burst { top: 82%; }
 .sf-bits { top: 76%; }
@@ -835,7 +843,6 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 }
 @keyframes sf-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.2); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.3); } }
 .sf-bits i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
-.sf-bits i.dia { border-radius: .08rem; rotate: 45deg; }
 .sf.play .sf-bits i { animation: sf-bit .62s cubic-bezier(.15, .8, .35, 1) .66s forwards; }
 @keyframes sf-bit { 0% { opacity: 1; translate: 0 0; scale: .4; } 25% { scale: 1.1; } 70% { opacity: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: .5; } }
 .sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
@@ -858,7 +865,6 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .go .sf-goal.won > svg { animation: wk-pop .6s cubic-bezier(.2, 1.8, .4, 1) 1.3s both; }
 /* Moins d'animations : l'écran arrive directement dans son état final */
 .sf.snap * { animation: none !important; transition: none !important; }
-.sf.snap .sf-morph { display: none; }
 .sf.snap .mo-col { opacity: 1; }
 .sf.snap .sf-shadow { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .sf.snap .su-roll b:first-child { opacity: 0; }
