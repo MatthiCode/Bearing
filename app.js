@@ -2062,11 +2062,19 @@ function bindTaskDlg() {
   });
 }
 
-// ---- Rangs
+// ---- Rangs : une page plein écran. En haut, le badge du rang actuel et ce qu'il manque pour le suivant ; puis comment
+// gagner de l'xp ; puis tous les rangs avec leur badge (ceux pas encore atteints sont éteints).
 function openRanks() {
-  const cur = rankIndex(S.xp);
+  const cur = rankIndex(S.xp), next = RANKS[cur + 1];
+  const left = next ? next.xp - S.xp : 0;
   $('#ranksBody').innerHTML = `
-    <h2>rangs</h2>
+    <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
+    <div class="rk-hero">
+      ${rankBadge(cur, 'rk-big')}
+      <h1>${rankLabel(cur)}</h1>
+      <p>${next ? `<b>${left.toLocaleString('fr-FR')} xp</b> avant le ${rankLabel(cur + 1)}` : 'tu as atteint le dernier rang.'}</p>
+      <div class="rk-bar"><i style="width:${rankPct(S.xp).toFixed(1)}%"></i></div>
+    </div>
     <div class="rules">
       <div><b>+${XP_TASK}</b>tâche terminée</div>
       <div><b>+${XP_SUB}</b>étape terminée</div>
@@ -2074,9 +2082,10 @@ function openRanks() {
     </div>
     <div class="rank-list">${RANKS.map((r, i) => `
       <div class="rank-item ${i <= cur ? 'reached' : ''} ${i === cur ? 'current' : ''}">
-        <span class="roman">${r.name}</span><b>${rankLabel(i)}</b><span class="xpv">${r.xp.toLocaleString('fr-FR')} xp</span></div>`).join('')}
+        ${rankBadge(i, 'rk-sm')}<b>${rankLabel(i)}</b><span class="xpv">${r.xp.toLocaleString('fr-FR')} xp</span></div>`).join('')}
     </div>`;
-  $('#dlgRanks').showModal();
+  openSub('ranksPage');
+  haptic('light');
 }
 
 /* ---- Passage de rang : montée en puissance ----
@@ -3351,7 +3360,7 @@ const STEPS = [
   { ch: 'progrès', pg: 'panel', sel: () => '#statStreak', t: 'ta série : touche-la', s: 'chaque jour avec au moins une tâche cochée l’allonge. des paliers rapportent des pièces',
     done: () => sub === 'streakPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#rank', t: 'ton rang : touche-le', s: 'l’xp que tu récoltes te fait monter de rang',
-    done: () => isOpen('dlgRanks') },
+    done: () => sub === 'ranksPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#achvBtn', t: 'tes succès', s: `${DIST.length} distinctions, chaque niveau rapporte un coffre`,
     done: () => sub === 'achvPage' },
   { ch: 'progrès', pg: 'panel', sel: () => '#heatScroll', up: true, t: 'ton activité sur l’année', s: 'touche un carré pour voir le détail du jour',
@@ -4858,7 +4867,7 @@ function init() {
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
-  ['#dlgProfile', '#dlgRanks', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
+  ['#dlgProfile', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
   bindStreakUp(); bindChest(); bindDay(); bindXp(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();

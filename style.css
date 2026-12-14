@@ -625,14 +625,25 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .sub-line span { flex: 1; overflow-wrap: anywhere; }
 .sub-line button { color: var(--muted); width: 2rem; height: 2rem; display: grid; place-items: center; }
 
-.rank-list { display: flex; flex-direction: column; }
-.rank-item { display: flex; align-items: center; gap: .9rem; padding: .7rem 0; color: var(--muted); }
-.rank-item .roman { border-color: #333; color: var(--muted); min-width: 2rem; height: 1.5rem; font-size: .7rem; }
+/* Page des rangs (plein écran) : le badge du rang actuel en grand, puis la liste avec le badge de chaque rang */
+.rk-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .5rem; padding: .4rem 0 .6rem; }
+.rk-hero .rb.rk-big { --sz: 8.5rem; margin-bottom: .4rem; }
+.rk-hero h1 { margin: 0; font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; }
+.rk-hero p { margin: 0; color: var(--muted); font-size: .95rem; }
+.rk-hero p b { color: var(--text); font-weight: 600; }
+.rk-bar { width: 100%; max-width: 16rem; height: .45rem; margin-top: .5rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.rank-list { display: flex; flex-direction: column; margin-top: .4rem; }
+.rank-item { display: flex; align-items: center; gap: 1rem; padding: .55rem 0; color: var(--muted); }
+.rank-item .rb.rk-sm { --sz: 3.1rem; flex: none; }
+.rank-item .rk-sm .rb-in { inset: .18rem; }
+.rank-item:not(.reached) .rk-sm { filter: grayscale(1) brightness(.55); opacity: .6; }
+.rank-item:not(.reached) .rk-sm, .rank-item:not(.reached) .rk-sm b { animation: none; }
 .rank-item b { flex: 1; font-weight: 500; font-size: 1.1rem; }
+.rank-item .rb b { flex: none; font-weight: 900; }
 .rank-item .xpv { font-size: .8rem; font-variant-numeric: tabular-nums; }
 .rank-item.reached { color: var(--text); }
-.rank-item.reached .roman { border-color: var(--accent); color: var(--accent); }
-.rank-item.current { background: var(--surface-2); margin: 0 -.8rem; padding-left: .8rem; padding-right: .8rem; border-radius: .9rem; }
+.rank-item.current { background: var(--surface-2); margin: 0 -.8rem; padding-left: .8rem; padding-right: .8rem; border-radius: 1rem; }
 .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 .rules div { background: var(--surface); border-radius: .9rem; padding: .8rem; font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; gap: .15rem; }
 .rules b { color: #fff; font-size: 1.1rem; font-weight: 600; }
