@@ -29,7 +29,7 @@ const PROMO = 'freebearing';
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
 
-// Rangs en lettres, du rang F au rang SSS.
+// Rangs en lettres, du rang F au rang Ω (au-dessus de S : S+, puis X, puis Ω, le dernier).
 const RANKS = [
   { name: 'F',   xp: 0 },
   { name: 'E',   xp: 100 },
@@ -39,8 +39,8 @@ const RANKS = [
   { name: 'A',   xp: 2000 },
   { name: 'S',   xp: 3200 },
   { name: 'S+',  xp: 5000 },
-  { name: 'SS',  xp: 8000 },
-  { name: 'SSS', xp: 12000 },
+  { name: 'X',   xp: 8000 },
+  { name: 'Ω',   xp: 12000 },
 ];
 const rankLabel = i => 'rang ' + RANKS[i].name;
 // Couleurs de l'app (paramètres) : les teintes sont dans style.css (:root[data-theme]).
