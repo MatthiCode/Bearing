@@ -477,20 +477,25 @@ small { color: var(--muted); }
 .rub-title { margin: 2.2rem 0 .9rem; font-size: .8rem; font-weight: 500; color: var(--muted); }
 
 /* ---------- Parcours des rubriques ---------- */
-.pt-top { align-items: center; }
-.pt-count { display: inline-flex; align-items: center; gap: .3rem; color: var(--soft); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.pt-top { align-items: center; gap: .6rem; }
+.pt-count { display: inline-flex; align-items: center; gap: .2rem; color: var(--soft); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pt-count svg { width: 1.15rem; height: 1.15rem; color: #f2b928; }
 .pt-count b { color: var(--text); font-weight: 700; }
-.pt-counts { display: flex; align-items: center; gap: .9rem; }
+.pt-counts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .3rem .45rem; min-width: 0; }
 .pt-count-q svg { color: #5b8cff; }
 .pt { margin-top: 1.6rem; }
 .pt-unit-wrap { --lip: color-mix(in srgb, var(--c) 62%, #000); }
 .pt-unit-wrap + .pt-unit-wrap { margin-top: .6rem; }
 /* La bannière, unique, collée en haut du parcours : elle prend la couleur et le nom de la rubrique qu'on parcourt.
    Un fond dégradé derrière elle masque le chemin qui défile au-dessus. */
-.pt-head { position: sticky; top: 0; z-index: 9; padding: max(env(safe-area-inset-top), .6rem) 0 .5rem; margin-top: calc(-1 * max(env(safe-area-inset-top), .6rem)); }
-.pt-head::before { content: ""; position: absolute; z-index: -1; inset: 0 -1.5rem; pointer-events: none; background: linear-gradient(var(--bg) 82%, color-mix(in srgb, var(--bg) 0%, transparent)); }
-.pt-head.stuck::before { top: -5rem; }   /* collée : le fond monte aussi jusqu'au bord de l'écran */
+/* Collée, la bannière se cale juste sous l'encoche (le haut de la marge de la page). Son fond n'apparaît qu'une fois
+   collée : il monte jusqu'au bord de l'écran et s'arrête pile aux marges de la page (rien ne dépasse en largeur). */
+.pt-head { position: sticky; top: -.6rem; z-index: 9; padding: .6rem 0 .5rem; margin-top: -.6rem; }
+.pt-head::before { content: ""; position: absolute; z-index: -1; display: none; pointer-events: none;
+  top: calc(-1 * max(env(safe-area-inset-top), 1.2rem)); bottom: -.6rem; left: calc(-1 * clamp(1.25rem, 5vw, 3rem)); right: calc(-1 * clamp(1.25rem, 5vw, 3rem));
+  background: linear-gradient(var(--bg) 84%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+.pt-head.stuck::before { display: block; }
+#tips { overflow-x: hidden; }
 .pt-unit { --lip: color-mix(in srgb, var(--c) 62%, #000); position: relative; display: flex; align-items: center; gap: 1rem; overflow: hidden;
   padding: 1rem 1rem 1rem 1.2rem; border-radius: 1.3rem; color: #fff;
   background: linear-gradient(135deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 42%, color-mix(in srgb, var(--c) 86%, #000) 100%);
