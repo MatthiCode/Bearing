@@ -2361,92 +2361,145 @@ function bindDay() {
 /* ---- Récolte de l'xp : dès qu'une tâche est finie, une page plein écran s'ouvre. Une grosse bulle d'xp à maintenir
    appuyée : son anneau se charge, elle éclate, l'xp file vers la jauge du rang qui se remplit, puis Nord dit un mot.
    « plus tard » : l'xp reste à récolter dans la liste. Le reste (série, journée terminée, coffre) suit à la fermeture. */
-const XP_MSG = ['et de une !', 'bien joué, c’est dans la poche.', 'encore un pas vers ton cap.', 'propre ! la suivante ?', 'ça, c’est fait.', 'une de moins sur ta liste.'];
 let xr = null, xrT = [];
 const xpOf = (tid, ds) => S.rewards.filter(r => !r.claimed && r.date === ds && (r.tid === tid || r.tid === 'streak'));
 const rankPct = xp => { const i = rankIndex(xp), cur = RANKS[i], next = RANKS[i + 1]; return next ? Math.min(100, Math.max(0, (xp - cur.xp) / (next.xp - cur.xp) * 100)) : 100; };
+const nfr = n => n.toLocaleString('fr-FR');
+const xrAt = (ms, fn) => { const me = xr; xrT.push(setTimeout(() => { if (xr && xr === me) fn(); }, ms)); };
+// Écran de fin de niveau : les gains s'additionnent ligne par ligne, puis un toucher envoie l'xp dans la jauge.
 function openXp(t, ds, then) {
   const list = xpOf(t.id, ds);
   if (xr || S.tuto !== 1 || !list.length || document.querySelector('dialog[open]')) { then(); return; }   // une page à la fois
-  const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m, own = list.filter(r => r.tid === t.id).reduce((a, r) => a + r.amount, 0) * m, st = sum - own;
-  const i = rankIndex(S.xp), next = RANKS[i + 1], rnd = (a, b) => a + Math.random() * (b - a);
-  const sparks = Array.from({ length: 18 }, (_, k) => { const a = k / 18 * Math.PI * 2 + rnd(-.2, .2), d = rnd(6, 10);
-    return `<i class="${k % 3 ? '' : 'star'}" style="--dx:${(Math.cos(a) * d).toFixed(1)}rem;--dy:${(Math.sin(a) * d).toFixed(1)}rem;--s:${rnd(.25, .55).toFixed(2)}rem;--t:${rnd(0, .1).toFixed(2)}s"></i>`; }).join('');
-  const me = xr = { tid: t.id, ds, then, done: false, from: S.xp, ri: i };
+  const m = boostX(), base = list.reduce((a, r) => a + r.amount, 0), sum = base * m;
+  const own = list.filter(r => r.tid === t.id).reduce((a, r) => a + r.amount, 0), st = base - own;
+  const sl = list.find(r => r.tid === 'streak'), n = sl && (String(sl.label).match(/\d+/) || [])[0];
+  const i = rankIndex(S.xp), next = RANKS[i + 1];
+  const rows = [{ ic: 'Check', l: esc(t.title), v: own }];
+  if (st) rows.push({ ic: 'Flame', l: `série${n ? ` · ${n} j` : ''}`, v: st });
+  if (m > 1) rows.push({ ic: 'Bolt', l: 'boost', x: m });
+  const me = xr = { tid: t.id, ds, then, phase: 'intro', from: S.xp, ri: i, sum, rows };
   const body = $('#xpBody');
   body.className = 'xr';
   body.innerHTML = `
-    <div class="xr-top">
-      <p class="xr-task">${ico('Check')}<span>${esc(t.title)}</span></p>
-      <div class="xr-stage">
-        <div class="xr-orbw"><button class="xr-orb" id="xrOrb" data-hold="1100" data-hold-hint="maintiens appuyé pour récolter" aria-label="Maintenir pour récolter ${sum} xp">
-          <svg class="xr-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="47"/><circle class="run" cx="50" cy="50" r="47" pathLength="100"/></svg>
-          <span class="xr-core">${ico('Sparkles')}<b>+${sum.toLocaleString('fr-FR')}</b><small>xp</small></span>
-          ${m > 1 ? `<em class="xr-boost">${ico('Bolt')}×${m}</em>` : ''}
-        </button></div>
-        <div class="xr-sparks" aria-hidden="true">${sparks}</div>
-        <div class="xr-won" aria-hidden="true"><b>+${sum.toLocaleString('fr-FR')}</b><span>xp</span></div>
-      </div>
-      ${st ? `<div class="xr-chips"><span>${ico('Check')}+${own}</span><span>${ico('Flame')}+${st}</span></div>` : ''}
+    <h2 class="xr-h">bien joué !</h2>
+    <div class="xr-mid">
+      <ul class="xr-rows">${rows.map(r => `<li class="${r.x ? 'x2' : ''}"><span class="xr-l">${ico(r.ic)}<span>${r.l}</span></span><b>${r.x ? '×' + r.x : '+' + nfr(r.v)}</b></li>`).join('')}</ul>
+      <div class="xr-sum" id="xrSum"><b>+${nfr(sum)}</b><span>xp</span></div>
       <div class="xr-gauge">
         ${rankBadge(i, 'xr-rb')}
-        <div class="xr-bar"><i id="xrFill" style="width:${rankPct(S.xp).toFixed(1)}%"></i></div>
+        <div class="xr-bar" id="xrBar"><i id="xrFill" style="width:${rankPct(S.xp).toFixed(1)}%"></i></div>
         <span class="xr-next">${next ? next.name : ''}</span>
       </div>
-      <p class="xr-total"><b id="xrNow">${S.xp.toLocaleString('fr-FR')}</b> xp</p>
-      ${mzRow('happy', 'xr-mz')}
+      <p class="xr-total"><b id="xrNow">${nfr(S.xp)}</b> xp</p>
     </div>
-    <button class="pill wide xr-ok" id="xrOk">plus tard</button>`;
+    <div class="xr-foot"><button class="pill wide solid xr-go" id="xrGo">récolter</button><button class="xr-later" id="xrOk">plus tard</button></div>
+    <div class="xr-fly" aria-hidden="true"></div>`;
   setTimeout(() => {
     if (xr !== me) return;
     if (document.querySelector('dialog[open]')) { xr = null; me.then(); return; }
-    $('#dlgXp').showModal(); haptic([10]); sfx('pop');
-    requestAnimationFrame(() => body.classList.add('in'));
+    $('#dlgXp').showModal();
+    if (calm.matches) { xrSkip(); return; }
+    requestAnimationFrame(() => { body.classList.add('in'); haptic('medium'); sfx('pop'); });
+    const lis = body.querySelectorAll('.xr-rows li');
+    rows.forEach((r, k) => xrAt(420 + k * 330, () => {          // chaque gain arrive et compte jusqu'à sa valeur
+      lis[k].classList.add('on');
+      if (r.x) { haptic('heavy'); sfx('up', false); }
+      else { countFrom(lis[k].querySelector('b'), 0, r.v, 300, '+'); haptic([8, 40, 8]); sfx('pass', 2 + k * 2); }
+    }));
+    const at = 420 + rows.length * 330 + 120;
+    xrAt(at, () => {                                             // le total s'abat
+      $('#xrSum').classList.add('on'); countFrom($('#xrSum b'), 0, sum, 380, '+');
+      xrAt(200, () => { body.classList.add('shake'); haptic('heavy'); sfx('achv'); });
+    });
+    xrAt(at + 620, () => { body.classList.add('ready'); me.phase = 'ready'; });
   }, calm.matches ? 0 : 560);                                  // le trait finit de rayer la tâche
 }
+// Un toucher pendant l'arrivée des lignes : tout s'affiche d'un coup.
+function xrSkip() {
+  if (!xr || xr.phase !== 'intro') return;
+  xrT.forEach(clearTimeout); xrT = [];
+  const body = $('#xpBody');
+  body.classList.add('snap', 'in', 'ready'); body.classList.remove('shake');
+  body.querySelectorAll('.xr-rows li').forEach((li, k) => { li.classList.add('on'); const r = xr.rows[k]; li.querySelector('b').textContent = r.x ? '×' + r.x : '+' + nfr(r.v); });
+  $('#xrSum').classList.add('on'); $('#xrSum b').textContent = '+' + nfr(xr.sum);
+  xr.phase = 'ready';
+}
 // Un nombre qui défile d'une valeur à une autre.
-function countFrom(el, from, to, ms) {
+function countFrom(el, from, to, ms, pre = '') {
   if (!el) return;
-  if (calm.matches) { el.textContent = to.toLocaleString('fr-FR'); return; }
+  if (calm.matches) { el.textContent = pre + nfr(to); return; }
   const t0 = performance.now();
-  const step = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString('fr-FR'); if (k < 1) requestAnimationFrame(step); };
+  const step = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = pre + nfr(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-HOLDS.xrOrb = () => {
-  if (!xr || xr.done) return;
-  const list = xpOf(xr.tid, xr.ds);
+// « récolter » : l'xp part en billes qui vont remplir la jauge, une par une.
+function xrHarvest() {
+  const x = xr;
+  if (!x || x.phase !== 'ready') return;
+  const list = xpOf(x.tid, x.ds);
   if (!list.length) { $('#dlgXp').close(); return; }
   const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m;
   list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // comme la récolte de la liste
   S.xp += sum; S.xpLog[today()] = (S.xpLog[today()] || 0) + sum;
   save(); render();
-  xr.done = true; xr.to = S.xp; xr.ri2 = rankIndex(S.xp);
-  const body = $('#xpBody'), fast = calm.matches, up = xr.ri2 > xr.ri;
-  const at = (ms, fn) => xrT.push(setTimeout(() => { if (xr) fn(); }, fast ? 0 : ms));
-  body.classList.add('got'); haptic('success'); sfx('harvest');
-  at(420, () => {                                              // l'xp file dans la jauge
-    const fill = $('#xrFill');
-    fill.style.width = (up ? 100 : rankPct(S.xp)).toFixed(1) + '%';
-    countFrom($('#xrNow'), xr.from, xr.to, 900);
-    [0, 120, 240, 360, 480, 600].forEach((d, k) => at(420 + d, () => haptic([5 + k * 2])));
-  });
-  if (up) at(1300, () => { body.classList.add('full'); haptic('heavy'); });
-  at(1250, () => {
-    body.classList.add('go');
-    const ok = $('#xrOk'); ok.textContent = 'continuer'; ok.classList.add('solid');
-    mzShow(body.querySelector('.mz-row'), up ? 'la jauge est pleine… regarde ça !' : XP_MSG[(xr.to + xr.tid.length) % XP_MSG.length], 0);
-  });
-};
+  x.phase = 'fly'; x.to = S.xp; x.ri2 = rankIndex(S.xp);
+  const body = $('#xpBody'), up = x.ri2 > x.ri, fill = $('#xrFill'), bar = $('#xrBar'), now = $('#xrNow');
+  const p0 = rankPct(x.from), p1 = up ? 100 : rankPct(x.to);
+  body.classList.add('fly'); haptic('medium'); sfx('add');
+  if (calm.matches) { fill.style.width = p1.toFixed(1) + '%'; now.textContent = nfr(x.to); xrDone(up); return; }
+  const N = Math.max(10, Math.min(26, Math.round(sum / 3)));
+  const box = body.getBoundingClientRect(), src = $('#xrSum b').getBoundingClientRect(), dst = bar.getBoundingClientRect();
+  const sx0 = src.left + src.width / 2 - box.left, sy = src.top + src.height / 2 - box.top, ey = dst.top + dst.height / 2 - box.top;
+  const layer = body.querySelector('.xr-fly'), rnd = (a, b) => a + Math.random() * (b - a);
+  for (let k = 0; k < N; k++) {
+    const p = p0 + (p1 - p0) * (k + 1) / N, val = x.from + Math.round(sum * (k + 1) / N);
+    const delay = k * 48, dur = rnd(560, 760);
+    const sx = sx0 + rnd(-src.width / 3, src.width / 3), ex = dst.left + dst.width * p / 100 - box.left;
+    const cx = sx + rnd(-110, 110), cy = sy - rnd(50, 150);    // elles jaillissent vers le haut, puis plongent dans la jauge
+    const b = document.createElement('i');
+    if (k % 4 === 3) b.className = 's';
+    layer.appendChild(b);
+    b.animate([
+      { transform: `translate(${sx}px, ${sy}px) scale(0)`, easing: 'cubic-bezier(.2, .8, .4, 1)' },
+      { transform: `translate(${cx}px, ${cy}px) scale(1.4)`, offset: .38, easing: 'cubic-bezier(.6, 0, .9, .5)' },
+      { transform: `translate(${ex}px, ${ey}px) scale(.5)` }
+    ], { duration: dur, delay, fill: 'both' }).onfinish = () => b.remove();
+    xrAt(delay + dur, () => {
+      fill.style.width = p.toFixed(1) + '%'; now.textContent = nfr(val);
+      bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump');
+      haptic([4 + (k % 3) * 3]); sfx('pass', Math.min(8, Math.floor(k * 9 / N)));
+      if (k === N - 1) xrDone(up);
+    });
+  }
+}
+function xrDone(up) {
+  if (!xr) return;
+  const body = $('#xpBody');
+  $('#xrFill').style.width = (up ? 100 : rankPct(xr.to)).toFixed(1) + '%'; $('#xrNow').textContent = nfr(xr.to);
+  xr.phase = 'done'; body.classList.add('done');
+  if (up) body.classList.add('full');
+  haptic(up ? 'heavy' : 'success'); sfx('harvest');
+  $('#xrGo').textContent = 'continuer';
+}
 function bindXp() {
   const dlg = $('#dlgXp');
-  $('#xpBody').addEventListener('click', e => { if (e.target.closest('#xrOk')) dlg.close(); });
+  $('#xpBody').addEventListener('click', e => {
+    if (!xr) return;
+    if (xr.phase === 'intro') { xrSkip(); return; }
+    if (e.target.closest('#xrOk')) dlg.close();
+    else if (e.target.closest('#xrGo')) { if (xr.phase === 'done') dlg.close(); else xrHarvest(); }
+  });
   dlg.addEventListener('close', () => {
     xrT.forEach(clearTimeout); xrT = [];
     const x = xr; xr = null; $('#xpBody').className = 'xr';
     if (!x) return;
-    if (x.done && x.ri2 > x.ri) {                               // nouveau rang : son écran d'abord, puis la suite (série, journée…)
-      setTimeout(() => { showRankUp(x.ri2, x.ri); $('#dlgRankUp').addEventListener('close', () => x.then(), { once: true }); }, calm.matches ? 0 : 250);
-    } else x.then();
+    if (x.phase === 'fly' || x.phase === 'done') {
+      if (x.ri2 > x.ri) {                                       // nouveau rang : son écran d'abord, puis la suite (série, journée…)
+        setTimeout(() => { showRankUp(x.ri2, x.ri); $('#dlgRankUp').addEventListener('close', () => x.then(), { once: true }); }, calm.matches ? 0 : 250);
+        return;
+      }
+    }
+    x.then();
   });
 }
 
