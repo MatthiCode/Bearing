@@ -1629,7 +1629,7 @@ function celebrateJust() {
   const el = $(`#tipsBody [data-node="${CSS.escape(id)}"]`); if (!el) return;
   const c = getComputedStyle(el).getPropertyValue('--c').trim() || '#fff';
   el.classList.remove('just'); void el.offsetWidth; el.classList.add('just');
-  burst(el, { color: c, n: 18, dist: 5 }); haptic('success'); sfx('pop');
+  burst(el, { color: c, n: 18, dist: 5 }); haptic('success'); sfx('done');
   const chest = el.closest('.pt-path').querySelector('.pt-chest.ready');
   if (chest) setTimeout(() => { burst(chest, { color: '#ffc83d', n: 20, dist: 5.5, stars: .5 }); haptic([10, 40, 14, 40, 22]); sfx('up'); }, 520);
 }
@@ -1701,12 +1701,12 @@ function ptScroll() {
   let u = 0;
   document.querySelectorAll('#tipsBody .pt-unit-wrap').forEach(w => { const d = w.querySelector('.pt-div'); if (d && d.getBoundingClientRect().top + d.offsetHeight / 2 < line) u = +w.dataset.unit; });
   if (u !== ptCur) {
-    const first = ptCur < 0; ptCur = u;
+    const first = ptCur < 0, prev = ptCur; ptCur = u;
     head.innerHTML = unitHead(u);
     if (!first && tab === 'tips' && performance.now() > ptQuiet) {
       const b = head.firstElementChild;
       if (!calm.matches) b.classList.add('swap');
-      burst(b, { color: rubColor(T.RUBRIQUES[u]), n: 10, dist: 3.4, stars: .4 }); haptic('tick');
+      burst(b, { color: rubColor(T.RUBRIQUES[u]), n: 10, dist: 3.4, stars: .4 }); haptic('tick'); sfx('unit', u, u > prev);
     }
   }
   const jump = $('#ptJump'), nx = $('#tipsBody .pt-node.next');
@@ -1723,8 +1723,9 @@ function ptScroll() {
 }
 function ptJumpGo() {
   const nx = $('#tipsBody .pt-node.next'); if (!nx) return;
-  haptic('light'); sfx('tab');
   const pg = $('#tips'), r = nx.getBoundingClientRect();
+  haptic('light'); sfx('jump', r.bottom < pg.getBoundingClientRect().top + pg.clientHeight / 2);
+  ptQuiet = performance.now() + 900;   // le défilement traverse peut-être plusieurs rubriques : pas de son ni d'étincelles en route
   pg.scrollTo({ top: pg.scrollTop + r.top - pg.getBoundingClientRect().top - pg.clientHeight * .45, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 // La bulle d'une fiche, sous son bouton.
@@ -1752,7 +1753,8 @@ function closePtPop() { if (ptPop === null) return; ptPop = null; renderTips(); 
 // Toucher une étape : la bulle s'ouvre (ou se ferme si c'était déjà elle).
 function tapNode(id) {
   const was = ptPop === id;
-  haptic(was ? 'tick' : 'light'); sfx('tab');
+  const lk = !was && $(`#tipsBody [data-node="${CSS.escape(id)}"]`)?.classList.contains('locked');
+  haptic(was ? 'tick' : lk ? 'nope' : 'light'); sfx(was ? 'tab' : lk ? 'locked' : 'node');
   ptPop = was ? null : id; renderTips();
   const node = $(`#tipsBody [data-node="${CSS.escape(id)}"], #tipsBody [data-chest="${CSS.escape(id.replace('chest:', ''))}"]`);
   if (!was && node && !node.classList.contains('locked')) burst(node, { color: getComputedStyle(node).getPropertyValue('--c').trim() || '#fff', n: 9, dist: 3.2, stars: .2 });
@@ -1786,7 +1788,7 @@ function openQuiz(rid) {
   ptPop = null; renderTips();
   renderQuiz();
   const dlg = $('#dlgQuiz'); if (!dlg.open) dlg.showModal();
-  haptic('light'); sfx('pop');
+  haptic('light'); sfx('quiz');
 }
 function renderQuiz() {
   if (!qz) return;
@@ -1843,7 +1845,7 @@ function finishQuiz() {
     if (after > before) qz.rankUp = [after, before];
   }
   save(); renderProfile(); renderTips();
-  haptic(sc === qz.qs.length ? 'party' : sc >= QUIZ_PASS ? 'success' : 'nope'); sfx(sc >= QUIZ_PASS ? 'achv' : 'nope');
+  haptic(sc === qz.qs.length ? 'party' : sc >= QUIZ_PASS ? 'success' : 'nope'); sfx(sc === qz.qs.length ? 'perfect' : sc >= QUIZ_PASS ? 'win' : 'fail');
   if (qz.firstPass) achv(900);
 }
 function bindQuiz() {
@@ -1851,21 +1853,21 @@ function bindQuiz() {
   $('#quizBody').addEventListener('click', e => {
     if (!qz) return;
     const a = e.target.closest('[data-ans]');
-    if (a && !qz.checked) { qz.pick = qz.qs[qz.i].a[+a.dataset.ans]; haptic('tick'); sfx('toggle'); renderQuiz(); return; }
-    if (e.target.closest('#qzX, #qzDone')) { dlg.close(); return; }
+    if (a && !qz.checked) { qz.pick = qz.qs[qz.i].a[+a.dataset.ans]; haptic('tick'); sfx('pick'); renderQuiz(); return; }
+    if (e.target.closest('#qzX, #qzDone')) { sfx('tab'); dlg.close(); return; }
     if (e.target.closest('#qzAgain')) { openQuiz(qz.r.id); return; }
     if (e.target.closest('#qzGo')) {
       const q = qz.qs[qz.i];
       if (!qz.checked) {
         if (qz.pick === null) return;
         qz.checked = true; const ok = qz.pick === q.good; qz.res.push(ok); if (ok) qz.right++;
-        if (ok) { haptic('success'); sfx('check'); } else { haptic('nope'); sfx('nope'); }
+        if (ok) { haptic('success'); sfx('right'); } else { haptic('nope'); sfx('wrong'); }
         renderQuiz();
         const card = $('#quizBody .qz-a.right');
         if (ok && card) burst(card, { color: '#4fe0a0', n: 16, dist: 5, stars: .45 });
         if (ok) { const bar = $('#quizBody .qz-bar'); if (bar) { bar.classList.remove('glow'); void bar.offsetWidth; bar.classList.add('glow'); } }
       } else {
-        qz.i++; qz.pick = null; qz.checked = false;
+        qz.i++; qz.pick = null; qz.checked = false; if (qz.i < qz.qs.length) { haptic('tick'); sfx('next'); }
         if (qz.i >= qz.qs.length) finishQuiz();
         renderQuiz();
       }
@@ -1907,11 +1909,12 @@ function openTip(id) {
     const before = rankIndex(S.xp), n = XP_TIP * boostX();       // la 1re lecture rapporte de l'xp
     S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n;
     save(); renderProfile();
-    toast(`+${n} xp · fiche lue`);
+    toast(`+${n} xp · fiche lue`); sfx('xp');
     const after = rankIndex(S.xp);
     if (after > before) setTimeout(() => showRankUp(after, before), 900);
   }
   renderTip();
+  sfx('page');
   openSub('tipPage');
   renderTips();
   if (first) achv(900);

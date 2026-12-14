@@ -79,6 +79,26 @@
     slam() { tone(150, 0, .5, { vol: .32, to: 42 }); tone(75, 0, .6, { type: 'triangle', vol: .18, to: 38 }); hiss(0, .35, { from: 1200, to: 160, vol: .09, q: .6 }); },
     pop() { tone(N[4], 0, .07, { vol: .12, to: N[9] }); hiss(0, .08, { from: 2500, to: 900, vol: .03 }); },          // la mascotte sort de son nuage
     crack(i = 0) { hiss(0, .12, { from: 5200 - i * 600, to: 1500, vol: .1, q: .8 }); tone(1400 + i * 260, 0, .05, { type: 'triangle', vol: .05, to: 700 }); },   // la glace se fend
+    // ---- Parcours des rubriques et quiz
+    node() { tone(N[3], 0, .09, { vol: .13, to: N[7] }); tone(N[9], .045, .07, { type: 'triangle', vol: .04 }); },          // une bulle s'ouvre : « blop » qui monte
+    locked() { tone(220, 0, .11, { type: 'triangle', vol: .12, to: 150 }); hiss(0, .07, { from: 700, to: 400, vol: .025 }); },   // étape verrouillée : un toc sourd
+    page() { hiss(0, .16, { from: 1800, to: 5200, vol: .045, q: .9 }); tone(N[7], .07, .07, { type: 'triangle', vol: .04 }); },  // une fiche s'ouvre : page qu'on tourne
+    xp() { [N[7], N[9], N[11]].forEach((f, i) => tone(f, .1 + i * .055, .22, { vol: .06 })); },                              // de l'xp gagnée : trois étincelles
+    done() { tone(N[2], 0, .1, { vol: .14, to: N[5] }); [N[7], N[9], N[12]].forEach((f, i) => tone(f, .08 + i * .05, .3, { type: 'triangle', vol: .07 })); },   // une étape vient d'être faite
+    // Changement de rubrique : un souffle et deux notes, plus aiguës de rubrique en rubrique (vers le bas) ou l'inverse
+    unit(u = 0, down = true) {
+      const b = Math.min(u, 5); hiss(0, .22, { from: down ? 700 : 2600, to: down ? 2600 : 700, vol: .045 });
+      tone(N[b], .05, .16, { type: 'triangle', vol: .09 }); tone(N[b + 4], .12, .3, { vol: .08 });
+    },
+    jump(up) { hiss(0, .3, { from: up ? 600 : 3400, to: up ? 3400 : 600, vol: .05 }); tone(up ? N[3] : N[8], 0, .22, { vol: .06, to: up ? N[8] : N[3] }); },
+    quiz() { [N[0], N[2], N[4], N[7]].forEach((f, i) => tone(f, i * .05, .2, { type: 'triangle', vol: .08 })); },            // le quiz s'ouvre
+    pick() { tone(N[5], 0, .05, { type: 'triangle', vol: .09 }); tone(N[6], .03, .04, { vol: .04 }); },                       // on choisit une réponse
+    right() { tone(N[5], 0, .12, { type: 'triangle', vol: .13 }); tone(N[7], .08, .14, { type: 'triangle', vol: .13 }); tone(N[10], .16, .4, { vol: .1 }); hiss(.14, .2, { from: 4000, to: 7000, vol: .025 }); },   // bonne réponse : « ding-ding » brillant
+    wrong() { tone(233, 0, .14, { type: 'square', vol: .04, to: 200 }); tone(175, .13, .22, { type: 'square', vol: .04, to: 140 }); },   // mauvaise réponse : deux notes qui descendent
+    next() { tone(N[4], 0, .06, { type: 'triangle', vol: .08, to: N[6] }); },
+    win() { [N[0], N[2], N[4], N[5]].forEach((f, i) => tone(f, i * .1, .45, { type: 'triangle', vol: .1, attack: .01 })); tone(N[9], .42, .7, { vol: .08, attack: .02 }); },   // quiz réussi : petite fanfare
+    perfect() { [N[0], N[2], N[4], N[5], N[7], N[9]].forEach((f, i) => tone(f, i * .08, .5, { type: 'triangle', vol: .1, attack: .01 })); [N[10], N[12]].forEach((f, i) => tone(f, .5 + i * .12, .9, { vol: .07, attack: .02 })); hiss(.45, .6, { from: 3000, to: 8000, vol: .04 }); },   // sans-faute
+    fail() { [N[4], N[2], N[0]].forEach((f, i) => tone(f, i * .14, .3, { type: 'triangle', vol: .09 })); tone(392, .42, .5, { type: 'triangle', vol: .07, to: 370 }); },   // quiz raté : trois notes qui descendent, sans dureté
     nope() { tone(196, 0, .09, { type: 'square', vol: .035 }); tone(165, .11, .13, { type: 'square', vol: .035 }); },   // « non » grave, discret
   };
 
