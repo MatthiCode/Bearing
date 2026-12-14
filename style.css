@@ -526,13 +526,23 @@ small { color: var(--muted); }
 .pt-node.read svg { width: 1.5rem; height: 1.5rem; }
 /* Le quiz de la rubrique : un bouton plus grand, un « ? » en gros */
 .pt-row-quiz { height: 7.6rem; }
-.pt-node.pt-quiz { width: 5.4rem; height: 4.9rem; box-shadow: 0 .48rem 0 var(--lip); }
-/* Le quiz n'a pas de halo (ni lueur, ni anneau qui pulse) : juste son relief */
-.pt-node.pt-quiz, .pt-node.pt-quiz.next { box-shadow: 0 .48rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2); animation: none; }
-.pt-node.pt-quiz.read { box-shadow: 0 .48rem 0 var(--lip), inset 0 0 0 .2rem rgba(255, 214, 102, .55), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2); }
-.pt-node.pt-quiz:not(.locked) { outline: .18rem solid rgba(255, 255, 255, .55); outline-offset: -.5rem; }
-.pt-node.pt-quiz.locked { box-shadow: 0 .48rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08), inset 0 -.3rem .5rem rgba(0, 0, 0, .3); }
-.pt-qm { position: relative; z-index: 1; font-size: 2.3rem; font-weight: 900; line-height: 1; text-shadow: 0 .12rem 0 rgba(0, 0, 0, .2); }
+.pt-node.pt-quiz { width: 5.7rem; height: 4.8rem; }
+/* Le quiz façon « palet » : une face pleine (sans contour ni halo), une épaisseur marquée, une grande tache de lumière
+   inclinée, et le logo dans un ton foncé de la couleur */
+.pt-node.pt-quiz, .pt-node.pt-quiz.next, .pt-node.pt-quiz.read {
+  --qf: color-mix(in srgb, var(--c) 86%, #fff); --qi: color-mix(in srgb, var(--c) 66%, #2a0a3a);
+  background: radial-gradient(70% 55% at 28% 22%, rgba(255, 255, 255, .22), transparent 70%), var(--qf);
+  box-shadow: 0 .6rem 0 var(--lip); outline: none; animation: none; }
+.pt-node.pt-quiz::after { inset: 15% 13% 19% 15%; height: auto; border-radius: 32%; background: rgba(255, 255, 255, .17); transform: rotate(-26deg) skewX(-6deg); }
+.pt-node.pt-quiz svg.pt-ql { position: relative; z-index: 1; width: 2.85rem; height: 2.85rem; color: var(--qi); filter: none; }
+.pt-ql .ql-b { fill: currentColor; }
+.pt-ql .ql-q { fill: none; stroke: var(--qf); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.pt-ql .ql-d { fill: var(--qf); }
+.pt-ql .ql-h { fill: rgba(255, 255, 255, .32); }
+.pt-node.pt-quiz.locked { --qf: #3a3a41; --qi: #25252a; background: radial-gradient(70% 55% at 28% 22%, rgba(255, 255, 255, .06), transparent 70%), var(--qf); box-shadow: 0 .6rem 0 #17171a; }
+.pt-node.pt-quiz.locked::after { opacity: .35; }
+.pt-node.pt-quiz.locked .ql-h { fill: rgba(255, 255, 255, .06); }
+.pt-node.pt-quiz:active { transform: translateY(.6rem); }
 .pt-row-quiz .pt-start { bottom: calc(50% + 3.1rem); }
 /* La fiche à lire : un anneau qui pulse autour, et « commencer » qui flotte au-dessus */
 .pt-node.next { box-shadow: 0 .4rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 60%, transparent), 0 0 1.8rem color-mix(in srgb, var(--c) 55%, transparent); animation: pt-ring 1.8s ease-in-out infinite; }

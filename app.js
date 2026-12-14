@@ -1619,6 +1619,12 @@ function stepLocked(id) {
   const n = nextStep(); return !!n && i > PATH.indexOf(n);
 }
 const ZIG = [0, -.72, -1, -.72, 0, .72, 1, .72];   // le chemin serpente (multiplié par l'amplitude, et inversé une rubrique sur deux)
+// Logo du quiz : une bulle de dialogue épaisse, un point d'interrogation (une coche une fois réussi) découpé dedans,
+// et deux reflets clairs en haut à gauche. Dessiné dans un ton foncé de la couleur de la rubrique.
+const quizLogo = ok => `<svg class="pt-ql" viewBox="0 0 48 48" aria-hidden="true">
+  <path class="ql-b" d="M15 6h18a10 10 0 0 1 10 10v9a10 10 0 0 1-10 10H23l-8.2 6.6c-1 .8-2.3 0-2.3-1.2V34.6A10 10 0 0 1 5 25v-9A10 10 0 0 1 15 6z"/>
+  ${ok ? '<path class="ql-q" d="M16.5 21.5l5 4.8 9.5-10"/>' : '<path class="ql-q" d="M19.6 16.4a4.6 4.6 0 1 1 6.6 4.1c-1.4.7-2.2 1.7-2.2 3.1v.4"/><circle class="ql-d" cx="24" cy="29.6" r="2.3"/>'}
+  <ellipse class="ql-h" cx="11.6" cy="14.2" rx="2" ry="3.4" transform="rotate(32 11.6 14.2)"/><ellipse class="ql-h" cx="16" cy="10.4" rx="1.4" ry="1.9" transform="rotate(60 16 10.4)"/></svg>`;
 const SPARK = '<span class="pt-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';   // étoiles qui scintillent autour
 let ptJust = null;              // étape qui vient d'être faite : elle « éclate » au retour sur le parcours
 // Au retour sur le parcours après une 1re lecture ou une 1re réussite de quiz : l'étape rebondit dans une gerbe de
@@ -1655,7 +1661,7 @@ function renderTips() {
     const qid = 'quiz:' + r.id, qNext = nx && nx.id === qid, qLocked = stepLocked(qid);
     const quiz = r.quiz ? `<div class="pt-row pt-row-quiz" style="--x:${x(r.tips.length)};--sd:${(r.tips.length * .45).toFixed(2)}s">
         ${qNext ? `<span class="pt-start">quiz</span>${SPARK}` : ''}
-        <button class="pt-node pt-quiz ${qOk ? 'read' : ''} ${qNext ? 'next' : ''} ${qLocked ? 'locked' : ''}" data-node="${qid}" aria-label="Quiz ${esc(r.name)}${qOk ? ', réussi' : qLocked ? ', verrouillé' : ''}">${qOk ? ico('Check') : qLocked ? ico('Lock') : '<b class="pt-qm">?</b>'}</button>
+        <button class="pt-node pt-quiz ${qOk ? 'read' : ''} ${qNext ? 'next' : ''} ${qLocked ? 'locked' : ''}" data-node="${qid}" aria-label="Quiz ${esc(r.name)}${qOk ? ', réussi' : qLocked ? ', verrouillé' : ''}">${quizLogo(qOk)}</button>
         ${ptPop === qid ? quizPopHTML(r, qOk, qLocked) : ''}</div>` : '';
     const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
     const chest = `<div class="pt-row" style="--x:${x(r.tips.length + 1)}">
