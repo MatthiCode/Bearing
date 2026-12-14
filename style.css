@@ -550,7 +550,8 @@ small { color: var(--muted); }
 .pt-node.locked::after { opacity: .35; }
 .pt-node.locked svg { width: 1.8rem; height: 1.8rem; }
 .pt-node.pt-quiz svg { width: 2.6rem; height: 2.6rem; }
-.pt-node.locked::before, .pt-chest.locked::before, .pt-chest.opened::before { display: none; }
+.pt-node.locked::before, .pt-chest.locked::before { display: none; }
+.pt-chest.opened::before { animation-duration: 6s; }
 /* Juste fait : il rebondit */
 .pt-node.just { animation: pt-just .7s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes pt-just { 0% { transform: scale(.6); } 45% { transform: scale(1.22, .88); } 70% { transform: scale(.94, 1.06); } 100% { transform: none; } }
@@ -585,7 +586,11 @@ small { color: var(--muted); }
   color: #6b3d00; animation: pt-wiggle 2.2s ease-in-out infinite; }
 .pt-chest.ready::before { animation-duration: 2s; animation-delay: .3s; }
 @keyframes pt-wiggle { 0%, 70%, 100% { rotate: 0deg; } 76% { rotate: -7deg; } 84% { rotate: 6deg; } 92% { rotate: -3deg; } }
-.pt-chest.opened { background: #1e1e22; box-shadow: 0 .4rem 0 #121214; color: #3c3c42; }
+/* Coffre récupéré : il garde sa couleur dorée (sans trémousser ni rayonner), marqué d'une pastille verte cochée */
+.pt-chest.opened { background: radial-gradient(120% 90% at 50% 10%, #ffe68a 0%, #ffc93d 40%, #e8960f 100%); box-shadow: 0 .4rem 0 #a86b05, inset 0 .14rem 0 rgba(255, 255, 255, .6); color: #6b3d00; }
+.pt-chk { position: absolute; z-index: 3; left: 50%; top: 50%; width: 1.6rem; height: 1.6rem; margin: -2.75rem 0 0 1.55rem; translate: var(--x) 0; border-radius: 50%;
+  display: grid; place-items: center; background: #35c98a; color: #fff; box-shadow: 0 .15rem 0 #1f8a5b, 0 0 0 .2rem var(--bg); pointer-events: none; }
+.pt-chk svg { width: 1rem; height: 1rem; fill: currentColor; }
 /* La mascotte, à côté du chemin, du côté où il ne passe pas */
 .pt-mz { position: absolute; top: 10.6rem; width: 7.6rem; height: 8.9rem; pointer-events: none; }
 .pt-mz.right { right: -.4rem; } .pt-mz.left { left: -.4rem; }

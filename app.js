@@ -1659,7 +1659,7 @@ function renderTips() {
         ${ptPop === qid ? quizPopHTML(r, qOk, qLocked) : ''}</div>` : '';
     const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
     const chest = `<div class="pt-row" style="--x:${x(r.tips.length + 1)}">
-      ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>
+      ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>${opened ? `<span class="pt-chk" aria-hidden="true">${ico('Check')}</span>` : ''}
       ${ptPop === key ? chestPopHTML(r, opened, all - n, qOk) : ''}</div>`;
     // Une rubrique encore fermée (sa 1re étape est verrouillée) : tout son chemin est grisé, mascotte comprise.
     const shut = stepLocked(r.tips[0] ? r.tips[0].id : 'quiz:' + r.id);
