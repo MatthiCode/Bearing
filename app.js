@@ -2581,6 +2581,8 @@ function bindThaw() {
 
 function renderChest() {
   const n = S.chests.length, b = $('#chestBtn');
+  $('.tab[data-tab="shop"]').classList.toggle('ping', n > 0);   // un coffre attend dans la boutique
+  if (!b) return;
   b.classList.toggle('ready', n > 0);
   b.innerHTML = n ? `
     <span class="cc-ico">${chestIco()}${n > 1 ? `<em>${n}</em>` : ''}</span>
@@ -2715,9 +2717,10 @@ function bindChest() {
     ch = null; render();
     if (r1 > r0) setTimeout(() => showRankUp(r1, r0), 300);
   });
-  $('#chestBtn').addEventListener('click', () => {
+  $('#shopBody').addEventListener('click', e => {          // le coffre du jour est dans la boutique
+    if (!e.target.closest('#chestBtn')) return;
     if (S.chests.length) { sfx('tab'); return openChest(); }
-    toast(S.chestDay === today() ? 'coffre du jour déjà récupéré · reviens demain' : 'termine toutes tes tâches du jour pour gagner un coffre', 'boutique', openShop);
+    toast(S.chestDay === today() ? 'coffre du jour déjà récupéré · reviens demain' : 'termine toutes tes tâches du jour pour gagner un coffre');
   });
 }
 
@@ -2848,7 +2851,7 @@ function achv(delay = 700) {
 }
 
 function renderCoins() {
-  $('#coinCount').textContent = $('#homeCoinsN').textContent = S.coins.toLocaleString('fr-FR');
+  $('#homeCoinsN').textContent = S.coins.toLocaleString('fr-FR');
   $('#homeCoins').setAttribute('aria-label', `${S.coins} pièces : ouvrir la boutique`);
 }
 
@@ -3576,6 +3579,7 @@ function renderShop() {
       tag: boosting ? `${ico('Bolt')}${fmtLeft(S.boost.until - Date.now())}` : '', right: price(BOOST_PRICE) })}
 
     <h2 class="sh-sec">coffres</h2>
+    <button class="chest-card" id="chestBtn"></button>
     ${['commun', 'rare', 'epique'].map(r => card({ buy: 'chest-' + r, art: SHOP_ART.chest(r), name: CHEST[r].name, off: chFull,
       right: chFull ? '<span class="sh-price max">max</span>' : price(CHEST_PRICE[r]) })).join('')}
 
@@ -3596,6 +3600,7 @@ function renderShop() {
     <h2 class="sh-sec">code promo</h2>
     ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing</span></button></div>`
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
+  renderChest();
 }
 function bindShop() {
   const body = $('#shopBody');
@@ -4011,7 +4016,7 @@ async function loadFriends() {
 function frDot() {
   const t = document.querySelector('.tab[data-tab="friends"]'); if (!t) return;
   const seen = +localStorage.getItem(SEEN_KEY) || 0;
-  t.classList.toggle('dot', !!(FR && acct && ((FR.reqIn || []).length || (FR.news || []).some(n => n.at > seen))));
+  t.classList.toggle('ping', !!(FR && acct && ((FR.reqIn || []).length || (FR.news || []).some(n => n.at > seen))));
 }
 const frName = u => u.name || '@' + u.handle;
 function avHTML(u, cls = '') {
@@ -4307,7 +4312,6 @@ function bindNav() {
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = () => openAchv();
-  $('#shopBtn').onclick = openShop;
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
   bindShop(); bindFriends(); wireDialog($('#dlgAcct'));
   // Toucher le compteur de série rejoue l'animation « série +1 ».

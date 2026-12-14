@@ -335,7 +335,7 @@ small { color: var(--muted); }
 .xp-ends { font-variant-numeric: tabular-nums; }
 .xp-ends b { font-weight: 500; color: var(--text); }
 /* Succès et boutique : deux cartes côte à côte */
-.p-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: .6rem; }
+.p-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin-top: .6rem; }
 .p-link {
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .75rem; align-items: center; text-align: left;
   padding: .85rem .9rem; border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s;
@@ -347,7 +347,6 @@ small { color: var(--muted); }
 .p-link > b { font-weight: 600; font-size: 1rem; }
 .p-link small { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .p-link small b { color: var(--text); font-weight: 600; }
-#shopBtn .p-link-ico { color: var(--accent); }
 .tracker { margin-top: .6rem; padding: 1rem 1rem .9rem; border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); }
 .tracker-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .9rem; }
 .tracker-head b { font-weight: 600; font-size: 1.05rem; }
@@ -931,7 +930,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .hv-boost { display: inline-flex; align-items: center; gap: .1rem; font-style: normal; font-weight: 700; font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; margin-left: .25rem; background: var(--accent); color: var(--on-accent); vertical-align: .08em; }
 .hv-boost svg { width: .7rem; height: .7rem; }
 
-/* ---- Carte « coffres » du panneau progression */
+/* ---- Carte « coffre du jour », en tête des coffres de la boutique */
 .chest-card {
   width: 100%; margin-top: .6rem; display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; text-align: left;
   border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); transition: transform .15s, border-color .2s;
@@ -1947,8 +1946,8 @@ dialog.rank-full::backdrop { background: #000; }
 }
 
 /* ---------- Amis : classement de la semaine, séries à deux, profils ---------- */
-.tab.dot > [data-ico] { position: relative; }
-.tab.dot > [data-ico]::after { content: ""; position: absolute; top: -.1rem; right: -.25rem; width: .5rem; height: .5rem; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 2px rgba(20, 20, 22, .9); animation: fr-dot .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.tab.ping > [data-ico] { position: relative; }
+.tab.ping > [data-ico]::after { content: ""; position: absolute; top: -.1rem; right: -.25rem; width: .5rem; height: .5rem; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 2px rgba(20, 20, 22, .9); animation: fr-dot .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes fr-dot { from { transform: scale(0); } }
 .fr-av { display: grid; place-items: center; flex: none; width: 2.7rem; height: 2.7rem; border-radius: 50%; background: var(--fc, var(--surface-2)) center / cover; color: #fff; font-size: 1.05rem; font-weight: 700; box-shadow: 0 0 0 1px var(--line); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .fr-hello { display: flex; flex-direction: column; align-items: center; gap: 1.6rem; padding-top: 2.4rem; }
@@ -2089,7 +2088,7 @@ dialog.rank-full::backdrop { background: #000; }
 .ac-handle .primary:disabled { opacity: .45; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fr-row, .fs-item, .lb-row, .fp-stat, .fp-av, .fp-rank, .lb-row.t1 .lb-pos, .tab.dot > [data-ico]::after { animation: none; }
+  .fr-row, .fs-item, .lb-row, .fp-stat, .fp-av, .fp-rank, .lb-row.t1 .lb-pos, .tab.ping > [data-ico]::after { animation: none; }
   .fs-item.lit .fs-n svg, .fp-flame.lit svg { animation: none; }
 }
 
