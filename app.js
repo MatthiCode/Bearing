@@ -1663,8 +1663,7 @@ function renderTips() {
       ${ptPop === key ? chestPopHTML(r, opened, all - n, qOk) : ''}</div>`;
     return `<section class="pt-unit-wrap" style="--c:${rubColor(r)}">
       <header class="pt-unit ${full ? 'full' : ''}">
-        <div class="pt-unit-txt"><small>rubrique ${u + 1} · ${n}/${all} ${n > 1 ? 'lues' : 'lue'}</small><b>${esc(r.name)}</b><span>${esc(r.desc)}</span></div>
-        <span class="pt-unit-ico">${ico(full ? 'Check' : r.ico)}</span>
+        <div class="pt-unit-txt"><small>rubrique ${u + 1}</small><b>${esc(r.name)}</b></div>
       </header>
       <div class="pt-path">
         <div class="pt-mz ${side > 0 ? 'right' : 'left'}" aria-hidden="true">${mascotSvg(u % 3 === 1 ? 'wink' : 'happy')}</div>

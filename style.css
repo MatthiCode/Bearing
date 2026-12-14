@@ -494,12 +494,8 @@ small { color: var(--muted); }
   transform: translateX(-130%); animation: pt-shine 7s ease-in-out 1.5s infinite; }
 .pt-unit > * { position: relative; z-index: 1; }
 .pt-unit-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
-.pt-unit small { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
-.pt-unit b { font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
-.pt-unit span { font-size: .85rem; opacity: .85; }
-.pt-unit-ico { flex: none; width: 3rem; height: 3rem; border-radius: 1rem; display: grid; place-items: center; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .25); }
-.pt-unit-ico svg { width: 1.4rem; height: 1.4rem; fill: currentColor; }
-.pt-unit.full .pt-unit-ico { background: #fff; color: var(--c); }
+.pt-unit small { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.pt-unit b { font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 /* Le chemin : une ligne par fiche, le bouton décalé à gauche ou à droite (--x) */
 .pt-path { position: relative; padding: 2.4rem 0 2.8rem; }
 .pt-row { position: relative; display: flex; justify-content: center; align-items: center; height: 7rem; }
@@ -531,9 +527,11 @@ small { color: var(--muted); }
 /* Le quiz de la rubrique : un bouton plus grand, un « ? » en gros */
 .pt-row-quiz { height: 7.6rem; }
 .pt-node.pt-quiz { width: 5.4rem; height: 4.9rem; box-shadow: 0 .48rem 0 var(--lip); }
-.pt-node.pt-quiz.next { box-shadow: 0 .48rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 60%, transparent), 0 0 2rem color-mix(in srgb, var(--c) 55%, transparent); }
+/* Le quiz n'a pas de halo (ni lueur, ni anneau qui pulse) : juste son relief */
+.pt-node.pt-quiz, .pt-node.pt-quiz.next { box-shadow: 0 .48rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2); animation: none; }
+.pt-node.pt-quiz.read { box-shadow: 0 .48rem 0 var(--lip), inset 0 0 0 .2rem rgba(255, 214, 102, .55), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2); }
 .pt-node.pt-quiz:not(.locked) { outline: .18rem solid rgba(255, 255, 255, .55); outline-offset: -.5rem; }
-.pt-node.pt-quiz.locked { box-shadow: 0 .48rem 0 #18181b; }
+.pt-node.pt-quiz.locked { box-shadow: 0 .48rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08), inset 0 -.3rem .5rem rgba(0, 0, 0, .3); }
 .pt-qm { position: relative; z-index: 1; font-size: 2.3rem; font-weight: 900; line-height: 1; text-shadow: 0 .12rem 0 rgba(0, 0, 0, .2); }
 .pt-row-quiz .pt-start { bottom: calc(50% + 3.1rem); }
 /* La fiche à lire : un anneau qui pulse autour, et « commencer » qui flotte au-dessus */
