@@ -19,6 +19,8 @@
 }
 /* Couleurs de l'app (paramètres) : un accent pour ce qui est « rempli » (boutons, xp, activité, interrupteurs…)
    et des fonds sombres légèrement teintés. Le texte reste blanc, le rouge et le vert gardent leur sens. */
+:root { --flame-core: #a9a9ae; }
+:root[data-theme] { --flame-core: color-mix(in srgb, var(--accent) 42%, #fff); }
 :root[data-theme="violet"]   { --accent: #b9a2ff; --on-accent: #1a1033; --bg: #08060f; --surface: #13101d; --surface-2: #1c1828; --line: #2a2538; --sheet: #0f0c18; }
 :root[data-theme="nuit"]     { --accent: #8fb0ff; --on-accent: #0a1530; --bg: #04070f; --surface: #0e131f; --surface-2: #161c2b; --line: #232b3d; --sheet: #0a0f1a; }
 :root[data-theme="rose"]     { --accent: #e8a6b6; --on-accent: #3a1520; --bg: #0d0709; --surface: #1a1215; --surface-2: #241a1e; --line: #33262b; --sheet: #140d10; }
@@ -701,47 +703,22 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 /* Flamme, nombre et libellé forment un groupe centré ; il remonte quand la carte de la semaine arrive (FLIP) */
 .sf-fw { position: relative; display: flex; flex-direction: column; align-items: center; }
 .sf-flame { position: relative; width: 8.5rem; height: 8.5rem; }
-.sf-flame::before {   /* halo : il éclate quand la flamme naît, puis vacille */
-  content: ""; position: absolute; inset: -5.5rem; border-radius: 50%; pointer-events: none; opacity: 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
-}
-.sf.play .sf-flame::before { animation: sf-halo .8s ease-out .67s forwards, sf-flicker 2.3s ease-in-out 1.5s infinite; }
-@keyframes sf-halo { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; transform: scale(1.3); filter: brightness(1.8); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes sf-flicker { 0%, 100% { opacity: 1; } 40% { opacity: .82; } 70% { opacity: .95; } }
-/* La transformation (formes animées en SVG, 0,73 s) : grise, elle prend la couleur pendant qu'elle est en galet */
-.sf-morph, .sf-fill { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.sf-morph { overflow: visible; }
+/* La transformation (formes animées en SVG, 0,79 s) : grise, elle prend la couleur pendant qu'elle est en galet,
+   et finit sur la flamme ; à sa naissance elle rebondit (étirée, écrasée), puis respire doucement */
+.sf-morph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 95%; }
 .sf-morph, .sf-morph path { stroke: none; }
 .sf-morph .mo-col { opacity: 0; }
 .sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .12s both; }
 @keyframes sf-tint { from { opacity: 0; } to { opacity: 1; } }
-.sf.play .sf-morph { animation: sf-gone .01s linear .73s forwards; }
-@keyframes sf-gone { to { opacity: 0; } }
-/* La vraie flamme naît de la flaque : écrasée, elle jaillit en s'étirant, puis se pose en rebondissant */
-.sf-fill { transform-origin: 50% 95%; opacity: 0; filter: drop-shadow(0 0 1.1rem color-mix(in srgb, var(--accent) 60%, transparent)); }
-.sf-fill svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.sf.play .sf-fill { animation: sf-born .55s linear .71s forwards; }
+.sf.play .sf-morph { animation: sf-born .55s linear .72s forwards, sf-breath 2.6s ease-in-out 1.4s infinite; }
 @keyframes sf-born {
-  0%   { opacity: 1; transform: scale(1.3, .32); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  22%  { transform: scale(.86, 1.2); animation-timing-function: ease-in-out; }
-  48%  { transform: scale(1.06, .94); animation-timing-function: ease-in-out; }
-  74%  { transform: scale(.98, 1.02); animation-timing-function: ease-out; }
-  100% { opacity: 1; transform: none; }
+  0%   { transform: none; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  26%  { transform: scale(.86, 1.16); animation-timing-function: ease-in-out; }
+  52%  { transform: scale(1.07, .93); animation-timing-function: ease-in-out; }
+  76%  { transform: scale(.98, 1.02); animation-timing-function: ease-out; }
+  100% { transform: none; }
 }
-/* Chaque langue ondule à son rythme, depuis sa base (durées premières entre elles : le mouvement ne se répète pas) */
-.sf-fill path { transform-box: fill-box; transform-origin: 50% 100%; }
-.sf-fill .fx-o { animation: fx-o 2.6s ease-in-out infinite; }
-.sf-fill .fx-m { animation: fx-m 1.9s ease-in-out -.5s infinite; }
-.sf-fill .fx-c { animation: fx-c 1.3s ease-in-out -.2s infinite; }
-@keyframes fx-o { 0%, 100% { transform: none; } 25% { transform: scale(1.02, .97) skewX(-1.6deg); } 50% { transform: scale(.98, 1.04) skewX(1.4deg); } 75% { transform: scale(1.01, .99) skewX(-.6deg); } }
-@keyframes fx-m { 0%, 100% { transform: none; } 30% { transform: scale(.96, 1.07) skewX(2.2deg); } 65% { transform: scale(1.03, .95) skewX(-2deg); } }
-@keyframes fx-c { 0%, 100% { transform: none; } 35% { transform: scale(.93, 1.1) skewX(-3deg); } 70% { transform: scale(1.04, .94) skewX(2.5deg); } }
-/* Flammèches qui s'échappent du sommet, une fois née */
-.fx-tip { opacity: 0; }
-.fx-tip path { transform-box: fill-box; transform-origin: 50% 100%; }
-.sf.play .fx-tip { animation: fx-tip 1.9s ease-out 1.6s infinite; }
-.sf.play .fx-tip.t2 { animation-duration: 2.4s; animation-delay: 2.3s; }
-@keyframes fx-tip { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 20% { opacity: .95; } 100% { opacity: 0; transform: translateY(-22px) scale(.25, .5); } }
+@keyframes sf-breath { 0%, 100% { transform: none; } 50% { transform: scale(1.025, .975); } }
 /* L'ombre reste au sol : elle prend la couleur avec le galet, se resserre sous la goutte, s'étale à l'impact */
 .sf-shadow { position: absolute; left: 50%; top: 95%; width: 4.6rem; height: .95rem; margin: -.475rem 0 0 -2.3rem; border-radius: 50%; background: #1c1c1e; pointer-events: none; }
 .sf.play .sf-shadow { animation: sf-shadow .9s linear both; }
@@ -852,7 +829,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-burst, .sf-embers, .sf-bits { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
 .sf-burst { top: 82%; }
 .sf-bits { top: 76%; }
-.sf-embers { top: 30%; }
+.sf-embers { top: 6%; left: 59%; }
 .sf-burst i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: .06rem; background: var(--accent); opacity: 0; }
 .sf-burst i.c1 { background: color-mix(in srgb, var(--accent) 50%, #fff); }
 .sf-burst i.c2 { background: color-mix(in srgb, var(--accent) 72%, #000); }
@@ -868,9 +845,9 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-bits i.dia { border-radius: .08rem; rotate: 45deg; }
 .sf.play .sf-bits i { animation: sf-bit .62s cubic-bezier(.15, .8, .35, 1) .66s forwards; }
 @keyframes sf-bit { 0% { opacity: 1; translate: 0 0; scale: .4; } 25% { scale: 1.1; } 70% { opacity: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: .5; } }
-.sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--accent) 70%, #fff); box-shadow: 0 0 .4rem var(--accent); opacity: 0; }
+.sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
 .sf.show .sf-embers i { animation: sf-ember var(--du) ease-out var(--t) infinite; }
-@keyframes sf-ember { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -6rem) scale(.2); } }
+@keyframes sf-ember { 0% { opacity: 0; transform: translate(0, .6rem) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -2.6rem) scale(.3); } }
 /* Palier : pluie de confettis */
 .sf-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .sf-confetti i { position: absolute; left: var(--x); top: -2rem; width: var(--w); height: calc(var(--w) * .45); border-radius: .1rem; opacity: 0; }
@@ -887,9 +864,9 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes sf-sheen { to { background-position: -150% 0; } }
 .go .sf-goal.won > svg { animation: wk-pop .6s cubic-bezier(.2, 1.8, .4, 1) 1.3s both; }
 /* Moins d'animations : l'écran arrive directement dans son état final */
-.sf.snap *, .sf.snap .sf-flame::before { animation: none !important; transition: none !important; }
+.sf.snap * { animation: none !important; transition: none !important; }
 .sf.snap .sf-morph { display: none; }
-.sf.snap .sf-fill, .sf.snap .sf-flame::before { opacity: 1; }
+.sf.snap .mo-col { opacity: 1; }
 .sf.snap .sf-shadow { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .sf.snap .su-roll b:first-child { opacity: 0; }
 .sf.snap .su-roll b:last-child { translate: 0 0; }
@@ -906,7 +883,12 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sp-flame.poke svg { animation: sp-poke .6s cubic-bezier(.2, 1.8, .4, 1); }
 @keyframes sp-poke { 30% { transform: scale(1.22, .86); } 60% { transform: scale(.94, 1.12) rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { .sp-flame.poke svg { animation: none; } }
-.sp-hero.lit .sp-flame svg { color: var(--accent); filter: drop-shadow(0 0 .9rem color-mix(in srgb, var(--accent) 55%, transparent)); }
+.sp-hero.lit .sp-flame svg { color: var(--accent); }
+/* Flamme en aplat (page série) : grise éteinte, à la couleur de l'app allumée, avec son cœur plus clair */
+svg.ff, svg.ff path { stroke: none; }
+.ff .ff-o { fill: currentColor; }
+.ff .ff-c { fill: #3a3a3d; }
+.sp-hero.lit .ff .ff-c { fill: var(--flame-core); }
 .sp-num { display: flex; flex-direction: column; }
 .sp-num b { font-size: 4rem; font-weight: 700; letter-spacing: -.05em; line-height: .95; font-variant-numeric: tabular-nums; }
 .sp-hero.lit .sp-num b { color: var(--accent); }

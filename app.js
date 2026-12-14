@@ -2146,57 +2146,48 @@ function reachGoals(n) {
   if (got.length) { save(); renderCoins(); renderChest(); }
   return got;
 }
-// Flamme de la série : trois langues (extérieure, milieu, cœur) qui ondulent chacune à son rythme, et deux flammèches qui s'échappent.
-const FIRE = (() => {
-  const OUT = 'M50 114C27 114 14 98 15 78c1-18 12-28 16-42 2 10 6 15 11 17-2-15 2-33 14-49 2 16 10 27 19 39 8 11 12 23 11 37-1 19-14 34-36 34z';
-  const MID = 'M50 112c-15 0-24-11-23-25 1-13 9-20 12-30 3 7 6 10 9 11-1-11 3-22 10-32 2 12 8 20 13 28 5 8 5 16 4 24-2 14-11 24-25 24z';
-  const CORE = 'M50 111c-9 0-14-7-14-15 0-9 6-14 9-21 2 6 5 8 7 9 0-6 2-11 5-15 3 8 7 14 7 24 0 11-6 18-14 18z';
-  const TIP = 'M0 0c2 4 4 7 4 10a4 4 0 0 1-8 0c0-3 2-6 4-10z';
-  const st = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
-  return {
-    base: `<svg class="fx" viewBox="0 0 100 120" aria-hidden="true"><path d="${OUT}"/></svg>`,
-    fire: `<svg class="fx" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
-      <defs>
-        <radialGradient id="sfgO" cx="50%" cy="88%" r="85%">${st(0, 'var(--accent)')}${st(.55, 'color-mix(in srgb, var(--accent) 88%, #000)')}${st(1, 'color-mix(in srgb, var(--accent) 58%, #000)')}</radialGradient>
-        <radialGradient id="sfgM" cx="50%" cy="90%" r="80%">${st(0, 'color-mix(in srgb, var(--accent) 35%, #fff)')}${st(1, 'var(--accent)')}</radialGradient>
-        <radialGradient id="sfgC" cx="50%" cy="85%" r="75%">${st(0, '#fff')}${st(1, 'color-mix(in srgb, var(--accent) 30%, #fff)')}</radialGradient>
-      </defs>
-      <g class="fx-tip t1"><path transform="translate(60 26)" d="${TIP}" fill="url(#sfgO)"/></g>
-      <g class="fx-tip t2"><path transform="translate(38 40) scale(.8)" d="${TIP}" fill="url(#sfgO)"/></g>
-      <path class="fx-o" d="${OUT}" fill="url(#sfgO)"/>
-      <path class="fx-m" d="${MID}" fill="url(#sfgM)"/>
-      <path class="fx-c" d="${CORE}" fill="url(#sfgC)"/>
-    </svg>`,
-  };
-})();
+// Flamme de la série, en aplat : une silhouette ronde avec une grande pointe et une petite à gauche, et un cœur en goutte
+// plus clair. Les deux tracés ont 6 courbes, comme toutes les formes de la transformation (pour passer de l'une à l'autre).
+const FLAME = {
+  out: [60, 6, 66, 10, 90, 48, 89, 76, 88, 100, 70, 114, 50, 114, 30, 114, 11, 100, 11, 78, 11, 62, 15, 46, 23, 36, 27, 36, 36, 50, 41, 52, 44, 34, 54, 10, 60, 6],
+  core: [53, 60, 62, 74, 70, 84, 70, 94, 70, 104, 61, 110, 50, 110, 39, 110, 30, 104, 30, 94, 30, 86, 34, 80, 39, 74, 43, 70, 47, 66, 50, 62, 51, 61, 52, 60, 53, 60],
+};
+const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
+const flameSvg = (cls = '') => `<svg class="ff ${cls}" viewBox="0 0 100 120" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
 // Formes de la transformation (viewBox de la flamme, 100 × 120, sol à y = 114) : flamme grise → elle fond → galet
-// (il prend la couleur) → boule qui décolle → goutte → elle flotte → chute étirée → flaque à l'impact → la flamme pointe.
-// Chaque forme a la même structure (4 courbes), pour que SVG puisse passer de l'une à l'autre.
+// (il prend la couleur) → boule qui décolle → goutte → elle flotte → chute étirée → flaque à l'impact → la flamme pointe
+// → la flamme. Les formes à 4 courbes sont recoupées en 6 (sans changer leur dessin) pour suivre celles de la flamme.
 const MORPH = (() => {
-  const S = [
-    [56, 8, 66, 26, 86, 50, 86, 80, 86, 100, 70, 114, 50, 114, 30, 114, 14, 100, 14, 80, 14, 52, 42, 32, 56, 8],      // flamme grise
+  const S4 = [
     [64, 60, 76, 60, 88, 76, 88, 92, 88, 108, 70, 114, 50, 114, 30, 114, 13, 107, 13, 93, 13, 74, 40, 58, 64, 60],    // elle fond
     [50, 86, 70, 86, 86, 88, 86, 100, 86, 112, 70, 114, 50, 114, 30, 114, 14, 112, 14, 100, 14, 88, 30, 86, 50, 86],  // galet
     [50, 84, 71, 84, 87, 87, 87, 99, 87, 112, 70, 114, 50, 114, 30, 114, 13, 112, 13, 99, 13, 87, 29, 84, 50, 84],    // galet (souffle)
-    [50, 48, 64, 49, 76, 61, 76, 76, 76, 92, 64, 104, 50, 104, 36, 104, 24, 92, 24, 76, 24, 61, 36, 49, 50, 48],  // boule qui décolle
-    [50, 6, 57, 22, 76, 38, 76, 58, 76, 73, 64, 84, 50, 84, 36, 84, 24, 73, 24, 58, 24, 38, 43, 22, 50, 6],  // goutte
-    [50, 3, 57, 19, 76, 35, 76, 55, 76, 70, 64, 81, 50, 81, 36, 81, 24, 70, 24, 55, 24, 35, 43, 19, 50, 3],  // elle flotte
-    [50, 20, 56, 38, 70, 62, 70, 84, 70, 101, 61, 112, 50, 112, 39, 112, 30, 101, 30, 84, 30, 62, 44, 38, 50, 20],  // chute étirée
+    [50, 48, 64, 49, 76, 61, 76, 76, 76, 92, 64, 104, 50, 104, 36, 104, 24, 92, 24, 76, 24, 61, 36, 49, 50, 48],      // boule qui décolle
+    [50, 6, 57, 22, 76, 38, 76, 58, 76, 73, 64, 84, 50, 84, 36, 84, 24, 73, 24, 58, 24, 38, 43, 22, 50, 6],           // goutte
+    [50, 3, 57, 19, 76, 35, 76, 55, 76, 70, 64, 81, 50, 81, 36, 81, 24, 70, 24, 55, 24, 35, 43, 19, 50, 3],           // elle flotte
+    [50, 20, 56, 38, 70, 62, 70, 84, 70, 101, 61, 112, 50, 112, 39, 112, 30, 101, 30, 84, 30, 62, 44, 38, 50, 20],    // chute étirée
     [50, 90, 74, 90, 91, 96, 91, 106, 91, 113, 72, 114, 50, 114, 28, 114, 9, 113, 9, 106, 9, 96, 26, 90, 50, 90],     // flaque
     [56, 68, 70, 76, 87, 90, 87, 104, 87, 113, 70, 114, 50, 114, 30, 114, 13, 113, 13, 104, 13, 90, 40, 80, 56, 68],  // la flamme pointe
   ];
-  const T = [0, 70, 130, 270, 330, 400, 600, 640, 670, 730];
-  const SPL = ['.4 0 .6 1', '.2 .8 .4 1', '.4 0 .6 1', '.3 0 .5 1', '.2 .7 .4 1', '.4 0 .6 1', '.6 0 .9 .5', '0 0 1 1', '.2 .8 .4 1'];
-  const d = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; return `M${f(0)}C${f(2)} ${f(4)} ${f(6)}C${f(8)} ${f(10)} ${f(12)}C${f(14)} ${f(16)} ${f(18)}C${f(20)} ${f(22)} ${f(24)}Z`; };
-  // Le cœur : la même forme, plus petite et posée plus bas
+  // Recoupe la 4e courbe (flanc gauche → sommet) en trois, au tiers puis à la moitié du reste (de Casteljau).
+  const cut = (p, t) => { const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const [a, b, c, e] = p, ab = l(a, b), bc = l(b, c), ce = l(c, e), abc = l(ab, bc), bce = l(bc, ce), m = l(abc, bce);
+    return [[a, ab, abc, m], [m, bce, ce, e]]; };
+  const six = s => { const pt = i => [s[i], s[i + 1]], last = [pt(18), pt(20), pt(22), pt(24)];
+    const [q1, rest] = cut(last, 1 / 3), [q2, q3] = cut(rest, .5);
+    return [...s.slice(0, 20), ...[q1, q2, q3].flatMap(q => [...q[1], ...q[2], ...q[3]])]; };
+  const S = [FLAME.out, ...S4.map(six), FLAME.out];
+  const T = [0, 70, 130, 270, 330, 400, 600, 640, 670, 720, 790], END = T[T.length - 1];
+  const SPL = ['.4 0 .6 1', '.2 .8 .4 1', '.4 0 .6 1', '.3 0 .5 1', '.2 .7 .4 1', '.4 0 .6 1', '.6 0 .9 .5', '0 0 1 1', '.2 .8 .4 1', '.2 .8 .4 1'];
+  // Le cœur : la goutte de la flamme au début et à la fin ; entre les deux, la forme elle-même, plus petite et posée plus bas
   const core = a => { let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < a.length; i += 2) { y0 = Math.min(y0, a[i]); y1 = Math.max(y1, a[i]); }
     const cy = (y0 + y1) / 2, k = .42, dy = (y1 - y0) * .2; return a.map((v, i) => i % 2 ? cy + (v - cy) * k + dy : 50 + (v - 50) * k); };
-  const anim = sh => `<animate attributeName="d" values="${sh.map(d).join(';')}" keyTimes="${T.map(t => +(t / 730).toFixed(4)).join(';')}" calcMode="spline" keySplines="${SPL.join(';')}" dur="0.73s" begin="indefinite" fill="freeze"/>`;
-  const O = S, C = S.map(core);
-  const p = (sh, fill) => `<path d="${d(sh[0])}" ${fill}>${anim(sh)}</path>`;
+  const C = S.map((s, i) => i === 0 || i === S.length - 1 ? FLAME.core : core(s));
+  const anim = sh => `<animate attributeName="d" values="${sh.map(flamePath).join(';')}" keyTimes="${T.map(t => +(t / END).toFixed(4)).join(';')}" calcMode="spline" keySplines="${SPL.join(';')}" dur="${END / 1000}s" begin="indefinite" fill="freeze"/>`;
+  const p = (sh, attr) => `<path d="${flamePath(sh[0])}" ${attr}>${anim(sh)}</path>`;
   return `<svg class="sf-morph" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
-    <g class="mo-gray">${p(O, 'fill="#3a3a3d"')}${p(C, 'fill="#5c5c61"')}</g>
-    <g class="mo-col">${p(O, 'fill="url(#sfgO)"')}${p(C, 'fill="url(#sfgC)"')}</g></svg>`;
+    <g class="mo-gray">${p(S, 'fill="#3a3a3d"')}${p(C, 'fill="#5c5c61"')}</g>
+    <g class="mo-col">${p(S, 'style="fill:var(--accent)"')}${p(C, 'style="fill:var(--flame-core)"')}</g></svg>`;
 })();
 let streakT, sf = null;
 function showStreakUp(prev, n) {
@@ -2211,14 +2202,14 @@ function showStreakUp(prev, n) {
   const sparks = Array.from({ length: 12 }, (_, i) => `<i class="c${i % 3}" style="--a:${(i * 30 + rnd(-10, 10)).toFixed(0)}deg;--d:${rnd(3.2, 5.4).toFixed(1)}rem;--s:${rnd(.22, .42).toFixed(2)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--du:${rnd(.8, 1.2).toFixed(2)}s;--t:${rnd(0, .05).toFixed(2)}s"></i>`).join('');
   const bits = [[.4, -5.2, .62, 'dia'], [-2.6, -3.4, .32, ''], [2.4, -2.2, .26, ''], [-1.2, -4.4, .22, '']]
     .map(([x, y, s, c]) => `<i class="${c}" style="--x:${x}rem;--y:${y}rem;--s:${s}rem"></i>`).join('');
-  const embers = Array.from({ length: 5 }, (_, i) => `<i style="--x:${rnd(-1.6, 1.6).toFixed(1)}rem;--dx:${rnd(-1.4, 1.4).toFixed(1)}rem;--du:${rnd(1.8, 3).toFixed(1)}s;--t:${(i * .6).toFixed(2)}s;--s:${rnd(.18, .32).toFixed(2)}rem"></i>`).join('');
+  const embers = Array.from({ length: 3 }, (_, i) => `<i style="--x:${rnd(-.3, .3).toFixed(2)}rem;--dx:${rnd(-.6, .6).toFixed(1)}rem;--du:${rnd(1.6, 2.2).toFixed(1)}s;--t:${(i * 1.1 + .2).toFixed(2)}s;--s:${rnd(.2, .3).toFixed(2)}rem"></i>`).join('');
   const body = $('#streakBody');
   body.className = 'sf';
   body.innerHTML = `
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          <i class="sf-shadow"></i>${MORPH}<span class="sf-fill">${FIRE.fire}</span>
+          <i class="sf-shadow"></i>${MORPH}
           <span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
@@ -2243,7 +2234,7 @@ function showStreakUp(prev, n) {
 let sfHxT = [];
 const sfHx = (ms, kind) => sfHxT.push(setTimeout(() => { if (sf) haptic(kind); }, ms));
 const sfAt = (ms, fn) => sfHxT.push(setTimeout(() => { if (sf) fn(); }, ms));
-// Tout se joue seul : la flamme se transforme (0,73 s), la vraie flamme naît à l'impact et rebondit, le nombre défile,
+// Tout se joue seul : la flamme se transforme (0,79 s) et renaît de la flaque à l'impact en rebondissant, le nombre défile,
 // le libellé apparaît, puis tout remonte pour laisser place à la carte de la semaine, où aujourd'hui se coche.
 const SF_HIT = 670;
 function sfPlay() {
@@ -2751,7 +2742,7 @@ function renderStreakPage() {
   $('#streakPageBody').innerHTML = `
     <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
     <div class="sp-hero ${lit ? 'lit' : ''}">
-      <button class="sp-flame" aria-label="Toucher la flamme">${ico('Flame')}</button>
+      <button class="sp-flame" aria-label="Toucher la flamme">${flameSvg()}</button>
       <div class="sp-num"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
     </div>
     <p class="sp-msg">${msg}</p>
