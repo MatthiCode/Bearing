@@ -272,6 +272,7 @@ function cleanTask(t) {
     cat: CAT[t.cat] ? t.cat : '',
     link: cleanLink(t.link) || '',
     skip: {},                                      // jours sautés d'une tâche récurrente (repoussée au lendemain)
+    prog: {},                                      // jours où elle a été passée « en cours » (glisser à droite)
     qty: cleanQty(t.qty), count: {},               // quantité : n fois une dose (ex. 10 × 100 ml), et où on en est chaque jour
   };
   if (o.qty && t.count && typeof t.count === 'object') for (const k in t.count) {
@@ -279,6 +280,7 @@ function cleanTask(t) {
     if (isDate(k) && v > 0) o.count[k] = Math.min(v, o.qty.n);
   }
   if (t.skip && typeof t.skip === 'object') for (const k in t.skip) if (isDate(k)) o.skip[k] = 1;
+  if (t.prog && typeof t.prog === 'object') for (const k in t.prog) if (isDate(k)) o.prog[k] = 1;
   if (o.freq === 'weekly' && !o.days.length) o.days = [parse(o.date).getDay()];
   (Array.isArray(t.subs) ? t.subs : []).forEach(s => { if (s && str(s.title, 1)) o.subs.push({ id: str(s.id, 32) || uid(), title: str(s.title, 100) }); });
   if (t.done && typeof t.done === 'object') for (const k in t.done) if (isDate(k)) o.done[k] = 1;
@@ -652,7 +654,8 @@ function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
     ? `<button class="later" data-later aria-label="Repousser à demain">${ico('ArrowRight')}</button>` : '';
-  const meta = [];
+  const meta = [], prog = !done && !!(t.prog && t.prog[ds]);
+  if (prog) meta.push(`<span class="t-prog">${ico('Play')}en cours</span>`);
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
   if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
@@ -666,7 +669,8 @@ function taskHTML(t, ds, isToday, nowHM) {
       <svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="prog" cx="18" cy="18" r="16" pathLength="100"/></svg><span>+${pend * boostX()}</span></button>` : '';
   return `<li class="task ${openId === t.id ? 'open' : ''} ${justId === t.id ? 'just' : ''}" data-id="${esc(t.id)}">
     <button class="trash" data-del aria-label="Supprimer">${ico('Trash')}</button>
-    <div class="card ${done ? 'done' : ''}">
+    <div class="go ${prog ? 'fin' : ''}" aria-hidden="true">${prog ? `${ico('Check')}<span>finir</span>` : `${ico('Play')}<span>en cours</span>`}</div>
+    <div class="card ${done ? 'done' : ''} ${prog ? 'prog' : ''}">
       <div class="main-row ${q ? 'has-qty' : ''}" tabindex="0" role="checkbox" aria-checked="${done}"${q ? ` aria-label="${esc(t.title)}, ${esc(qtyLabel(q, k))}"` : ''}>
         ${q ? qtyRing(q, k) : ''}<div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
         ${later}${xp}
@@ -1013,6 +1017,25 @@ function completeTask(t) {
   else achv(700);
 }
 
+// Glisser une tâche à droite : la 1re fois elle passe « en cours » (une pastille sous son titre), la 2e fois elle est finie.
+function advanceTask(id) {
+  const t = task(id), row = $(`.task[data-id="${CSS.escape(id)}"] .main-row`);
+  if (!t || !guardToday(row)) return;
+  const ds = today();
+  if (t.done[ds]) { haptic('tick'); toast('déjà finie'); return; }
+  t.prog = t.prog || {};
+  if (!t.prog[ds]) {
+    t.prog[ds] = 1; save();
+    haptic('light'); sfx('sub');
+    justId = id; render();
+    const pill = $(`.task[data-id="${CSS.escape(id)}"] .t-prog`);
+    if (pill && !calm.matches) pill.classList.add('in');
+    return;
+  }
+  delete t.prog[ds];
+  completeTask(t);
+}
+
 function toggleSub(id, sid) {
   const t = task(id); if (!t || !guardToday($(`.task[data-id="${CSS.escape(id)}"] li.sub[data-sub="${CSS.escape(sid)}"]`))) return;
   const ds = today(), lit = S.log[ds] > 0, on = !subsDone(t, ds).includes(sid), wasDone = !!t.done[ds];
@@ -1207,7 +1230,7 @@ function addTask(title) {
   const t = {
     id: uid(), title, freq: d.freq, time: d.time, date,
     days: d.freq === 'weekly' ? (d.days.length ? [...d.days].sort() : [parse(td).getDay()]) : [],
-    subs: [], done: {}, subDone: {}, created: Date.now(),
+    subs: [], done: {}, subDone: {}, skip: {}, prog: {}, created: Date.now(),
     cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
     link: d.link || '',
     qty: cleanQty({ n: d.qn, u: $('#optQtyU') ? $('#optQtyU').value : d.qu }), count: {},
@@ -1229,6 +1252,7 @@ function addTask(title) {
 /* ============================== Gestes sur la liste ============================== */
 let g = null;
 const openWidth = li => li.querySelector('.trash').offsetWidth;
+const goWidth = li => Math.min(li.querySelector('.go').offsetWidth, li.offsetWidth * .35);   // seuil du glissé à droite
 function closeRows(except) {
   document.querySelectorAll('.task.open').forEach(li => { if (li !== except) li.classList.remove('open'); });
   if (!except) openId = null;
@@ -1251,7 +1275,7 @@ function bindList() {
     const li = card.parentElement;
     g = {
       id: li.dataset.id, li, card, x: e.clientX, y: e.clientY, pid: e.pointerId, mode: null, dx: 0,
-      base: li.classList.contains('open') ? -openWidth(li) : 0, past: li.classList.contains('open'), del: false,
+      base: li.classList.contains('open') ? -openWidth(li) : 0, past: li.classList.contains('open'), del: false, go: false,
       sub: (e.target.closest('[data-sub]') || {}).dataset?.sub || null,
     };
     g.pressT = setTimeout(() => g && g.card.classList.add('pressing'), 140);
@@ -1273,8 +1297,13 @@ function bindList() {
       } else if (Math.abs(dy) > 8) { g.mode = 'scroll'; endGesture(); return; }
     }
     if (g.mode === 'swipe') {
-      g.dx = clamp(g.base + dx, -g.li.offsetWidth, 0);
+      // À droite (poubelle fermée) : la carte suit le doigt, puis résiste au-delà du seuil « en cours / finir ».
+      const raw = g.base + dx, gw = goWidth(g.li);
+      g.dx = raw > 0 && g.base === 0 ? (raw <= gw ? raw : gw + (raw - gw) * .35) : clamp(raw, -g.li.offsetWidth, 0);
       g.card.style.transform = `translateX(${g.dx}px)`;
+      g.li.classList.toggle('going', g.dx > 0);
+      const go = g.dx >= gw;
+      if (go !== g.go) { g.go = go; g.li.classList.toggle('go-on', go); haptic(go ? 'medium' : 'tick'); }
       const past = g.dx < -openWidth(g.li) / 2, del = g.dx < -g.li.offsetWidth * 0.62;
       if (past !== g.past) { g.past = past; haptic('tick'); }          // seuil « poubelle visible »
       if (del !== g.del) { g.del = del; haptic('medium'); }            // seuil « suppression directe »
@@ -1286,11 +1315,13 @@ function bindList() {
     const { id, li, card, mode, dx, sub } = g;
     const wasOpen = li.classList.contains('open'), ow = openWidth(li);
     clearTimeout(g.timer);
-    if (e.type === 'pointercancel') { card.style.transform = ''; card.classList.remove('dragging'); endGesture(); return; }
+    if (e.type === 'pointercancel') { card.style.transform = ''; card.classList.remove('dragging'); li.classList.remove('going', 'go-on'); endGesture(); return; }
     if (mode === 'swipe') {
       card.classList.remove('dragging'); card.style.transform = '';
+      li.classList.remove('going', 'go-on');
       endGesture();
-      if (dx < -li.offsetWidth * 0.62) { deleteTask(id); }
+      if (dx >= goWidth(li)) { advanceTask(id); }
+      else if (dx < -li.offsetWidth * 0.62) { deleteTask(id); }
       else if (dx < -ow / 2) { li.classList.add('open'); openId = id; }
       else { li.classList.remove('open'); openId = null; }
       return;
@@ -3212,6 +3243,7 @@ function tutoReviewSlides(install, ios) {
      <ul class="tuto-gest">
        <li><b>appui</b><span>c'est fait</span></li>
        <li><b>appui long</b><span>découper en étapes</span></li>
+       <li><b>glisser à droite</b><span>en cours, puis finie</span></li>
        <li><b>glisser à gauche</b><span>supprimer</span></li>
      </ul>`,
     `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>

@@ -163,6 +163,19 @@ small { color: var(--muted); }
 .task { position: relative; overflow: hidden; }
 .task .trash { position: absolute; top: 0; right: 0; bottom: 0; width: 5rem; display: grid; place-items: center; color: var(--danger); }
 .task .trash svg { width: 1.4rem; height: 1.4rem; }
+/* Glisser à droite : « en cours », puis « finir » ; le calque à gauche n'apparaît que pendant le glissé */
+.task .go { position: absolute; top: 0; left: 0; bottom: 0; width: 7rem; display: flex; align-items: center; gap: .45rem; padding-left: .2rem;
+  color: var(--soft); font-size: .95rem; font-weight: 600; opacity: 0; transition: color .15s; }
+.task.going .go { opacity: 1; }
+.task .go svg { width: 1.3rem; height: 1.3rem; transition: transform .2s var(--ease); }
+.task.go-on .go { color: var(--accent); }
+.task.go-on .go svg { transform: scale(1.2); }
+/* Pastille « en cours » sous le titre */
+.t-prog { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem .1rem .4rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
+.t-prog svg { width: .7rem; height: .7rem; }
+.t-prog.in { animation: prog-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes prog-pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .card {
   position: relative; background: var(--bg); padding: 1rem 0;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
