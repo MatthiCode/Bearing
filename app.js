@@ -8,7 +8,7 @@ const ico = self.ico;              // icônes Papicons (icons.js)
 const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour ouvrir la fiche d'une tâche
-const XP_TASK = 20, XP_SUB = 5;
+const XP_TASK = 20, XP_SUB = 5, XP_TIP = 5;   // xp d'une tâche, d'une étape, d'une fiche lue (la 1re fois)
 // Pièces : gagnées seulement en ouvrant l'app chaque jour (10, puis +2 par jour d'affilée, jusqu'à 30).
 // Le code promo PROMO débloque tout ce qui est payant.
 const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
@@ -228,6 +228,7 @@ const fresh = () => ({
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0, am: 0, chestsOpen: 0 },
   read: {},                                         // fiches de conseils lues : id → date
+  rubChest: {},                                     // coffres du parcours des rubriques déjà ouverts : id de rubrique → 1
   xpLog: {}, recapSeen: '',                         // xp récoltée par jour (pour le récap) · lundi du dernier récap vu
   chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
@@ -312,6 +313,7 @@ function sanitize(o) {
   s.tuto = o.tuto === 1 || o.tuto === 2 ? o.tuto : (o.profile && str(o.profile.name, 1) ? 1 : 0);
   if (o.coach && typeof o.coach === 'object') s.coach = { i: Math.max(0, Math.round(Number(o.coach.i)) || 0), t0: Number(o.coach.t0) || 0 };   // ancien utilisateur (déjà un pseudo) : pas de tuto
   if (o.read && typeof o.read === 'object' && self.BearingTips) BearingTips.ALL.forEach(t => { if (isDate(o.read[t.id])) s.read[t.id] = o.read[t.id]; });
+  if (o.rubChest && typeof o.rubChest === 'object' && self.BearingTips) BearingTips.RUBRIQUES.forEach(r => { if (o.rubChest[r.id]) s.rubChest[r.id] = 1; });
   if (o.achv && typeof o.achv === 'object') ACH.forEach(a => { if (isDate(o.achv[a.id])) s.achv[a.id] = o.achv[a.id]; });
   // Pièces, gels de série, couleurs achetées.
   s.coins = Number.isFinite(o.coins) ? Math.round(o.coins) : 0;
@@ -1471,7 +1473,7 @@ function setTab(name, fromHistory) {
   if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
-  if (name === 'tips') { tipsView = null; renderTips(); $('#tips').scrollTop = 0; }
+  if (name === 'tips') { ptPop = null; renderTips(); $('#tips').scrollTop = 0; }
   if (name === 'panel') $('#panel').scrollTop = 0;
   // Bouton « retour » d'Android : revient à l'écran principal au lieu de quitter l'app.
   if (!fromHistory) { if (prev === 'home') history.pushState({ tab: name }, ''); else if (name === 'home') history.back(); else history.replaceState({ tab: name }, ''); }
@@ -1579,50 +1581,103 @@ function liquidLens() {
   bar.classList.add('refract');
 }
 
-/* ============================== Rubriques (conseils) ============================== */
-let tipsView = null;            // null = accueil des rubriques, sinon id de la rubrique ouverte
-let tipOpen = null;             // fiche affichée dans la feuille
+/* ============================== Rubriques (conseils) ==============================
+   Un parcours : chaque rubrique est une étape, avec sa bannière (elle reste collée en haut pendant qu'on la parcourt)
+   et sa couleur. Ses fiches sont des boutons ronds en relief, posés en zigzag ; on les lit dans l'ordre (la suivante
+   à lire porte « commencer », celles d'après sont verrouillées). Au bout de chaque rubrique, un coffre s'ouvre quand
+   toutes ses fiches sont lues. La mascotte se tient à côté du chemin. Toucher une fiche ouvre une bulle dessous :
+   son titre, sa durée et « commencer · +5 xp » (la 1re lecture rapporte de l'xp). */
+let tipOpen = null;             // fiche affichée dans la page
+let ptPop = null;               // bulle ouverte sur le parcours : id de fiche ou 'chest:<rubrique>'
 const T = self.BearingTips;
 const readIn = r => r.tips.filter(t => S.read[t.id]).length;
+const RUB_COLOR = { start: '#ff8a4c', focus: '#5b8cff', plan: '#35c98a', habits: '#b58cff', energy: '#f2b928', mind: '#ff6f91' };
+const rubColor = r => RUB_COLOR[r.id] || '#8a8a92';
+// Prochaine fiche à lire : la première non lue, dans l'ordre du parcours. Celles d'après sont verrouillées.
+const nextTip = () => T.ALL.find(t => !S.read[t.id]) || null;
+function tipLocked(id) {
+  if (S.read[id]) return false;
+  const n = nextTip(), i = T.ALL.findIndex(t => t.id === id);
+  return !!n && i > T.ALL.findIndex(t => t.id === n.id);
+}
+const ZIG = [0, -.72, -1, -.72, 0, .72, 1, .72];   // le chemin serpente (multiplié par l'amplitude, et inversé une rubrique sur deux)
 
 function renderTips() {
   const body = $('#tipsBody');
   if (!T) { body.innerHTML = ''; return; }
-  if (tipsView) {
-    const r = T.RUBRIQUES.find(x => x.id === tipsView);
-    body.innerHTML = `
-      <nav class="pg-bar"><button class="pill soft" id="tipsBack">${ico('ChevronLeft')}rubriques</button></nav>
-      <header class="rub-head"><span class="rub-ico big">${ico(r.ico)}</span><div><h1>${esc(r.name)}</h1></div></header>
-      <ul class="tip-list">${r.tips.map((t, k) => tipRow(t, k)).join('')}</ul>`;
-    return;
-  }
-  const day = T.ofDay(today()), dr = T.RUBRIQUES.find(x => x.id === day.r);
+  const day = T.ofDay(today()), dr = T.RUBRIQUES.find(x => x.id === day.r), nx = nextTip();
+  const total = T.ALL.length, lus = T.ALL.filter(t => S.read[t.id]).length;
+  const units = T.RUBRIQUES.map((r, u) => {
+    const side = u % 2 ? -1 : 1, n = readIn(r), all = r.tips.length, full = n === all;
+    const x = k => (ZIG[k % ZIG.length] * side * 4.8).toFixed(2) + 'rem';
+    const rows = r.tips.map((t, k) => {
+      const read = !!S.read[t.id], isNext = nx && nx.id === t.id, locked = !read && !isNext && tipLocked(t.id);
+      const icon = read ? 'Check' : locked ? 'Lock' : 'Star';
+      return `<div class="pt-row" style="--x:${x(k)}">
+        ${isNext ? `<span class="pt-start">commencer</span>` : ''}
+        <button class="pt-node ${read ? 'read' : ''} ${isNext ? 'next' : ''} ${locked ? 'locked' : ''}" data-node="${t.id}" aria-label="${esc(t.t)}${read ? ', lue' : locked ? ', verrouillée' : ''}">${ico(icon)}</button>
+        ${ptPop === t.id ? popHTML(t, r, read, locked) : ''}</div>`;
+    }).join('');
+    const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
+    const chest = `<div class="pt-row" style="--x:${x(r.tips.length)}">
+      <button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>
+      ${ptPop === key ? chestPopHTML(r, opened, full, all - n) : ''}</div>`;
+    return `<section class="pt-unit-wrap" style="--c:${rubColor(r)}">
+      <header class="pt-unit ${full ? 'full' : ''}">
+        <div class="pt-unit-txt"><small>rubrique ${u + 1} · ${n}/${all} ${plural(n, 'fiche lue', 'fiches lues').split(' ').slice(1).join(' ')}</small><b>${esc(r.name)}</b><span>${esc(r.desc)}</span></div>
+        <span class="pt-unit-ico">${ico(full ? 'Check' : r.ico)}</span>
+      </header>
+      <div class="pt-path">
+        <div class="pt-mz ${side > 0 ? 'right' : 'left'}" aria-hidden="true">${mascotSvg(u % 3 === 1 ? 'wink' : 'happy')}</div>
+        ${rows}${chest}
+      </div>
+    </section>`;
+  }).join('');
   body.innerHTML = `
-    <header class="top"><h1 class="word"><span>rubriques</span></h1></header>
+    <header class="top pt-top"><h1 class="word"><span>rubriques</span></h1><span class="pt-count" aria-label="${lus} fiches lues sur ${total}">${ico('Lightbulb')}<span><b>${lus}</b>/${total}</span></span></header>
     <button class="tip-day ${S.read[day.id] ? 'read' : ''}" data-tip="${day.id}">
       <span class="tip-day-k">${ico('Lightbulb')}conseil du jour</span>
       <b>${esc(day.t)}</b>
       <span class="tip-day-foot"><small>${esc(dr.name)}</small>
         <span class="tip-day-go">${S.read[day.id] ? `${ico('Check')}lu` : `lire${ico('ChevronRight')}`}</span></span>
     </button>
-    <h2 class="rub-title">toutes les rubriques</h2>
-    <div class="rub-list">${T.RUBRIQUES.map(r => {
-      const n = readIn(r), all = r.tips.length, done = n === all;
-      const meta = done ? '' : `${n}/${all}`;
-      return `<button class="rub ${done ? 'done' : ''}" data-rub="${r.id}">
-        <span class="rub-ico">${ico(r.ico)}</span>
-        <span class="rub-txt"><b>${esc(r.name)}</b>${meta ? `<em>${meta}</em>` : ''}</span>
-        <span class="rub-end">${ico(done ? 'Check' : 'ChevronRight')}</span>
-      </button>`;
-    }).join('')}</div>`;
+    <div class="pt">${units}</div>
+    <p class="pt-end">${lus === total ? 'tu as lu toutes les fiches. bravo !' : 'de nouvelles fiches arrivent avec les mises à jour.'}</p>`;
 }
-
-function tipRow(t, k = 0) {
-  const on = S.read[t.id];
-  return `<li><button class="tip-row ${on ? 'read' : ''}" data-tip="${t.id}">
-    <span class="tip-check">${on ? ico('Check') : String(k + 1).padStart(2, '0')}</span>
-    <span class="tip-txt"><b>${esc(t.t)}</b></span>
-    ${ico('ChevronRight')}</button></li>`;
+// La bulle d'une fiche, sous son bouton.
+function popHTML(t, r, read, locked) {
+  if (locked) return `<div class="pt-pop locked" role="dialog" aria-label="${esc(t.t)}"><b>${esc(t.t)}</b>
+    <p>lis les fiches d'avant pour débloquer celle-ci.</p><button class="pt-go" disabled>${ico('Lock')}verrouillée</button></div>`;
+  return `<div class="pt-pop" role="dialog" aria-label="${esc(t.t)}"><b>${esc(t.t)}</b>
+    <p>${esc(r.name)} · ${t.min} min de lecture${t.task ? ' · une tâche à essayer' : ''}</p>
+    <button class="pt-go" data-tip="${t.id}">${read ? 'relire' : `commencer · +${XP_TIP * boostX()} xp`}</button></div>`;
+}
+function chestPopHTML(r, opened, full, left) {
+  if (opened) return `<div class="pt-pop locked"><b>coffre ouvert</b><p>tu as déjà récupéré le coffre de « ${esc(r.name)} ».</p></div>`;
+  if (!full) return `<div class="pt-pop locked"><b>coffre de la rubrique</b><p>encore ${left} ${plural(left, 'fiche', 'fiches')} à lire dans « ${esc(r.name)} » pour l'ouvrir.</p></div>`;
+  return '';
+}
+function closePtPop() { if (ptPop === null) return; ptPop = null; renderTips(); }
+// Toucher une fiche : la bulle s'ouvre (ou se ferme si c'était déjà elle).
+function tapNode(id) {
+  haptic('tick'); sfx('tab');
+  ptPop = ptPop === id ? null : id; renderTips();
+  const pop = $('#tipsBody .pt-pop');
+  if (pop) { if (!calm.matches) pop.classList.add('in'); pop.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }
+}
+// Coffre d'une rubrique finie : il rejoint les coffres et s'ouvre tout de suite.
+function tapRubChest(rid) {
+  const r = T.RUBRIQUES.find(x => x.id === rid); if (!r) return;
+  if (S.rubChest[rid] || readIn(r) < r.tips.length) return tapNode('chest:' + rid);
+  if (!giveChest()) { toast('tu as déjà trop de coffres en attente · ouvre-les d’abord'); return; }
+  S.rubChest[rid] = 1; ptPop = null; save(); renderTips(); renderChest();
+  haptic('success'); openChest();
+}
+// Fait défiler le parcours jusqu'à la fiche à lire.
+function scrollToNext() {
+  const el = $('#tipsBody .pt-node.next'); if (!el) return;
+  const pg = $('#tips'), r = el.getBoundingClientRect();
+  pg.scrollTop += r.top - pg.clientHeight * .45;
 }
 
 // Pages pleines (fiche, succès, boutique) : elles s'ouvrent par-dessus l'onglet en cours,
@@ -1646,7 +1701,16 @@ function openTip(id) {
   const t = T.byId(id); if (!t) return;
   tipOpen = id;
   const first = !S.read[id];
-  if (first) { S.read[id] = today(); save(); }
+  ptPop = null;
+  if (first) {
+    S.read[id] = today();
+    const before = rankIndex(S.xp), n = XP_TIP * boostX();       // la 1re lecture rapporte de l'xp
+    S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n;
+    save(); renderProfile();
+    toast(`+${n} xp · fiche lue`);
+    const after = rankIndex(S.xp);
+    if (after > before) setTimeout(() => showRankUp(after, before), 900);
+  }
   renderTip();
   openSub('tipPage');
   renderTips();
@@ -1654,7 +1718,8 @@ function openTip(id) {
 }
 function renderTip() {
   const t = T.byId(tipOpen), r = T.RUBRIQUES.find(x => x.id === t.r);
-  const i = r.tips.findIndex(x => x.id === t.id), next = r.tips[i + 1] || null;   // byId renvoie une copie : comparer les id
+  const i = r.tips.findIndex(x => x.id === t.id), nt = r.tips[i + 1] || null;   // byId renvoie une copie : comparer les id
+  const next = nt && !tipLocked(nt.id) ? nt : null;
   const has = t.task && S.tasks.some(x => x.title.toLowerCase() === t.task.title.toLowerCase());
   const freq = t.task ? { once: 'une fois', daily: 'chaque jour', weekly: 'chaque semaine', monthly: 'chaque mois' }[t.task.freq || 'once'] : '';
   $('#tipBody').innerHTML = `
@@ -1672,7 +1737,7 @@ function renderTip() {
     <footer class="art-foot">
       ${next ? `<button class="pill solid wide" id="tipNext" data-next="${next.id}"><span>fiche suivante</span>${ico('ChevronRight')}</button>
         <p class="art-next">${esc(next.t)}</p>`
-      : `<button class="pill soft wide" id="tipDone">${ico('Check')}retour</button>`}
+      : `<button class="pill soft wide" id="tipDone">${ico('Check')}retour au parcours</button>`}
     </footer>`;
 }
 
@@ -1688,10 +1753,11 @@ function tryTip() {
 
 function bindTips() {
   $('#tipsBody').addEventListener('click', e => {
-    const tip = e.target.closest('[data-tip]'), rub = e.target.closest('[data-rub]');
+    const tip = e.target.closest('[data-tip]'), node = e.target.closest('[data-node]'), chest = e.target.closest('[data-chest]');
     if (tip) openTip(tip.dataset.tip);
-    else if (rub) { tipsView = rub.dataset.rub; renderTips(); $('#tips').scrollTop = 0; }
-    else if (e.target.closest('#tipsBack')) { tipsView = null; renderTips(); }
+    else if (node) tapNode(node.dataset.node);
+    else if (chest) tapRubChest(chest.dataset.chest);
+    else if (!e.target.closest('.pt-pop')) closePtPop();
   });
   $('#tipBody').addEventListener('click', e => {
     const nx = e.target.closest('#tipNext');
@@ -3369,8 +3435,8 @@ const STEPS = [
     done: () => tab === 'tips' },
   { ch: 'rubriques', pg: 'tips', sel: () => '.tip-day', t: 'lis le conseil du jour', s: 'il change chaque jour',
     done: () => sub === 'tipPage' },
-  { ch: 'rubriques', pg: 'tips', sel: () => '.rub', t: 'touche une rubrique', s: 'pour voir toutes ses fiches. certaines proposent une tâche à essayer',
-    done: () => tipsView !== null },
+  { ch: 'rubriques', pg: 'tips', sel: () => '.pt-node.next, .pt-node:not(.locked)', t: 'le parcours : touche une fiche', s: 'lis-les dans l’ordre : chacune rapporte de l’xp, et chaque rubrique finie un coffre',
+    done: () => ptPop !== null || sub === 'tipPage' },
   { ch: 'paramètres', pg: '*', sel: () => tab === 'panel' || wide.matches ? '#pSettings' : tab === 'home' ? '#me' : '.tab[data-tab="home"]', t: 'ouvre les paramètres', s: 'ta photo ouvre ton profil, la roue en haut à droite les paramètres',
     done: () => tab === 'settings' },
   { ch: 'paramètres', pg: 'settings', sel: () => '#tglNotif', t: 'active les rappels ici', s: 'pour ne pas oublier tes tâches ni perdre ta série. tu peux aussi les laisser éteints et revenir à tes tâches',
