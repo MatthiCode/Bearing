@@ -62,24 +62,23 @@ small { color: var(--muted); }
   #fabStats { display: none; }
 }
 
-/* ---------- Titre, objectif, date ---------- */
+/* ---------- En-tête, date ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; }
 .me { width: 2.9rem; height: 2.9rem; border-radius: 50%; flex: none; background: var(--surface-2) center / cover; display: grid; place-items: center; font-size: 1.1rem; color: var(--soft); box-shadow: 0 0 0 1px var(--line); transition: transform .2s var(--ease); }
 .me:active { transform: scale(.94); }
-.hello { margin: .9rem 0 0; font-size: 1.3rem; font-weight: 400; color: var(--soft); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hello b { color: var(--text); font-weight: 600; }
-/* Accueil : plus de nom d'app, le « bonjour » sert de titre à côté de la photo */
-.main > .hello { margin: 1.4rem 0 0; font-size: 1.75rem; letter-spacing: -.02em; line-height: 1.2; }
-/* Série et pièces, en haut à droite de l'écran principal */
-.top-stats { display: flex; align-items: center; gap: .45rem; }
-.hstat { display: inline-flex; align-items: center; gap: .35rem; height: 2.5rem; padding: 0 .85rem 0 .7rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line, #262626);
-  color: var(--soft); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform .2s var(--ease), background .2s; }
-.hstat:active { transform: scale(.94); background: var(--surface-2); }
-.hstat svg { width: 1.15rem; height: 1.15rem; fill: currentColor; flex: none; }
+/* Série et pièces, en haut à droite de l'écran principal : juste l'icône et le nombre, sans pastille autour */
+.top-stats { display: flex; align-items: center; gap: 1.1rem; }
+.hstat { display: inline-flex; align-items: center; gap: .35rem; height: 2.5rem; padding: 0 .1rem;
+  color: var(--soft); font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform .2s var(--ease); }
+.hstat:active { transform: scale(.9); }
+.hstat svg { width: 1.3rem; height: 1.3rem; fill: currentColor; flex: none; }
 .hstat [data-ico] { display: contents; }
 .hstat.lit { color: var(--text); }
 .hstat.lit svg { color: var(--accent); filter: drop-shadow(0 0 .35rem color-mix(in srgb, var(--accent) 60%, transparent)); }
+/* Les pièces sont dorées */
+:root { --coin: #ffc83d; }
 #homeCoins { color: var(--text); }
+#homeCoins svg, .purse svg { color: var(--coin); filter: drop-shadow(0 0 .3rem color-mix(in srgb, var(--coin) 45%, transparent)); }
 /* Profil : bouton paramètres en haut à droite, sur la bannière */
 .p-top { position: relative; }
 .p-gear { position: absolute; top: .65rem; right: .65rem; width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center;
@@ -94,11 +93,7 @@ small { color: var(--muted); }
 .word { margin: 0; font-family: "Collab Sans", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 2.6rem; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
 .word span { color: var(--text); }
 .word i { font-style: normal; color: var(--muted); }
-.goal-line { display: flex; align-items: center; gap: .55rem; margin-top: .55rem; color: var(--muted); font-size: .95rem; max-width: 100%; }
-.goal-line svg { width: .95rem; height: .95rem; }
-.goal-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-line.set { color: var(--soft); }
-.date-row { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 2.6rem; }
+.date-row { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 1.8rem; }
 .date { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; font-size: 1.05rem; font-weight: 600; }
 .date svg { width: 1rem; height: 1rem; color: var(--soft); }
 .back-today { color: var(--muted); font-size: .9rem; }
@@ -1227,8 +1222,12 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .cats button { display: inline-flex; align-items: center; gap: .35rem; flex: none; padding: .42rem .75rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: .88rem; white-space: nowrap; transition: all .2s; }
 .cats button svg { width: .95rem; height: .95rem; }
 .cats button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Chaque catégorie a sa couleur : icône colorée, et la pastille choisie prend cette couleur */
+.cats button[style] svg { color: var(--cc); }
+.cats button[style].on { background: var(--cc); border-color: var(--cc); color: #111; }
+.cats button[style].on svg { color: currentColor; }
 .field .cats { flex: none; }
-.cat-tag { display: inline-flex; align-items: center; gap: .25rem; color: var(--soft); }
+.cat-tag { display: inline-flex; align-items: center; gap: .25rem; color: var(--cc, var(--soft)); }
 .cat-tag svg { width: .8rem; height: .8rem; }
 
 /* ---------- Tuto de première ouverture ---------- */
@@ -1428,7 +1427,7 @@ svg.fx { stroke: none; }
 .sh-lock svg { width: .9rem; height: .9rem; color: var(--soft); }
 .shop .promo, .shop .set-card { margin-top: .1rem; }
 .purse { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem .45rem .7rem; border-radius: 999px; background: var(--surface-2); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.purse svg { width: 1.2rem; height: 1.2rem; color: var(--accent); }
+.purse svg { width: 1.2rem; height: 1.2rem; }
 .purse b { font-weight: 700; }
 .purse.neg b { color: var(--soft); }
 .theme small { display: inline-flex; align-items: center; gap: .2rem; margin-top: -.3rem; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -56,16 +56,16 @@ const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // lundi → dimanche (
 const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const FREQS = [['once', 'une fois'], ['daily', 'jour'], ['weekly', 'semaine'], ['monthly', 'mois']];
-// Catégories de tâches (icônes Papicons). La catégorie est devinée d'après le titre (steps.js) et modifiable.
+// Catégories de tâches (icônes Papicons, une couleur chacune). La catégorie est devinée d'après le titre (steps.js) et modifiable.
 const CATS = [
-  { id: 'sport',    name: 'sport',    ico: 'Walk' },
-  { id: 'sante',    name: 'santé',    ico: 'Heart' },
-  { id: 'etudes',   name: 'études',   ico: 'GraduationHat' },
-  { id: 'travail',  name: 'travail',  ico: 'Bolt' },
-  { id: 'maison',   name: 'maison',   ico: 'Home' },
-  { id: 'social',   name: 'social',   ico: 'Users' },
-  { id: 'finances', name: 'finances', ico: 'PiggyBank' },
-  { id: 'perso',    name: 'perso',    ico: 'Star' },
+  { id: 'sport',    name: 'sport',    ico: 'Walk', color: '#ff6b5e' },
+  { id: 'sante',    name: 'santé',    ico: 'Heart', color: '#ff7eb6' },
+  { id: 'etudes',   name: 'études',   ico: 'GraduationHat', color: '#8c95ff' },
+  { id: 'travail',  name: 'travail',  ico: 'Bolt', color: '#ffd23f' },
+  { id: 'maison',   name: 'maison',   ico: 'Home', color: '#4cc9ff' },
+  { id: 'social',   name: 'social',   ico: 'Users', color: '#d68bff' },
+  { id: 'finances', name: 'finances', ico: 'PiggyBank', color: '#4fdc8c' },
+  { id: 'perso',    name: 'perso',    ico: 'Star', color: '#ff9f43' },
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const catCount = (c, id) => c.cats[id] || 0;
@@ -568,9 +568,6 @@ function renderProfile() {
   paintBanner($('#banner'), p.banner, p.bannerColor);
   $('#me').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#meInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
-  renderHello();
-  $('#goalText').textContent = p.goal || 'définis ton cap';
-  $('#goal').classList.toggle('set', !!p.goal);
   $('#rankRoman').textContent = cur.name;
   $('#rank').dataset.r = cur.name;
   $('#rank').setAttribute('aria-label', `${rankLabel(i)} : voir tous les rangs`);
@@ -583,13 +580,6 @@ function renderProfile() {
   $('#xpEnds').hidden = !next;
   $('#xpFrom').textContent = cur.name;
   $('#xpNext').textContent = next ? next.name : '';
-}
-
-// « bonjour Matt » sur l'écran principal, selon l'heure.
-function renderHello() {
-  const h = new Date().getHours(), n = S.profile.name && S.profile.name !== 'Voyageur' ? S.profile.name : '';
-  const word = h >= 5 && h < 18 ? 'bonjour' : h >= 18 ? 'bonsoir' : 'bonne nuit';
-  $('#hello').innerHTML = n ? `${word} <b>${esc(n)}</b>` : word;
 }
 
 function renderStats() {
@@ -1181,7 +1171,7 @@ function renderOpts() {
 // Sélecteur de catégorie (création : « auto » en plus ; édition : « aucune »).
 function catPicker(cur, withAuto) {
   const opts = [...(withAuto ? [{ id: 'auto', name: 'auto', ico: 'Sparkles' }] : []), ...CATS, ...(withAuto ? [] : [{ id: '', name: 'aucune', ico: '' }])];
-  return `<div class="cats">${opts.map(c => `<button type="button" data-cat="${c.id}" class="${cur === c.id ? 'on' : ''}" aria-pressed="${cur === c.id}">${c.ico ? ico(c.ico) : ''}${c.name}</button>`).join('')}</div>`;
+  return `<div class="cats">${opts.map(c => `<button type="button" data-cat="${c.id}" class="${cur === c.id ? 'on' : ''}" aria-pressed="${cur === c.id}"${c.color ? ` style="--cc:${c.color}"` : ''}>${c.ico ? ico(c.ico) : ''}${c.name}</button>`).join('')}</div>`;
 }
 // Défilement du sélecteur : on garde la position d'avant le rendu tant que la catégorie choisie reste visible ;
 // sinon (première ouverture), on l'amène à l'écran. Un clic, lui, ne fait jamais bouger la liste (markCat).
@@ -1199,7 +1189,7 @@ document.addEventListener('mousedown', e => { if (e.target.closest('.cats button
 function markCat(btn) {
   btn.closest('.cats').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
 }
-const catTag = t => t.cat ? `<span class="cat-tag">${ico(CAT[t.cat].ico)}${CAT[t.cat].name}</span>` : '';
+const catTag = t => t.cat ? `<span class="cat-tag" style="--cc:${CAT[t.cat].color}">${ico(CAT[t.cat].ico)}${CAT[t.cat].name}</span>` : '';
 
 function setOpen(on) {
   $('#composer').classList.toggle('open', on);
@@ -1913,7 +1903,6 @@ function bindProfile() {
   $('#pClose').onclick = () => { setTab('home'); haptic('tick'); };
   $('#homeStreak').onclick = openStreakPage;
   $('#homeCoins').onclick = openShop;
-  $('#goal').onclick = () => openProfile(false, '#fGoal');
 }
 
 // ---- Modification d'une tâche : titre, répétition, jour, heure, catégorie, étapes
@@ -4805,7 +4794,6 @@ function scheduleRecap() {
 
 let lateShown = isLate(), recapWas = recapReady();
 function checkNewDay() {
-  renderHello();
   if (recapReady() !== recapWas) { recapWas = recapReady(); renderRecapBtn(); }
   maybeRecap();
   if (isLate() !== lateShown) { lateShown = isLate(); if (view === today()) renderList(); }   // 21 h : les flèches apparaissent
