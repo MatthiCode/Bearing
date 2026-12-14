@@ -2287,7 +2287,7 @@ function showStreakUp(prev, n) {
   dlg.showModal();
   haptic('light');
   clearTimeout(streakT);
-  streakT = setTimeout(sfPlay, calm.matches ? 0 : 750);   // on voit d'abord la flamme grise et le nombre d'hier
+  streakT = setTimeout(sfPlay, calm.matches ? 0 : 400);   // l'écran apparaît (le nombre d'hier, pas encore de flamme), puis tout se lance
 }
 // Vibrations et sons calés sur l'animation (annulés si l'écran se ferme).
 let sfHxT = [];
@@ -4817,17 +4817,17 @@ function checkNewDay() {
   render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
-/* ---- Écran de chargement : la mascotte sort de son nuage pendant que l'app se prépare, reste au moins le temps de son
-   entrée, puis saute et l'app apparaît. Ce qui devait s'ouvrir au démarrage (tuto, dégel, messages) attend la fin. */
+/* ---- Écran de chargement : la tête de la mascotte, immobile, le temps que l'app se prépare ; puis l'app apparaît en
+   fondu. Ce qui devait s'ouvrir au démarrage (tuto, dégel, messages) attend la fin. */
 let splashOn = !!document.getElementById('splash');
 const splashQ = [], whenReady = fn => splashOn ? splashQ.push(fn) : fn();
 function hideSplash() {
   const el = document.getElementById('splash');
   if (!el) { splashOn = false; return; }
-  setTimeout(() => {
+  requestAnimationFrame(() => {                       // l'app est dessinée derrière avant que la tête s'efface
     el.classList.add('out');
-    setTimeout(() => { el.remove(); splashOn = false; splashQ.splice(0).forEach(f => f()); }, calm.matches ? 200 : 620);
-  }, calm.matches ? 0 : Math.max(0, 1500 - performance.now()));
+    setTimeout(() => { el.remove(); splashOn = false; splashQ.splice(0).forEach(f => f()); }, calm.matches ? 0 : 260);
+  });
 }
 
 function init() {
