@@ -13,14 +13,15 @@ const XP_TASK = 20, XP_SUB = 5, XP_TIP = 5;   // xp d'une tâche, d'une étape, 
 // Le code promo PROMO débloque tout ce qui est payant.
 const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
 // Coffres : un par journée entièrement terminée, un aux paliers de série, d'autres en boutique.
-// Chaque rareté a son tirage : pièces, xp, boost d'xp ×2 (minutes) ou gel de série. L'épique donne des pièces + un autre lot.
+// Chaque rareté a son tirage : pièces, xp, boost d'xp ×2 (minutes) ou gel de série. Le légendaire donne des pièces + un autre lot.
+// Les trois raretés s'appellent rare, épique et légendaire (les clés internes restent commun / rare / epique).
 const CHEST = {
-  commun: { name: 'commun', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [15, 30], xp: 30, boost: 15 },
-  rare: { name: 'rare', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
-  epique: { name: 'épique', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
+  commun: { name: 'rare', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [15, 30], xp: 30, boost: 15 },
+  rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
+  epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
 };
-// Tout coffre commence commun. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
-// il a une chance de monter d'un cran (commun → rare → épique).
+// Tout coffre commence rare. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
+// il a une chance de monter d'un cran (rare → épique → légendaire).
 const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
 const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
@@ -2663,7 +2664,9 @@ function tickBoost() {
 }
 
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
-const chestIco = (cls = '') => `<svg class="chest-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10V8.5A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5V10"/><rect x="3" y="10" width="18" height="10" rx="2.2"/><path d="M8 4.5V20M16 4.5V20"/><rect x="10" y="8.5" width="4" height="5" rx="1" fill="currentColor"/></svg>`;
+// Icône d'un coffre, selon sa rareté (commun = rare, rare = épique, epique = légendaire).
+const CHEST_ICO = { commun: 'ChestRare', rare: 'ChestEpic', epique: 'ChestLegend' };
+const chestIco = (cls = '', rar = 'commun') => ico(CHEST_ICO[rar] || CHEST_ICO.commun, ('chest-ico ' + cls).trim());
 let chestAuto = false, dayAuto = false, ch = null, chT = [];
 // Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
 function giveChest(rar) {
@@ -2956,7 +2959,7 @@ function renderChest() {
   if (!b) return;
   b.classList.toggle('ready', n > 0);
   b.innerHTML = n ? `
-    <span class="cc-ico">${chestIco()}${n > 1 ? `<em>${n}</em>` : ''}</span>
+    <span class="cc-ico">${chestIco('', S.chests[0])}${n > 1 ? `<em>${n}</em>` : ''}</span>
     <span class="cc-txt"><b>${n > 1 ? `${n} coffres` : 'coffre'}</b></span>
     <span class="cc-go">ouvrir</span>` : `
     <span class="cc-ico">${chestIco()}</span>
@@ -2995,7 +2998,7 @@ function lootHTML(l, i) {
 
 function openChest() {
   if (!S.chests.length) return;
-  const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // commun au départ, sauf un coffre acheté rare ou épique
+  const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // rare au départ, sauf un coffre acheté épique ou légendaire
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
   const face = cls => `<i class="${cls}"></i>`;
@@ -3870,37 +3873,20 @@ const SHOP_ART = (() => {
     ${star(51, 12, 3.2)}${star(13, 20, 2, .75)}`,
     `${lin('bxL', ['#ffd75e', '#ff9d0a', '#e86a00'])}${lin('bxK', ['#d9a06a', '#8a5426'])}`);
 
-  // Coffres en 3/4 : face, côté plus sombre, couvercle bombé, deux cerclages et une serrure.
-  const P = {
-    commun: { f: ['#c98a52', '#8c5228'], s: ['#8e5428', '#5e3416'], lf: ['#dc9c62', '#a2622f'], ls: ['#a86a36', '#6e3e1a'], g: ['#ffeaa0', '#d29a1c'], gs: ['#c99418', '#8f6508'], plank: '#6e3e1a' },
-    rare: { f: ['#c9d2dd', '#7d8a99'], s: ['#7f8b99', '#4b5664'], lf: ['#e2e8ef', '#9aa6b4'], ls: ['#9ba7b5', '#5f6b79'], g: ['#58606c', '#2c323b'], gs: ['#3a414b', '#1e232a'], gem: ['#e6f7ff', '#3aa0ff'] },
-    epique: { f: ['#5a3e8c', '#24153f'], s: ['#2c1a4c', '#140b26'], lf: ['#6d4ca6', '#331f58'], ls: ['#3a2563', '#1a0f30'], g: ['#f6e2ff', '#b06dff'], gs: ['#9b5cf0', '#5d2bb0'], gem: ['#ffe4f6', '#ff3fae'] },
-  };
+  // Coffres : l'icône de la rareté (rare, épique, légendaire) en grand, remplie d'un dégradé à sa couleur, avec un
+  // reflet clair en haut ; un halo et des étoiles pour l'épique et le légendaire.
+  const CH_COL = { commun: ['#ffd98a', '#e0963a', '#9a5a26'], rare: ['#f4f8fc', '#a9b6c4', '#5f6b79'], epique: ['#ffc4f2', '#b06dff', '#4f22a0'] };
   const chest = (r = 'commun') => {
-    const c = P[r] || P.commun, k = 'sc' + r;
-    const front = 'M8 31h36v21a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z', side = 'M44 31l12-6v21a2 2 0 0 1-1 1.7L44 54z';
-    const lidF = 'M8 31v-8c0-5.5 4-9 10-9h16c6 0 10 3.5 10 9v8z', lidS = 'M44 31v-8c0-5.5-4-9-10-9l11-6c6 0 11 3.5 11 9v8z';
-    const bandsF = [13, 35].map(x => `<rect x="${x}" y="14" width="4.5" height="40" fill="url(#${k}g)"/>`).join('');
-    const bandS = `<path d="M49 11.6l3.6-1.9V49.8L49 51.6z" fill="url(#${k}h)"/>`;
-    const bandsTop = [13, 35].map(x => `<path d="M${x} 14h4.5l11-6H${x + 11}z" fill="url(#${k}g)" opacity=".9"/>`).join('');
-    const lock = c.gem
-      ? `<rect x="22" y="26" width="8" height="11" rx="2" fill="url(#${k}g)" stroke="${c.gs[1]}" stroke-width=".8"/><path d="M26 27.6l2.7 3.1-2.7 4.4-2.7-4.4z" fill="url(#${k}j)" stroke="#fff" stroke-opacity=".7" stroke-width=".6"/>`
-      : `<rect x="22" y="26" width="8" height="11" rx="2" fill="url(#${k}g)" stroke="${c.gs[1]}" stroke-width=".8"/><circle cx="26" cy="30.6" r="1.5" fill="#4a2e05"/><path d="M26 31.4v2.6" stroke="#4a2e05" stroke-width="1.4" stroke-linecap="round"/>`;
-    const extra = r === 'commun' ? `<path d="M8 39.5h36M8 46.5h36" stroke="${c.plank}" stroke-width=".8" opacity=".55"/><path d="M44 39.5l12-6M44 46.5l12-6" stroke="${c.plank}" stroke-width=".8" opacity=".55"/>`
-      : r === 'rare' ? `<g fill="#f4f7fb"><circle cx="10.5" cy="34" r="1"/><circle cx="41.5" cy="34" r="1"/><circle cx="10.5" cy="51" r="1"/><circle cx="41.5" cy="51" r="1"/></g>`
-      : `<g fill="url(#${k}g)"><path d="M8 47v5a2 2 0 0 0 2 2h5zM44 47v7l-5-7z"/><path d="M8 23c0-5.5 4-9 10-9h3l-13 9z"/></g>`;
-    const aura = r === 'epique' ? `<circle cx="32" cy="32" r="31" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="32" r="29" fill="url(#${k}a)"/>` : '';
+    const c = CH_COL[r] || CH_COL.commun, k = 'sc' + r, art = self.ICONS[CHEST_ICO[r] || CHEST_ICO.commun];
+    const aura = r === 'epique' ? `<circle cx="32" cy="31" r="30" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="31" r="28" fill="url(#${k}a)"/>` : '';
     const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#b57bff" stop-opacity=".6"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>`
-      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#7fc4ff" stop-opacity=".28"/><stop offset="1" stop-color="#7fc4ff" stop-opacity="0"/></radialGradient>` : '';
-    return svg(`${aura}${shadow(25)}
-      <path d="${side}" fill="url(#${k}s)"/><path d="${front}" fill="url(#${k}f)"/>
-      <path d="${lidS}" fill="url(#${k}ls)"/><path d="M9.6 18.2C11.3 15.6 14.3 14 18 14h16l11-6H29c-3.7 0-6.7 1.6-8.4 4.2z" fill="url(#${k}t)"/><path d="${lidF}" fill="url(#${k}lf)"/>
-      ${bandsTop}
-      <path d="M8 31h36l12-6" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.6"/>
-      ${extra}${bandsF}${bandS}${lock}
-      <path d="M11.5 22c.8-3.6 3.4-5.6 7.5-5.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.8" stroke-linecap="round"/>
-      ${r === 'epique' ? star(54, 5, 3.4) + star(7, 12, 2.2, .8) + star(58, 34, 1.6, .7) : r === 'rare' ? star(55, 6, 2.6, .9) : ''}`,
-      `${lin(k + 't', [c.lf[0], c.lf[0]])}${lin(k + 'f', c.f)}${lin(k + 's', c.s)}${lin(k + 'lf', c.lf)}${lin(k + 'ls', c.ls)}${lin(k + 'g', c.g, 1, 1)}${lin(k + 'h', c.gs)}${c.gem ? lin(k + 'j', c.gem, 1, 1) : ''}${auraDef}`);
+      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#cfe6ff" stop-opacity=".3"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient>` : '';
+    return svg(`${aura}${shadow(22)}
+      <g transform="translate(6 4) scale(2.1667)"><g fill="url(#${k}f)">${art}</g></g>
+      <clipPath id="${k}c"><g transform="translate(6 4) scale(2.1667)">${art}</g></clipPath>
+      <rect x="0" y="0" width="64" height="24" fill="#fff" opacity=".18" clip-path="url(#${k}c)"/>
+      ${r === 'epique' ? star(55, 6, 3.4) + star(8, 12, 2.2, .8) + star(58, 34, 1.6, .7) : r === 'rare' ? star(55, 7, 2.6, .9) : ''}`,
+      `${lin(k + 'f', c)}${auraDef}`);
   };
 
   // Gel : une flamme taillée dans la glace, à facettes comme un cristal, avec une petite flamme prise dedans qui luit encore.
