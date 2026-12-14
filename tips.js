@@ -1,4 +1,4 @@
-/* Bearing — rubriques : petites fiches de conseils de productivité.
+/* Bearing — rubriques : petites fiches de conseils de productivité, et un quiz de 4 questions par rubrique.
    Chaque fiche : id stable (sert à mémoriser ce qui a été lu), titre, durée de lecture, paragraphes,
    et un « à essayer » concret. `task` propose de l'ajouter directement comme tâche (titre, catégorie, fréquence). */
 (function (root) {
@@ -6,6 +6,13 @@
   const RUBRIQUES = [
     {
       id: 'start', name: 'passer à l’action', ico: 'Play', desc: 'vaincre la procrastination et se lancer',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'une chose prend moins de deux minutes. que fais-tu ?', a: ['je la fais tout de suite', 'je la note pour plus tard', 'je la garde pour la fin de journée'], why: 'la noter coûte plus cher que de la faire : c’est la règle des 2 minutes.' },
+        { q: 'pourquoi repousse-t-on souvent « préparer l’exposé » ?', a: ['la tâche est trop floue', 'elle n’est pas importante', 'on manque de temps'], why: 'on procrastine sur une tâche floue : cherche la plus petite étape suivante, concrète et visible.' },
+        { q: 'quand faire la tâche que tu redoutes le plus ?', a: ['le matin, en premier', 'le soir, quand tout le reste est fait', 'quand l’envie arrive'], why: 'le matin, ta volonté et ta concentration sont à leur maximum.' },
+        { q: 'le perfectionnisme te bloque. quelle est la bonne idée ?', a: ['faire exprès un premier jet moche', 'attendre d’avoir l’idée parfaite', 'tout planifier avant de commencer'], why: 'un brouillon imparfait se corrige, une page blanche non.' },
+      ],
       tips: [
         {
           id: 'two-min', t: 'la règle des 2 minutes', min: 1,
@@ -48,6 +55,13 @@
     },
     {
       id: 'focus', name: 'concentration', ico: 'Clock', desc: 'travailler en profondeur sans se disperser',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'la technique pomodoro, c’est…', a: ['25 minutes de travail, 5 minutes de pause', '50 minutes de travail sans pause', '5 tâches en 25 minutes'], why: 'et après quatre cycles, une pause plus longue de 15 à 30 minutes.' },
+        { q: 'où poser ton téléphone pendant le travail concentré ?', a: ['dans une autre pièce', 'retourné sur la table', 'à côté de toi, en silencieux'], why: 'même retourné, un téléphone visible capte une partie de ton attention.' },
+        { q: 'le multitâche…', a: ['fait perdre du temps à chaque bascule', 'permet de finir plus vite', 'marche bien pour les tâches importantes'], why: 'le cerveau bascule d’une tâche à l’autre, et chaque bascule coûte du temps et de l’énergie.' },
+        { q: 'une idée parasite surgit en plein travail. que faire ?', a: ['la noter sur la liste parking et continuer', 'la traiter tout de suite', 's’arrêter pour y réfléchir'], why: 'une fois notée, ton esprit la lâche : tu la traiteras à la pause.' },
+      ],
       tips: [
         {
           id: 'pomodoro', t: 'la technique pomodoro', min: 2,
@@ -90,6 +104,13 @@
     },
     {
       id: 'plan', name: 'organisation', ico: 'Calendar', desc: 'choisir quoi faire, et quand',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'combien de priorités choisir pour ta journée ?', a: ['trois', 'une dizaine', 'autant que possible'], why: 'trois choses qui, une fois faites, rendent ta journée réussie. le reste est du bonus.' },
+        { q: 'quand préparer ta journée ?', a: ['la veille au soir', 'le matin en arrivant', 'au fil de la journée'], why: 'cinq minutes le soir valent une demi-heure le matin.' },
+        { q: 'une tâche importante mais pas urgente, tu…', a: ['la planifies', 'la supprimes', 'la délègues'], why: 'c’est là que se cachent les vrais progrès : réserve-leur du temps.' },
+        { q: 'par combien multiplier tes estimations de temps ?', a: ['1,5', '1', '3'], why: 'on sous-estime presque toujours le temps d’une tâche, même les experts.' },
+      ],
       tips: [
         {
           id: 'big-three', t: 'trois priorités par jour', min: 2,
@@ -133,6 +154,13 @@
     },
     {
       id: 'habits', name: 'habitudes', ico: 'Sparkles', desc: 'faire durer ce qui compte',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'quelle formule pour accrocher une nouvelle habitude ?', a: ['« après…, je… »', '« si j’ai le temps, je… »', '« demain, je commencerai à… »'], why: 'l’habitude que tu as déjà sert de déclencheur : plus besoin de t’en souvenir.' },
+        { q: 'tu as raté ton habitude hier. aujourd’hui…', a: ['tu reprends, même en version minuscule', 'tu attends lundi pour recommencer', 'tu laisses tomber cette habitude'], why: 'c’est le deuxième jour raté qui installe une mauvaise habitude.' },
+        { q: 'pour te défaire d’une mauvaise habitude, il faut…', a: ['lui ajouter de la friction', 'la rendre plus visible', 'compter sur ta volonté'], why: 'ton environnement décide plus que ta volonté.' },
+        { q: 'quelle phrase aide le plus à tenir sur la durée ?', a: ['« je suis quelqu’un qui court »', '« je veux courir un marathon »', '« je dois courir plus »'], why: 'les objectifs se terminent, les identités restent.' },
+      ],
       tips: [
         {
           id: 'stack', t: 'empiler les habitudes', min: 2,
@@ -174,6 +202,13 @@
     },
     {
       id: 'energy', name: 'énergie', ico: 'Bolt', desc: 'le corps est ton premier outil',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'un manque de sommeil…', a: ['ne se compense par aucune méthode', 'se rattrape avec du café', 'n’affecte que l’humeur'], why: 'une nuit courte réduit la concentration, la mémoire et la patience.' },
+        { q: 'combien de marche suffit à améliorer l’humeur pour plusieurs heures ?', a: ['10 minutes', '1 heure', '30 secondes'], why: 'c’est l’une des pauses les plus efficaces qui existent.' },
+        { q: 'pendant ton pic d’énergie, tu fais…', a: ['ton travail le plus exigeant', 'tes mails et ton rangement', 'une longue pause'], why: 'garde les tâches simples pour les creux, comme le début d’après-midi.' },
+        { q: 'une légère déshydratation peut provoquer…', a: ['fatigue et baisse de concentration', 'un regain d’énergie', 'rien du tout'], why: 'souvent sans même qu’on ressente la soif.' },
+      ],
       tips: [
         {
           id: 'sleep', t: 'le sommeil avant tout', min: 2,
@@ -218,6 +253,13 @@
     },
     {
       id: 'mind', name: 'état d’esprit', ico: 'Heart', desc: 'rester motivé et serein sur la durée',
+      // quiz : la 1re réponse est la bonne (l'ordre est mélangé à l'affichage) ; why l'explique après coup.
+      quiz: [
+        { q: 'combien de temps prévoir pour la revue de la semaine ?', a: ['15 minutes', '2 heures', '1 minute'], why: 'regarde en arrière, puis devant : les trois choses importantes de la semaine qui vient.' },
+        { q: 'tu te sens débordé. que faire ?', a: ['écrire tout ce qui te passe par la tête', 'tout garder en tête', 'ajouter encore des tâches'], why: 'sorti de ta tête, tout paraît plus petit et plus clair.' },
+        { q: 'pourquoi célébrer les petites victoires ?', a: ['le sentiment de progresser motive', 'pour se reposer sur ses lauriers', 'ça ne sert à rien'], why: 'c’est le rôle de l’xp et des succès dans bearing : rendre tes progrès visibles.' },
+        { q: 'avant d’accepter un engagement, demande-toi…', a: ['est-ce que ça me rapproche de mon cap ?', 'est-ce que ça fera plaisir ?', 'est-ce que j’ai déjà dit non cette semaine ?'], why: 'chaque « oui » à quelque chose est un « non » à autre chose.' },
+      ],
       tips: [
         {
           id: 'weekly-review', t: 'la revue de la semaine', min: 2,
@@ -261,7 +303,5 @@
   ];
   const ALL = RUBRIQUES.flatMap(r => r.tips.map(t => ({ ...t, r: r.id })));
   const byId = id => ALL.find(t => t.id === id);
-  // Conseil du jour : le même toute la journée, différent le lendemain.
-  const ofDay = ds => { const [y, m, d] = ds.split('-').map(Number); return ALL[Math.floor(Date.UTC(y, m - 1, d) / 864e5) % ALL.length]; };
-  root.BearingTips = { RUBRIQUES, ALL, byId, ofDay };
+  root.BearingTips = { RUBRIQUES, ALL, byId };
 })(typeof self !== 'undefined' ? self : this);
