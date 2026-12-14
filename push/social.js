@@ -1,6 +1,6 @@
 /* Bearing — comptes (connexion Google), sauvegarde, amis, classement de la semaine, séries entre amis, encouragements.
    Tout vit dans le même Durable Object que les notifications (stockage clé → valeur) :
-     u:<id>    l'utilisateur : pseudo, profil public, jours actifs, xp par jour, amis, demandes, nouvelles
+     u:<id>    l'utilisateur : pseudo, profil public, jours actifs, xp par jour, amis, demandes, nouvelles, tâches proposées
      g:<sub>   compte Google → id        h:<pseudo> → id        s:<empreinte du jeton> → session
      b:<id>    la sauvegarde complète de l'app        n:<nonce> → jeton, le temps de revenir de Google */
 import { verifyGoogle } from './google.js';
@@ -16,6 +16,10 @@ export const HANDLE = /^[a-z0-9_.]{3,20}$/;
 const HANDOFF_MS = 2 * 60e3;
 const SESSION_IDLE = 90 * 864e5, MAX_SESSIONS = 10;        // une session non utilisée pendant 90 jours expire ; 10 appareils au plus
 const ADDS_PER_DAY = 30, MAX_REQ = 100, DECLINE_MS = 30 * 864e5;
+// Tâches proposées à un ami : 20 par jour, 30 en attente chez lui (5 par ami), une notification toutes les 10 minutes par ami.
+const SUG_PER_DAY = 20, SUG_MAX = 30, SUG_FROM = 5, SUG_PUSH_MS = 10 * 60e3, SUG_FREQ = ['once', 'daily'];
+// Titre proposé : texte simple, sans caractères de contrôle ni d'inversion de sens, espaces resserrés, 60 caractères.
+const cleanTitle = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
 // Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
 async function netOf(req) {
   const ip = req.headers.get('CF-Connecting-IP') || '';
@@ -201,12 +205,13 @@ export class Social {
       const all = new Map((await Promise.all(ids.map(id => this.user(id)))).filter(Boolean).map(x => [x.id, x]));
       const v = id => all.get(id);
       const friends = (u.friends || []).map(v).filter(Boolean).map(f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day }));
-      const newsIds = [...new Set((u.news || []).map(n => n.from))].filter(id => !all.has(id));
+      const newsIds = [...new Set([...(u.news || []), ...(u.sug || [])].map(n => n.from))].filter(id => !all.has(id));
       (await Promise.all(newsIds.map(id => this.user(id)))).filter(Boolean).forEach(x => all.set(x.id, x));
       return J({
         me: { ...this.me(u), wk: weekXp(u, day) }, friends,
         reqIn: (u.reqIn || []).map(v).filter(Boolean).map(view), reqOut: (u.reqOut || []).map(v).filter(Boolean).map(view),
         news: (u.news || []).filter(n => all.has(n.from)).map(n => ({ ...n, who: view(all.get(n.from)) })),
+        sug: (u.sug || []).filter(x => all.has(x.from)).map(x => ({ id: x.id, title: x.title, freq: x.freq, at: x.at, who: view(all.get(x.from)) })),
         week: { from: monday(day), to: addDays(monday(day), 6), day },
       });
     }
@@ -256,7 +261,7 @@ export class Social {
         u.declined = Object.fromEntries(Object.entries(u.declined || {}).filter(([, at]) => Date.now() - at < DECLINE_MS));
         u.declined[t.id] = Date.now();
       }
-      const drop = (x, y) => { x.friends = (x.friends || []).filter(i => i !== y.id); x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); };
+      const drop = (x, y) => { x.friends = (x.friends || []).filter(i => i !== y.id); x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); x.sug = (x.sug || []).filter(s => s.from !== y.id); };
       drop(u, t); drop(t, u);
       await this.save(u); await this.save(t);
       return J({ ok: true });
@@ -274,11 +279,41 @@ export class Social {
       await this.pushTo(t.id, { title: lines[0], body: lines[1], tag: 'bearing-cheer-' + u.id });
       return J({ ok: true });
     }
+    // ---- Proposer une tâche à un ami
+    if (path === '/suggest') {
+      const t = await this.user(b.id), day = localDay(u.tz);
+      if (!t || !(u.friends || []).includes(t.id)) return J({ error: 'pas ami' }, 400);
+      const title = cleanTitle(b.title), freq = SUG_FREQ.includes(b.freq) ? b.freq : 'once';
+      if (!title) return J({ error: 'tâche vide' }, 400);
+      u.sugs = u.sugs && u.sugs.d === day ? u.sugs : { d: day, n: 0 };
+      if (u.sugs.n >= SUG_PER_DAY) return J({ error: 'trop de propositions aujourd’hui' }, 429);
+      const pend = t.sug || [];
+      if (pend.length >= SUG_MAX || pend.filter(x => x.from === u.id).length >= SUG_FROM) return J({ error: 'assez de propositions en attente' }, 429);
+      if (pend.some(x => x.from === u.id && x.title.toLowerCase() === title.toLowerCase())) return J({ ok: true });   // déjà proposée
+      u.sugs.n++;
+      t.sug = [...pend, { id: rand(6), from: u.id, title, freq, at: Date.now() }];
+      t.sugPush = Object.fromEntries(Object.entries(t.sugPush || {}).filter(([, at]) => Date.now() - at < SUG_PUSH_MS));
+      const notify = !t.sugPush[u.id];
+      if (notify) t.sugPush[u.id] = Date.now();
+      await this.save(u); await this.save(t);
+      if (notify) await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} te propose une tâche`, body: `« ${title} »`, tag: 'bearing-sug-' + u.id });
+      return J({ ok: true });
+    }
+    if (path === '/suggest/answer') {
+      const x = (u.sug || []).find(s => s.id === b.sid);
+      if (!x) return J({ error: 'introuvable' }, 404);
+      u.sug = u.sug.filter(s => s.id !== x.id);
+      const from = b.ok ? await this.user(x.from) : null;
+      if (from) await this.news(from, { k: 'sugok', from: u.id, title: x.title });
+      await this.save(u); if (from) await this.save(from);
+      if (from) await this.pushTo(from.id, { title: `${view(u).name || '@' + u.handle} a ajouté ta tâche`, body: `« ${x.title} »`, tag: 'bearing-sugok-' + u.id });
+      return J({ ok: true, task: b.ok ? { title: x.title, freq: x.freq } : null });
+    }
     if (path === '/account/delete') {
       for (const id of new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])) {
         const t = await this.user(id); if (!t) continue;
         t.friends = (t.friends || []).filter(i => i !== u.id); t.reqIn = (t.reqIn || []).filter(i => i !== u.id); t.reqOut = (t.reqOut || []).filter(i => i !== u.id);
-        t.news = (t.news || []).filter(n => n.from !== u.id);
+        t.news = (t.news || []).filter(n => n.from !== u.id); t.sug = (t.sug || []).filter(s => s.from !== u.id);
         await this.save(t);
       }
       await this.dropSessions(u);

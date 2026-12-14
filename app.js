@@ -4031,7 +4031,7 @@ async function loadFriends() {
 function frDot() {
   const t = document.querySelector('.tab[data-tab="friends"]'); if (!t) return;
   const seen = +localStorage.getItem(SEEN_KEY) || 0;
-  t.classList.toggle('ping', !!(FR && acct && ((FR.reqIn || []).length || (FR.news || []).some(n => n.at > seen))));
+  t.classList.toggle('ping', !!(FR && acct && ((FR.reqIn || []).length || (FR.sug || []).length || (FR.news || []).some(n => n.at > seen))));
 }
 const frName = u => u.name || '@' + u.handle;
 function avHTML(u, cls = '') {
@@ -4043,7 +4043,7 @@ function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`;
 }
-const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé' };
+const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé', sugok: 'a ajouté ta tâche' };
 let frSaid = false;
 function renderFriends() {
   const b = $('#friendsBody'); if (!b) return;
@@ -4069,6 +4069,9 @@ function renderFriends() {
     ${F.reqIn.length ? `<h2 class="sh-sec">demandes</h2><div class="fr-list">${F.reqIn.map(u => `
       <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button>
         <button class="fr-act yes" data-acc="${esc(u.id)}" aria-label="Accepter">${ico('Check')}</button><button class="fr-act" data-dec="${esc(u.id)}" aria-label="Refuser">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
+    ${(F.sug || []).length ? `<h2 class="sh-sec">propositions</h2><div class="fr-list">${F.sug.map(x => `
+      <div class="fr-row fr-sug"><button class="fr-who" data-prof="${esc(x.who.handle)}">${avHTML(x.who)}<span><b>${esc(x.title)}</b><small>${esc(frName(x.who))}${x.freq === 'daily' ? ' · chaque jour' : ''}</small></span></button>
+        <button class="fr-act yes" data-sok="${esc(x.id)}" aria-label="Ajouter la tâche">${ico('Plus')}</button><button class="fr-act" data-sno="${esc(x.id)}" aria-label="Refuser">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
     ${F.friends.length ? `
       <h2 class="sh-sec">séries à deux</h2>
       <div class="fs-scroll">${series.map(f => `
@@ -4083,7 +4086,7 @@ function renderFriends() {
         </button>`).join('')}</div>`
     : `${mzRow('happy', 'fr-mz')}<button class="primary fr-big" id="frInvite2">${ico('Link')}inviter un ami</button>`}
     ${news.length ? `<h2 class="sh-sec">nouvelles</h2><div class="fr-news">${news.map(n => `
-      <button class="fr-new ${n.at > seen ? 'new' : ''}" data-prof="${esc(n.who.handle)}">${avHTML(n.who)}<span><b>${esc(frName(n.who))}</b> ${NEWS[n.k] || ''}</span><small>${ago(n.at)}</small></button>`).join('')}</div>` : ''}
+      <button class="fr-new ${n.at > seen ? 'new' : ''}" data-prof="${esc(n.who.handle)}">${avHTML(n.who)}<span><b>${esc(frName(n.who))}</b> ${NEWS[n.k] || ''}${n.title ? ` « ${esc(n.title)} »` : ''}</span><small>${ago(n.at)}</small></button>`).join('')}</div>` : ''}
     <h2 class="sh-sec">ajouter</h2>
     <form class="promo fr-search" id="frSearch"><input id="frQ" placeholder="@pseudo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="21" enterkeyhint="search"></form>
     <div class="fr-list" id="frHits"></div>
@@ -4124,6 +4127,8 @@ function bindFriends() {
     else if (t.closest('#frHandle')) openHandle();
     else if (t.closest('[data-acc]')) { const j = await frAction('/friend/accept', t.closest('[data-acc]').dataset.acc); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); } }
     else if (t.closest('[data-dec]')) { haptic('light'); frAction('/friend/decline', t.closest('[data-dec]').dataset.dec); }
+    else if (t.closest('[data-sok]')) answerSug(t.closest('[data-sok]').dataset.sok, true, t.closest('[data-sok]'));
+    else if (t.closest('[data-sno]')) answerSug(t.closest('[data-sno]').dataset.sno, false, t.closest('[data-sno]'));
     else if (t.closest('[data-add]')) {
       const btn = t.closest('[data-add]'); btn.disabled = true;
       try { const { s, j } = await api('/friend/add', { id: btn.dataset.add }); if (s === 200) { haptic('success'); toast(j.status === 'friend' ? 'nouvel ami' : 'demande envoyée'); loadFriends(); } else nope(j.error || 'impossible'); } catch { nope('serveur injoignable'); }
@@ -4136,6 +4141,7 @@ function bindFriends() {
   $('#friendPage').addEventListener('click', async e => {
     const t = e.target;
     if (t.closest('#fpCheer')) cheer();
+    else if (t.closest('#fpSug')) openSuggest();
     else if (t.closest('#fpAdd')) addFromProfile();
     else if (t.closest('#fpAcc')) { const j = await frAction('/friend/accept', fp.u.id); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); refreshFriend(); } }
     else if (t.closest('#fpLogin')) googleLogin();
@@ -4192,6 +4198,7 @@ function renderFriend() {
     ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''}" aria-label="Série à deux">${ico('Flame')}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}
     <div class="fp-stats">${stat(u.streak, plural(u.streak, 'jour de série', 'jours de série'))}${stat(u.best, 'record')}${stat(u.wk, 'xp cette semaine')}${stat(u.dist, plural(u.dist, 'succès', 'succès'))}</div>
     ${action}
+    ${rel === 'friend' ? `<button class="pill soft wide fp-sug" id="fpSug">${ico('Tasks')}proposer une tâche</button>` : ''}
     ${rel === 'friend' ? `<button class="set-row set-danger hold-btn fp-rm" id="fpRemove" data-hold="2000" data-hold-hint="maintiens appuyé pour retirer cet ami">${ico('Cross', 'set-ico')}<span>retirer des amis</span></button>` : ''}`;
 }
 async function cheer() {
@@ -4205,6 +4212,57 @@ async function cheer() {
       if (s === 200) toast('encouragement envoyé'); loadFriends();
     } else { nope(j.error || 'impossible'); btn.disabled = false; }
   } catch { nope('serveur injoignable'); btn.disabled = false; }
+}
+// Proposer une tâche à un ami : un titre, une fois ou chaque jour.
+function openSuggest() {
+  if (!fp || !fp.u) return;
+  const d = $('#dlgAcct'), to = fp.u;
+  let freq = 'once';
+  $('#acctBody').innerHTML = `
+    <form class="ac-handle ac-sug" id="sgForm">
+      ${avHTML(to, 'ac-sug-av')}
+      <h3>une tâche pour ${esc(frName(to))}</h3>
+      <label class="ac-in"><input id="sgIn" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="lire 10 pages"></label>
+      <div class="seg ac-seg" id="sgFreq"><button type="button" data-f="once" class="on">une fois</button><button type="button" data-f="daily">chaque jour</button></div>
+      <button class="primary" id="sgOk" type="submit" disabled>${ico('ArrowRight')}proposer</button>
+      <button class="ghost" type="button" id="sgNo">annuler</button>
+    </form>`;
+  d.oncancel = null;
+  d.onclick = e => {
+    if (e.target.closest('#sgNo')) d.close();
+    const f = e.target.closest('[data-f]');
+    if (f) { freq = f.dataset.f; d.querySelectorAll('#sgFreq button').forEach(b => b.classList.toggle('on', b === f)); haptic('tick'); }
+  };
+  d.showModal();
+  const inp = $('#sgIn'), ok = $('#sgOk');
+  inp.oninput = () => { ok.disabled = !inp.value.trim(); };
+  setTimeout(() => inp.focus(), 60);
+  $('#sgForm').onsubmit = async e => {
+    e.preventDefault();
+    const title = inp.value.trim(); if (!title) return;
+    ok.disabled = true;
+    try {
+      const { s, j } = await api('/suggest', { id: to.id, title, freq });
+      if (s !== 200) { nope(j.error || 'impossible'); ok.disabled = false; return; }
+      d.close(); haptic('success'); sfx('add'); toast(`proposée à ${frName(to)}`);
+    } catch { nope('serveur injoignable'); ok.disabled = false; }
+  };
+}
+// Réponse à une tâche proposée : « + » l'ajoute à ta liste, « × » la refuse.
+async function answerSug(sid, ok, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { s, j } = await api('/suggest/answer', { sid, ok });
+    if (s !== 200 && s !== 404) { nope(j.error || 'impossible'); if (btn) btn.disabled = false; return; }
+    if (ok && j.task) {
+      const t = cleanTask({ id: uid(), title: j.task.title, freq: j.task.freq === 'daily' ? 'daily' : 'once', date: today(), created: Date.now(),
+        cat: self.BearingSteps ? BearingSteps.category(j.task.title) : '' });
+      if (t) { S.tasks.push(t); save(); sfx('add'); achv(); render(); }
+      haptic('success'); toast('tâche ajoutée', 'voir', () => setTab('home'));
+    } else haptic('light');
+    if (FR) FR.sug = (FR.sug || []).filter(x => x.id !== sid);
+    renderFriends(); frDot(); loadFriends();
+  } catch { nope('serveur injoignable'); if (btn) btn.disabled = false; }
 }
 async function addFromProfile() {
   if (!fp || !fp.u) return;
