@@ -827,38 +827,45 @@ function fx(el, text) {
   setTimeout(() => f.remove(), 1200);
 }
 
-/* ============================== Mascotte : Nord, le petit ours polaire de Bearing ==============================
-   Dessiné pour Bearing : un ourson blanc au foulard de la couleur de l'app. Il apparaît dans un nuage, respire,
-   cligne des yeux, fait coucou, et parle dans une bulle dont le texte s'écrit lettre par lettre. */
+/* ============================== Mascotte de Bearing ==============================
+   Petite créature blanche aux yeux turquoise et aux aigrettes sur la tête (dessin fourni pour Bearing). Elle apparaît dans
+   un nuage, respire, cligne des yeux, agite ses aigrettes, et parle dans une bulle dont le texte s'écrit lettre par lettre. */
 let mzN = 0;
+const MZ_BODY = 'M99.0446 130.5C124.378 114.667 164.645 74.4 123.045 40C81.4446 5.6 16.5 28.4082 2.0446 61.5C-3.28874 84.3334 -1.4554 131.5 48.5446 137.5C42.0446 159.5 31.7446 206.8 42.5446 220L42.5446 224.5C44.7112 228.667 53.4446 234.5 71.0446 224.5C88.6446 214.5 76.0446 210.091 72.0446 209C67.3805 207.728 63.1798 205.333 63.0446 200.5C63 198.908 62.2112 198.667 66.0446 199.5C69.8779 200.333 77.9446 202.7 79.5446 205.5C80.254 206.742 81.7813 208.235 83.6802 210.091C87.1344 213.468 91.8182 218.047 95.0446 224.5C99.0446 232.5 105.711 236.5 108.545 237.5C114.878 238.5 127.645 238.7 128.045 231.5C128.445 224.3 128.211 222.167 128.045 222L122.045 198C124.045 195 128.045 188.5 128.045 186.5C128.045 185.96 127.778 185.457 127.352 185C131.916 184.167 141.145 182.5 141.545 182.5C142.045 182.5 158.545 176 146.045 162C145.711 158.167 143.945 151.9 139.545 157.5C128.211 149 104.245 131.7 99.0446 130.5ZM121.343 183.702C121.218 183.834 121.09 183.97 120.959 184.107C120.042 185.07 118.98 186.12 118.045 186.5C116.472 187.139 109.878 180.667 106.545 177L122.545 182.5C122.225 182.766 121.81 183.206 121.343 183.702Z';
+const MZ_TUFTS = ['M71.1762 3.91538C33.7088 18.9901 12.5763 45.4405 6.58911 57.0913C18.7558 55.0913 46.8891 46.6913 62.0891 29.0913C72.4833 17.0559 75.5203 9.79023 75.7088 5.91931C75.8202 3.63007 73.3025 3.05988 71.1762 3.91538Z',
+  'M78.2165 14.7803C66.8034 17.138 49.3263 25.8386 40.5865 30.7478L64.3613 35.5824C73.4593 29.1379 78.7904 23.8811 81.726 20.1111C84.0281 17.1547 81.886 14.0223 78.2165 14.7803Z',
+  'M149.07 0.018034C134.369 0.528826 109.719 11.7933 91.783 21.4194C86.6084 24.1965 87.2532 31.6267 92.7579 33.6733L114.449 41.7379C116.713 42.5797 119.263 42.1954 121.152 40.6899C140.151 25.5493 149.305 13.5042 153.014 6.27774C154.607 3.17421 152.556 -0.103102 149.07 0.018034Z',
+  'M144.641 22.1133C126.998 22.1251 94.0929 36.8737 78.1715 45.1914L114.138 60.2016C134.172 46.5445 144.063 35.3292 148.224 28.4868C150.05 25.4855 148.154 22.111 144.641 22.1133Z'];
+const MZ_EYE_R = 'M92.3431 66.6258C79.2877 69.3319 41.5446 78.583 41.5446 89C41.5445 94.5899 41.5445 97.4439 43.3247 99.4844C49.8602 106.976 62.4761 105.479 71.5464 101.409C90.2303 93.0258 96.5199 75.8154 96.5438 68.9217C96.5512 66.7749 94.4452 66.1901 92.3431 66.6258Z';
+const MZ_EYE_L = 'M15.9219 107.5C18.4219 101.833 20.3219 87.6 7.92191 76C4.08858 85.1667 0.321912 104.3 15.9219 107.5Z';
+const MZ_SHINE_R = 'M59.5446 93.6857C59.5446 99.5873 53.2662 105 48.0284 105C42.7906 105 38.5446 100.216 38.5446 94.3143C38.5446 88.4127 44.8229 83 50.0607 83C55.2985 83 59.5446 87.7842 59.5446 93.6857Z';
+const MZ_SHINE_L = 'M10.4664 94.5921C11.4504 98.7851 9.91929 103.202 7.88898 103.678C5.85867 104.155 3.41509 101.142 2.43107 96.949C1.44706 92.7561 2.9782 88.3393 5.00851 87.8628C7.03881 87.3863 9.4824 90.3991 10.4664 94.5921Z';
 function mascotSvg(mood = 'happy') {
-  const g = `mzF${++mzN}`;   // un dégradé par dessin : un autre écran fermé garde le sien
-  const eyes = mood === 'wink'
-    ? `<path d="M41 50q5-5 10 0" class="mz-wink" fill="none"/><g class="mz-eye"><ellipse cx="72" cy="49" rx="4.6" ry="6"/><circle cx="73.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g>`
-    : `<g class="mz-eye"><ellipse cx="46" cy="49" rx="4.6" ry="6"/><circle cx="47.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g><g class="mz-eye"><ellipse cx="74" cy="49" rx="4.6" ry="6"/><circle cx="75.6" cy="46.6" r="1.7" fill="#fff" stroke="none"/></g>`;
-  const mouth = mood === 'wow' ? '<ellipse cx="60" cy="68" rx="4" ry="5" fill="#3a2a2e"/>' : '<path d="M53 65q3.5 4.5 7 0q3.5 4.5 7 0" fill="none" stroke="#2b2b2e" stroke-width="2.2" stroke-linecap="round"/><path d="M56.5 67.5q3.5 5 7 0z" fill="#e8848f"/>';
-  return `<svg class="mz-svg" viewBox="0 0 120 124" aria-hidden="true">
-    <defs><radialGradient id="${g}" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#eeeae2"/><stop offset="1" stop-color="#d6d0c4"/></radialGradient></defs>
-    <ellipse cx="60" cy="119" rx="30" ry="4" fill="#000" opacity=".4"/>
+  const k = `mz${++mzN}`;   // dégradé et grain par dessin : un autre écran fermé garde les siens
+  // Humeurs : « wink » ferme le grand œil (un trait), « wow » ouvre grand les yeux.
+  const eyeR = mood === 'wink'
+    ? `<path class="mz-wink" d="M45 100Q58 76 94 70" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`
+    : `<g class="mz-eye"><path d="${MZ_EYE_R}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_R}" fill="#FBFBFB"/></g>`;
+  return `<svg class="mz-svg mz-${mood}" viewBox="-28 -6 212 252" aria-hidden="true">
+    <defs>
+      <linearGradient id="${k}e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#82F9F5"/><stop offset=".45" stop-color="#D2F5DD"/><stop offset="1" stop-color="#82F9F5"/></linearGradient>
+      <filter id="${k}n" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="2" numOctaves="3" seed="9206" stitchTiles="stitch" result="noise"/>
+        <feColorMatrix in="noise" type="luminanceToAlpha" result="a"/>
+        <feComponentTransfer in="a" result="d"><feFuncA type="discrete" tableValues="1 1 1 1 1 0 0 0 0 0"/></feComponentTransfer>
+        <feComposite operator="in" in2="SourceGraphic" in="d" result="dc"/>
+        <feFlood flood-color="rgba(0,0,0,.25)"/><feComposite operator="in" in2="dc"/>
+        <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>
+      </filter>
+    </defs>
+    <ellipse cx="88" cy="236" rx="46" ry="6" fill="#000" opacity=".4"/>
     <g class="mz-body">
-      <ellipse cx="44" cy="112" rx="11" ry="7" fill="url(#${g})"/><ellipse cx="76" cy="112" rx="11" ry="7" fill="url(#${g})"/>
-      <ellipse cx="60" cy="92" rx="31" ry="25" fill="url(#${g})"/>
-      <ellipse cx="60" cy="97" rx="17" ry="14" fill="#fffdf8" opacity=".8"/>
-      <g class="mz-arm-l"><ellipse cx="31" cy="92" rx="8" ry="12" fill="url(#${g})" transform="rotate(20 31 92)"/></g>
-      <g class="mz-arm-r"><ellipse cx="91" cy="82" rx="8" ry="12" fill="url(#${g})" transform="rotate(-35 91 82)"/></g>
-      <g class="mz-head">
-        <circle cx="34" cy="26" r="11" fill="url(#${g})"/><circle cx="34" cy="26" r="5.5" fill="#f1c7c9"/>
-        <circle cx="86" cy="26" r="11" fill="url(#${g})"/><circle cx="86" cy="26" r="5.5" fill="#f1c7c9"/>
-        <circle cx="60" cy="50" r="31" fill="url(#${g})"/>
-        <ellipse cx="60" cy="63" rx="14" ry="10.5" fill="#fffdf8"/>
-        <path d="M55 57.5h10a2 2 0 0 1 1.4 3.4l-5 4.4a2 2 0 0 1-2.8 0l-5-4.4A2 2 0 0 1 55 57.5z" fill="#2b2b2e"/>
-        <g fill="#2b2b2e" stroke="#2b2b2e" stroke-width="2.4" stroke-linecap="round">${eyes}</g>
-        ${mouth}
-        <ellipse cx="38" cy="61" rx="5.5" ry="3.4" fill="#f4a3ad" opacity=".55"/><ellipse cx="82" cy="61" rx="5.5" ry="3.4" fill="#f4a3ad" opacity=".55"/>
+      <path d="${MZ_BODY}" fill="#FBFBFB" fill-rule="evenodd"/>
+      <g class="mz-tufts">${MZ_TUFTS.map(d => `<path d="${d}" fill="#FBFBFB"/>`).join('')}</g>
+      <g class="mz-eyes">
+        ${eyeR}
+        <g class="mz-eye"><path d="${MZ_EYE_L}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_L}" fill="#FBFBFB"/></g>
       </g>
-      <path class="mz-scarf" d="M33 74c8 6.5 17 9.5 27 9.5S79 80.5 87 74l2.5 7.5C81 88.5 71 92 60 92s-21-3.5-29.5-10.5z" fill="currentColor"/>
-      <path class="mz-scarf" d="M70 86l9 1.5-3 19-9-3z" fill="currentColor"/>
-      <path d="M70 86l9 1.5-3 19-9-3z" fill="#000" opacity=".15"/>
     </g></svg>`;
 }
 // Le nuage d'apparition : des bulles blanches qui gonflent puis s'effacent.
@@ -884,7 +891,7 @@ function mascotSay(el, text, delay = 0) {
   return () => { clearTimeout(t0); clearInterval(iv); p.textContent = text; };
 }
 
-// La mascotte et sa bulle, côte à côte. mzShow : le nuage gonfle, Nord en sort d'un bond, puis il parle.
+// La mascotte et sa bulle, côte à côte. mzShow : le nuage gonfle, la mascotte en sort d'un bond, puis elle parle.
 const mzRow = (mood, cls = '') => `<div class="mz-row ${cls}">${mascotHTML(mood)}<div class="mz-say" role="status"><p></p></div></div>`;
 function mzShow(row, text, delay = 0) {
   if (!row) return;
@@ -2252,7 +2259,7 @@ function sfLight() {
           sfHx(1480, [10]);
         }
         sfHx(fast ? 0 : 1520, sf.milestone ? 'party' : 'success');   // aujourd'hui est coché, confettis
-        mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1750);   // Nord sort de son nuage et parle
+        mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1750);   // la mascotte sort de son nuage et parle
         setTimeout(() => { if (sf && sf.got.length) sfx('harvest'); }, 500);
       }, fast ? 0 : 450);
     }, fast ? 0 : 750);
@@ -2343,7 +2350,7 @@ function maybeChest(delay = 0) {
 }
 /* ---- Journée terminée : toutes les tâches du jour sont cochées.
    Le titre s'électrise, trois cartes tombent l'une après l'autre (xp, tâches, série) et leurs nombres défilent,
-   puis les confettis et Nord. Le coffre du jour s'ouvre ensuite. */
+   puis les confettis et la mascotte. Le coffre du jour s'ouvre ensuite. */
 const DAY_MSG = ['tout est coché. belle journée !', 'journée parfaite. tu peux souffler.', 'rien ne t’a échappé aujourd’hui.', 'liste vide, esprit léger.', 'c’est plié pour aujourd’hui. bravo !'];
 let dyT = [];
 function maybeDay(delay = 0) {
@@ -2387,7 +2394,7 @@ function bindDay() {
 }
 
 /* ---- Récolte de l'xp : dès qu'une tâche est finie, une page plein écran s'ouvre. Une grosse bulle d'xp à maintenir
-   appuyée : son anneau se charge, elle éclate, l'xp file vers la jauge du rang qui se remplit, puis Nord dit un mot.
+   appuyée : son anneau se charge, elle éclate, l'xp file vers la jauge du rang qui se remplit, puis la mascotte dit un mot.
    « plus tard » : l'xp reste à récolter dans la liste. Le reste (série, journée terminée, coffre) suit à la fermeture. */
 let xr = null, xrT = [];
 const xpOf = (tid, ds) => S.rewards.filter(r => !r.claimed && r.date === ds && (r.tid === tid || r.tid === 'streak'));
@@ -2532,7 +2539,7 @@ function bindXp() {
 }
 
 /* ---- Dégel : un gel vient de sauver la série. La flamme est prise dans la glace ; on touche pour la libérer :
-   la glace se fend à chaque coup, éclate au dernier, la flamme renaît dans un éclair, puis les confettis et Nord. */
+   la glace se fend à chaque coup, éclate au dernier, la flamme renaît dans un éclair, puis les confettis et la mascotte. */
 let tw = null, twT = [], thawWant = 0, thawNext = null;
 function maybeThaw() {
   const n = thawWant; thawWant = 0;
@@ -4770,7 +4777,7 @@ function checkNewDay() {
   render(); writeMeta(buildMeta()); scheduleReminders();
 }
 
-/* ---- Écran de chargement : Nord sort de son nuage pendant que l'app se prépare, reste au moins le temps de son
+/* ---- Écran de chargement : la mascotte sort de son nuage pendant que l'app se prépare, reste au moins le temps de son
    entrée, puis saute et l'app apparaît. Ce qui devait s'ouvrir au démarrage (tuto, dégel, messages) attend la fin. */
 let splashOn = !!document.getElementById('splash');
 const splashQ = [], whenReady = fn => splashOn ? splashQ.push(fn) : fn();
