@@ -2177,9 +2177,9 @@ function showStreakUp(prev, n) {
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : '';
-  // Particules : étincelles à l'embrasement, braises qui montent ensuite, confettis pour un palier.
+  // Particules : éclats carrés à l'impact, braises qui montent ensuite, confettis pour un palier.
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const sparks = Array.from({ length: 18 }, (_, i) => `<i class="${i % 3 ? '' : 'star'}" style="--a:${(i * 20 + rnd(-8, 8)).toFixed(0)}deg;--d:${rnd(5, 9.5).toFixed(1)}rem;--s:${rnd(.25, .6).toFixed(2)}rem;--t:${rnd(0, .12).toFixed(2)}s"></i>`).join('');
+  const sparks = Array.from({ length: 14 }, (_, i) => `<i class="c${i % 3}" style="--a:${(i * 360 / 14 + rnd(-10, 10)).toFixed(0)}deg;--d:${rnd(3.2, 5.6).toFixed(1)}rem;--s:${rnd(.24, .48).toFixed(2)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--du:${rnd(.8, 1.15).toFixed(2)}s;--t:${rnd(0, .05).toFixed(2)}s"></i>`).join('');
   const embers = Array.from({ length: 9 }, (_, i) => `<i style="--x:${rnd(-2.6, 2.6).toFixed(1)}rem;--dx:${rnd(-2, 2).toFixed(1)}rem;--du:${rnd(1.8, 3).toFixed(1)}s;--t:${(i * .33).toFixed(2)}s;--s:${rnd(.2, .4).toFixed(2)}rem"></i>`).join('');
   const confetti = confettiHTML(milestone ? 46 : 22);
   const body = $('#streakBody');
@@ -2187,8 +2187,8 @@ function showStreakUp(prev, n) {
   body.innerHTML = `
     <div class="sf-top" role="button" aria-label="Glisse vers le haut pour allumer ta série">
       <div class="sf-fw" id="sfFw"><div class="sf-flame" id="sfFlame">
-        <span class="sf-base">${FIRE.base}</span><i class="sf-core"></i><span class="sf-fill">${FIRE.fire}</span>
-        <i class="sf-ring"></i><i class="sf-ring two"></i>
+        <i class="sf-shadow"></i><span class="sf-base">${FIRE.base}</span><i class="sf-core"></i><span class="sf-fill">${FIRE.fire}</span>
+        <i class="sf-drop"></i>
         <span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
       </div>
       <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span>${n > prev ? `<em class="sf-plus">+${n - prev}</em>` : ''}</div></div>
@@ -2224,18 +2224,28 @@ function sfProgress(p) {
 // Vibrations calées sur l'animation (annulées si l'écran se ferme).
 let sfHxT = [];
 const sfHx = (ms, kind) => sfHxT.push(setTimeout(() => { if (sf) haptic(kind); }, ms));
-// Allumage : la flamme finit de se remplir, s'embrase, puis remonte doucement pour laisser place au compteur.
+// Allumage, en un seul bond : la flamme s'écrase pour prendre son élan, saute en s'étirant, reste un instant en l'air,
+// retombe étirée (une gouttelette s'échappe du sommet) et s'écrase au sol. À l'impact : éclats, et le nouveau nombre
+// surgit pendant que l'ancien s'est enfoncé. Elle rebondit, se pose, puis remonte laisser place à la semaine.
+const SF_HIT = 650;                                          // l'impact, en ms depuis le début du bond (voir sf-leap)
 function sfLight() {
   if (!sf || sf.lit) return;
   sf.lit = true;
-  const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
+  const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches, full = sf.p >= 1;
   body.classList.remove('drag');
   $('#sfFlame').style.setProperty('--p', 1);              // fin du remplissage (transition douce de --p)
   clearTimeout(streakT);
   streakT = setTimeout(() => {
     if (!sf) return;
-    body.classList.add('lit');                             // embrasement
-    haptic('ignite'); sfx('streak');
+    body.classList.add('lit');                             // le bond commence par l'écrasement
+    haptic([14]);
+    if (!fast) {
+      sfHx(150, [6]);                                      // décollage
+      sfHx(540, [4]);                                      // la chute
+      setTimeout(() => { if (sf) sfx('charge', 1); }, 120);
+    }
+    sfHx(fast ? 0 : SF_HIT, 'ignite');                     // impact
+    setTimeout(() => { if (sf) sfx('streak'); }, fast ? 0 : SF_HIT - 20);
     streakT = setTimeout(() => {
       if (!sf) return;
       const y0 = fw.getBoundingClientRect().top;           // la flamme glisse vers sa nouvelle place (FLIP)
@@ -2247,10 +2257,9 @@ function sfLight() {
         void fw.offsetWidth;
         fw.style.transition = 'transform .7s cubic-bezier(.2, .8, .2, 1)'; fw.style.transform = '';
       }
-      streakT = setTimeout(() => {                         // le chiffre bascule, la journée se coche
+      streakT = setTimeout(() => {                         // la journée se coche
         if (!sf) return;
         body.classList.add('go');
-        sfHx(fast ? 0 : 450, 'heavy');                     // le nombre bascule et rebondit
         if (!fast) {                                       // la pastille tombe en tournoyant, se pose, saute et se retourne sur la coche
           setTimeout(() => { if (sf) sfx('later'); }, 280);
           [520, 680, 840, 1000].forEach((d, k) => sfHx(d, [4 + k * 3]));
@@ -2262,8 +2271,8 @@ function sfLight() {
         mzShow($('#streakBody .mz-row'), sf.msg, fast ? 0 : 1750);   // la mascotte sort de son nuage et parle
         setTimeout(() => { if (sf && sf.got.length) sfx('harvest'); }, 500);
       }, fast ? 0 : 450);
-    }, fast ? 0 : 750);
-  }, fast ? 0 : 260);
+    }, fast ? 0 : SF_HIT + 700);
+  }, fast || full ? 0 : 160);
 }
 function bindStreakUp() {
   const dlg = $('#dlgStreak'), body = $('#streakBody'), DIST = 150;
