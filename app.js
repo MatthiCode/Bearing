@@ -3072,7 +3072,7 @@ function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMet
 
 async function showNotif(msg, key) {
   const reg = await navigator.serviceWorker.ready;
-  await reg.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-' + (key || Date.now()) });
+  await reg.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'bearing-' + (key || Date.now()) });
 }
 async function registerPeriodic(on) {
   try {

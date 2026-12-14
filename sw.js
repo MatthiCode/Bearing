@@ -2,11 +2,11 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v130';
+const VERSION = 'bearing-v131';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png',
   ...['ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold'].map(w => `fonts/CollabSans-${w}.woff2`)];
 
 self.addEventListener('install', e => {
@@ -55,7 +55,7 @@ async function remind() {
   if (now.getDay() === 0 && now.getHours() >= 12 && meta.recapSent !== ymd) {
     await writeMeta({ recapSent: ymd });
     await self.registration.showNotification('ta semaine en bref est prête', {
-      body: 'tes chiffres de la semaine t’attendent dans bearing', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-recap',
+      body: 'tes chiffres de la semaine t’attendent dans bearing', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'bearing-recap',
     });
     return;
   }
@@ -64,7 +64,7 @@ async function remind() {
   await writeMeta({ lastSlot: d.key });
   if (d.msg) {
     await self.registration.showNotification(d.msg.title, {
-      body: d.msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bearing-' + d.key,
+      body: d.msg.body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'bearing-' + d.key,
     });
   }
 }
@@ -74,7 +74,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'bearing', {
-    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || 'bearing',
+    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'bearing',
   }));
 });
 
