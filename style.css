@@ -695,34 +695,39 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf {
   position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   padding: max(env(safe-area-inset-top), 2rem) 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); text-align: center;
-  touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
+  user-select: none; -webkit-user-select: none; overflow: hidden;
 }
 .sf-top { flex: 1; width: 100%; max-width: 24rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-/* La flamme éteinte : un point de lumière brille au cœur dès l'ouverture. En glissant, la lumière part de ce point
-   et s'étend jusqu'à remplir la flamme (--p de 0 à 1, propriété animable pour que tout reste fluide, même quand on relâche). */
-@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* Flamme, nombre et libellé forment un groupe centré ; il remonte quand la carte de la semaine arrive (FLIP) */
 .sf-fw { position: relative; display: flex; flex-direction: column; align-items: center; }
-.sf-flame {
-  --p: 0; position: relative; width: 8.5rem; height: 8.5rem;
-  transform: translateY(calc(var(--p) * -1rem)) scale(calc(1 + var(--p) * .12));
-  transition: --p .55s cubic-bezier(.2, .8, .2, 1);
-}
-.sf.drag .sf-flame { transition: none; }
-.sf-flame::before {   /* halo qui grandit avec la lumière */
-  content: ""; position: absolute; inset: -5.5rem; border-radius: 50%; pointer-events: none;
+.sf-flame { position: relative; width: 8.5rem; height: 8.5rem; }
+.sf-flame::before {   /* halo : il éclate quand la flamme naît, puis vacille */
+  content: ""; position: absolute; inset: -5.5rem; border-radius: 50%; pointer-events: none; opacity: 0;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
-  opacity: calc(.18 + var(--p) * .82); transform: scale(calc(.75 + var(--p) * .35));
 }
-.sf-base, .sf-fill { position: absolute; inset: 0; display: block; }
-.sf-base svg, .sf-fill svg { width: 100%; height: 100%; display: block; }
-.sf-base svg path { fill: #1f1f21; }
-.sf-base { transition: opacity .5s ease; }
-/* Une petite veilleuse brûle au pied de la flamme éteinte ; en glissant, elle grandit jusqu'à remplir la silhouette */
-.sf-fill {
-  transform-origin: 50% 93%; transform: scale(calc(.22 + var(--p) * .78)); opacity: calc(.7 + var(--p));
-  filter: drop-shadow(0 0 calc(.3rem + var(--p) * .9rem) color-mix(in srgb, var(--accent) 70%, transparent));
+.sf.play .sf-flame::before { animation: sf-halo .8s ease-out .67s forwards, sf-flicker 2.3s ease-in-out 1.5s infinite; }
+@keyframes sf-halo { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; transform: scale(1.3); filter: brightness(1.8); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes sf-flicker { 0%, 100% { opacity: 1; } 40% { opacity: .82; } 70% { opacity: .95; } }
+/* La transformation (formes animées en SVG, 0,73 s) : grise, elle prend la couleur pendant qu'elle est en galet */
+.sf-morph, .sf-fill { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sf-morph { overflow: visible; }
+.sf-morph, .sf-morph path { stroke: none; }
+.sf-morph .mo-col { opacity: 0; }
+.sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .12s both; }
+@keyframes sf-tint { from { opacity: 0; } to { opacity: 1; } }
+.sf.play .sf-morph { animation: sf-gone .01s linear .73s forwards; }
+@keyframes sf-gone { to { opacity: 0; } }
+/* La vraie flamme naît de la flaque : écrasée, elle jaillit en s'étirant, puis se pose en rebondissant */
+.sf-fill { transform-origin: 50% 95%; opacity: 0; filter: drop-shadow(0 0 1.1rem color-mix(in srgb, var(--accent) 60%, transparent)); }
+.sf-fill svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sf.play .sf-fill { animation: sf-born .55s linear .71s forwards; }
+@keyframes sf-born {
+  0%   { opacity: 1; transform: scale(1.3, .32); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  22%  { transform: scale(.86, 1.2); animation-timing-function: ease-in-out; }
+  48%  { transform: scale(1.06, .94); animation-timing-function: ease-in-out; }
+  74%  { transform: scale(.98, 1.02); animation-timing-function: ease-out; }
+  100% { opacity: 1; transform: none; }
 }
-.sf-fill svg { overflow: visible; }
 /* Chaque langue ondule à son rythme, depuis sa base (durées premières entre elles : le mouvement ne se répète pas) */
 .sf-fill path { transform-box: fill-box; transform-origin: 50% 100%; }
 .sf-fill .fx-o { animation: fx-o 2.6s ease-in-out infinite; }
@@ -731,120 +736,50 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes fx-o { 0%, 100% { transform: none; } 25% { transform: scale(1.02, .97) skewX(-1.6deg); } 50% { transform: scale(.98, 1.04) skewX(1.4deg); } 75% { transform: scale(1.01, .99) skewX(-.6deg); } }
 @keyframes fx-m { 0%, 100% { transform: none; } 30% { transform: scale(.96, 1.07) skewX(2.2deg); } 65% { transform: scale(1.03, .95) skewX(-2deg); } }
 @keyframes fx-c { 0%, 100% { transform: none; } 35% { transform: scale(.93, 1.1) skewX(-3deg); } 70% { transform: scale(1.04, .94) skewX(2.5deg); } }
-/* Flammèches qui s'échappent du sommet, une fois allumée */
+/* Flammèches qui s'échappent du sommet, une fois née */
 .fx-tip { opacity: 0; }
 .fx-tip path { transform-box: fill-box; transform-origin: 50% 100%; }
-.sf.lit .fx-tip { animation: fx-tip 1.9s ease-out 1.3s infinite; }
-.sf.lit .fx-tip.t2 { animation-duration: 2.4s; animation-delay: 2s; }
+.sf.play .fx-tip { animation: fx-tip 1.9s ease-out 1.6s infinite; }
+.sf.play .fx-tip.t2 { animation-duration: 2.4s; animation-delay: 2.3s; }
 @keyframes fx-tip { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 20% { opacity: .95; } 100% { opacity: 0; transform: translateY(-22px) scale(.25, .5); } }
-.sf-core {   /* lueur douce autour de la veilleuse, qui s'efface quand la flamme grandit */
-  position: absolute; left: 50%; top: 84%; width: 4.2rem; height: 4.2rem; border-radius: 50%; pointer-events: none;
-  transform: translate(-50%, -50%) scale(calc(1 + var(--p) * .6));
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent) 0, color-mix(in srgb, var(--accent) 16%, transparent) 40%, transparent 70%);
-  opacity: calc(1 - var(--p));
-  animation: sf-shine 1.7s ease-in-out infinite;
-}
-@keyframes sf-shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
-.sf-ask { margin-top: 2.4rem; display: flex; flex-direction: column; align-items: center; gap: .9rem; transition: opacity .3s, transform .3s; }
-.sf-hint { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
-.sf-arrow { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--soft); animation: sf-up 1.6s var(--ease) infinite; }
-.sf-arrow svg { width: 1.1rem; height: 1.1rem; transform: rotate(180deg); }
-@keyframes sf-up { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-.7rem); } }
-.sf.nudge .sf-arrow { animation: sf-nudge .6s var(--ease); }
-@keyframes sf-nudge { 30% { transform: translateY(-1.3rem) scale(1.1); color: var(--text); } }
-.sf-ok { width: 100%; max-width: 24rem; opacity: 0; pointer-events: none; transition: opacity .4s .9s; }
-/* Allumée : la flamme pleine s'embrase (petit éclat), le point de lumière s'efface, l'invitation disparaît en fondu */
-.sf.lit { touch-action: auto; }
-.sf.lit .sf-flame { --p: 1; }
-.sf.lit .sf-base { opacity: 0; transition-duration: .15s; }
-/* Embrasement : la flamme s'élance vers le haut d'un souffle, puis retombe en douceur (pas de rebond) */
-/* Le bond (1,05 s, impact à 62 % = 650 ms) : élan écrasé, décollage étiré, temps suspendu, chute très étirée,
-   écrasement sec à l'impact, rebond amorti. translate/scale s'ajoutent au transform du remplissage. */
-.sf.lit .sf-fill { animation: sf-leap 1.05s linear both; }
-@keyframes sf-leap {
-  0%   { scale: 1 1; translate: 0 0; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  14%  { scale: 1.24 .72; translate: 0 0; animation-timing-function: cubic-bezier(.15, .8, .3, 1); }
-  30%  { scale: .84 1.22; translate: 0 -2.6rem; animation-timing-function: cubic-bezier(.3, .6, .4, 1); }
-  41%  { scale: .97 1.04; translate: 0 -3.3rem; animation-timing-function: ease-in-out; }
-  51%  { scale: .99 1.02; translate: 0 -3.15rem; animation-timing-function: cubic-bezier(.6, 0, .95, .5); }
-  60%  { scale: .7 1.44; translate: 0 -.5rem; animation-timing-function: linear; }
-  62%  { scale: 1.5 .56; translate: 0 0; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  72%  { scale: .88 1.14; translate: 0 0; animation-timing-function: ease-in-out; }
-  82%  { scale: 1.06 .95; animation-timing-function: ease-in-out; }
-  91%  { scale: .98 1.02; animation-timing-function: ease-out; }
-  100% { scale: 1 1; translate: 0 0; }
-}
-/* L'ombre reste au sol : elle s'élargit à l'élan, se resserre quand la flamme est en l'air, s'étale à l'impact */
-.sf-shadow { position: absolute; left: 50%; top: 95%; width: 4.6rem; height: .95rem; margin: -.475rem 0 0 -2.3rem; border-radius: 50%; background: #161618; pointer-events: none; transition: background .4s; }
-.sf.lit .sf-shadow { background: color-mix(in srgb, var(--accent) 32%, transparent); animation: sf-shadow 1.05s linear both; }
+/* L'ombre reste au sol : elle prend la couleur avec le galet, se resserre sous la goutte, s'étale à l'impact */
+.sf-shadow { position: absolute; left: 50%; top: 95%; width: 4.6rem; height: .95rem; margin: -.475rem 0 0 -2.3rem; border-radius: 50%; background: #1c1c1e; pointer-events: none; }
+.sf.play .sf-shadow { animation: sf-shadow .9s linear both; }
 @keyframes sf-shadow {
-  0%   { scale: 1; opacity: 1; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  14%  { scale: 1.2 1; }
-  30%  { scale: .68; opacity: .55; }
-  45%  { scale: .55; opacity: .4; animation-timing-function: cubic-bezier(.6, 0, .95, .5); }
-  60%  { scale: .9; opacity: .8; animation-timing-function: linear; }
-  62%  { scale: 1.4 1.15; opacity: 1; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  74%  { scale: .94 1; }
-  86%  { scale: 1.04 1; }
-  100% { scale: 1; opacity: 1; }
+  0%   { scale: 1; background: #1c1c1e; animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
+  14%  { scale: 1.12 1; }
+  30%  { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+  37%  { scale: 1.05 1; animation-timing-function: cubic-bezier(.3, 0, .5, 1); }
+  45%  { scale: .82 1; }
+  67%  { scale: .8 1; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  74%  { scale: 1.3 1.1; animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
+  88%  { scale: .96 1; }
+  100% { scale: 1; background: color-mix(in srgb, var(--accent) 34%, transparent); }
 }
-/* La gouttelette : elle se pince au sommet pendant la chute, puis continue de monter et s'éteint */
-.sf-drop { position: absolute; left: 55%; top: 0; width: .6rem; height: .78rem; margin-left: -.3rem; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: color-mix(in srgb, var(--accent) 75%, #fff); box-shadow: 0 0 .5rem var(--accent); opacity: 0; pointer-events: none; }
-.sf.lit .sf-drop { animation: sf-drop 1.05s linear both; }
-@keyframes sf-drop {
-  0%, 55% { opacity: 0; scale: .3; translate: 0 -3rem; }
-  58%  { opacity: 1; scale: .5 .8; translate: 0 -3.2rem; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
-  64%  { scale: 1; translate: 0 -3.6rem; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  84%  { opacity: 1; scale: .8; translate: 0 -4.6rem; animation-timing-function: ease-in; }
-  100% { opacity: 0; scale: .3; translate: 0 -4.9rem; }
-}
-.sf.lit .sf-flame::before { animation: sf-flash .8s ease-out .63s, sf-flicker 2.3s ease-in-out 1.45s infinite; }   /* éclat du halo à l'impact, puis lueur qui vacille */
-@keyframes sf-flash { 30% { opacity: 1; transform: scale(1.35); filter: brightness(1.8); } }
-@keyframes sf-flicker { 0%, 100% { opacity: 1; } 40% { opacity: .82; } 70% { opacity: .95; } }
-.sf.lit .sf-core { opacity: 0; transition: opacity .5s; }
-.sf.lit .sf-ask { opacity: 0; transform: translateY(.6rem); pointer-events: none; }
-/* Puis le compteur et la semaine arrivent ; la flamme, plus petite, continue de danser */
-.sf.show .sf-ask { display: none; }
-.sf.show .sf-flame { transform: scale(.78); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
-@keyframes su-flame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.05, 1.09) rotate(-2deg); } 60% { transform: scale(.98, 1.04) rotate(2deg); } }
+/* Le nombre défile vers le bas à l'impact : celui d'hier sort par le bas, le nouveau tombe à sa place */
+.sf-count { position: relative; height: 6rem; line-height: 6rem; margin-top: .2rem; }
+.su-roll { display: grid; height: 6rem; overflow: hidden; }
+.su-roll b { grid-area: 1 / 1; display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.su-roll b:first-child { color: #3a3a3d; }
+.su-roll b:last-child { translate: 0 -100%; }
+.sf.play .su-roll b:first-child { animation: sf-down .12s cubic-bezier(.5, 0, .8, .4) .6s forwards; }
+@keyframes sf-down { to { translate: 0 100%; } }
+.sf.play .su-roll b:last-child { animation: sf-drop-in .26s linear .62s forwards; }
+@keyframes sf-drop-in { 0% { translate: 0 -100%; animation-timing-function: cubic-bezier(.5, 0, .8, .5); } 45% { translate: 0 6%; animation-timing-function: ease-out; } 100% { translate: 0 0; } }
+@keyframes sf-num { 30% { transform: scale(1.3, .78); } 55% { transform: scale(.9, 1.16); } 75% { transform: scale(1.05, .96); } }
+.sf-label { margin: .1rem 0 0; font-size: 1.3rem; font-weight: 700; color: var(--accent); opacity: 0; transform: translateY(.3rem); transition: opacity .35s ease, transform .35s var(--ease); }
+.sf.titled .sf-label { opacity: 1; transform: none; }
+/* Puis la carte de la semaine monte ; le message est dedans */
 .sf-done { display: none; width: 100%; flex-direction: column; align-items: center; }
 .sf.show .sf-done { display: flex; }
-/* Les éléments arrivent l'un après l'autre */
-.sf.show .sf-done > * { animation: sf-rise .6s cubic-bezier(.2, 1.3, .4, 1) both; }
-.sf.show .sf-done > :nth-child(1) { animation-delay: .5s; }
-.sf.show .sf-done > :nth-child(2) { animation-delay: .1s; }
-.sf.show .sf-done > :nth-child(3) { animation: none; }
-.sf.show .sf-done > :nth-child(4) { animation-delay: 1.05s; }
-.sf.show .sf-done > .wk { animation: none; }
+.sf.show .sf-done > * { animation: sf-rise .55s cubic-bezier(.2, 1, .3, 1) .08s both; }
+.sf.show .sf-done > .sf-goal { animation-delay: 1.6s; }
 @keyframes sf-rise { from { opacity: 0; transform: translateY(1.4rem); } }
-.sf.show .sf-ok { opacity: 1; pointer-events: auto; transition-delay: .5s; animation: sf-rise .6s cubic-bezier(.2, 1.4, .4, 1) 1.2s both; }
-.sf-count { position: relative; height: 6rem; line-height: 6rem; margin-top: .4rem; }
-/* Avant d'allumer : le nombre d'hier, éteint ; il prend la couleur à l'embrasement, puis bascule sur le nouveau */
-/* L'ancien nombre s'enfonce pendant la chute ; le nouveau surgit à l'impact, à sa place, et rebondit */
-.sf-count .su-roll { overflow: visible; }
-.sf-count .su-roll b { transition: none; transform-origin: 50% 80%; }
-.sf-count .su-roll b:first-child { color: #3a3a3d; }
-.sf-count .su-roll b:last-child { translate: 0 -100%; scale: 0; }
-.sf.lit .sf-count .su-roll b:first-child { animation: sf-sink .16s cubic-bezier(.5, 0, .9, .5) .49s both; }
-@keyframes sf-sink { to { scale: .55 .3; translate: 0 30%; opacity: 0; } }
-.sf.lit .sf-count .su-roll b:last-child { animation: sf-pop .62s linear .65s forwards, sf-nglow 1.2s ease-out .65s; }
-@keyframes sf-pop {
-  0%   { scale: .15; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
-  32%  { scale: 1.24 .84; animation-timing-function: ease-in-out; }
-  58%  { scale: .9 1.1; animation-timing-function: ease-in-out; }
-  80%  { scale: 1.04 .97; animation-timing-function: ease-out; }
-  100% { scale: 1; }
-}
-.su-roll { display: block; height: 6rem; overflow: hidden; }
-.su-roll b { display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); transition: transform .6s cubic-bezier(.5, -.3, .2, 1.4); font-variant-numeric: tabular-nums; }
-/* Le nouveau nombre rebondit en brillant, un « +1 » s'envole à côté */
-@keyframes sf-num { 30% { transform: scale(1.3, .78); } 55% { transform: scale(.9, 1.16); } 75% { transform: scale(1.05, .96); } }
-@keyframes sf-nglow { 30% { text-shadow: 0 0 1.6rem color-mix(in srgb, var(--accent) 80%, transparent); } }
-.sf-plus { position: absolute; left: 100%; top: .3rem; margin-left: .3rem; font-style: normal; font-size: 1.7rem; font-weight: 800; line-height: 1; color: var(--accent); opacity: 0; pointer-events: none; }
-.sf.lit .sf-plus { animation: sf-plus 1.3s cubic-bezier(.2, .8, .2, 1) .7s both; }
-@keyframes sf-plus { 0% { opacity: 0; transform: translateY(1rem) scale(.5); } 25% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-2.4rem); } }
-.sf-label { margin: .4rem 0 0; font-size: 1.4rem; font-weight: 700; color: var(--accent); }
-.sf-msg { margin: 1.2rem 0 0; max-width: 18rem; font-size: .9rem; color: var(--muted); line-height: 1.5; }
+.sf-card { width: 100%; max-width: 21rem; margin-top: 1.8rem; padding: 1rem .9rem 0; border-radius: 1.2rem; background: var(--surface); border: 1px solid var(--line); }
+.sf-card .wk { margin-top: 0; max-width: none; }
+.sf-msg { margin: 1rem -.9rem 0; padding: .85rem 1.1rem .95rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); line-height: 1.45; }
+.sf-ok { width: 100%; max-width: 24rem; opacity: 0; pointer-events: none; }
+.sf.show .sf-ok { opacity: 1; pointer-events: auto; animation: sf-rise .6s cubic-bezier(.2, 1.4, .4, 1) 1.3s both; }
 /* Semaine : un rond par jour, coché quand une tâche a été faite */
 .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: .35rem; width: 100%; max-width: 21rem; margin-top: 1.8rem; }
 .wk-d { display: flex; flex-direction: column; align-items: center; gap: .45rem; }
@@ -893,8 +828,12 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
   100% { transform: perspective(500px) rotateX(0deg) rotateY(1620deg); }
 }
 /* La semaine se dévoile jour après jour, puis aujourd'hui reçoit sa pastille avec une onde */
-.sf.show .wk-d { animation: wk-in .45s cubic-bezier(.2, 1.6, .4, 1) calc(.2s + var(--i) * .06s) both; }
-@keyframes wk-in { from { opacity: 0; transform: translateY(.8rem) scale(.5); } }
+/* Demain : son jour s'allume et une petite flamme apparaît dans sa case, une fois aujourd'hui coché */
+.wk-d.tmr i svg { opacity: 0; color: var(--accent); width: 1.05rem; height: 1.05rem; }
+.go .wk-d.tmr span { color: var(--accent); transition: color .3s 1.6s; }
+.go .wk-d.tmr i { box-shadow: inset 0 0 0 1.5px var(--accent); transition: box-shadow .3s 1.6s; }
+.go .wk-d.tmr i svg { animation: wk-tm .5s cubic-bezier(.2, 1.6, .4, 1) 1.65s both; }
+@keyframes wk-tm { 0% { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
 .wk-d i { position: relative; }
 .go .wk-d.pop i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: wk-ripple .8s ease-out 1.06s both; }
 @keyframes wk-ripple { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
@@ -909,25 +848,29 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-goal.won { border-color: var(--accent); }
 .sf-goal.won > svg { color: var(--accent); }
 .sf-goal.won small { color: var(--text); font-weight: 600; }
-/* Flamme vivante : une flamme intérieure qui vacille, un anneau d'onde et une gerbe d'étincelles à l'embrasement,
-   puis des braises qui montent en continu */
-.sf-burst, .sf-embers { position: absolute; left: 50%; top: 60%; width: 0; height: 0; pointer-events: none; }
-.sf-burst { top: 72%; }
-/* Éclats carrés à l'impact : ils partent tout autour en ralentissant, tournent et s'éteignent un à un */
+/* Impact : éclats carrés tout autour, gouttelettes (dont un losange) projetées vers le haut ; ensuite des braises montent */
+.sf-burst, .sf-embers, .sf-bits { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
+.sf-burst { top: 82%; }
+.sf-bits { top: 76%; }
+.sf-embers { top: 30%; }
 .sf-burst i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: .06rem; background: var(--accent); opacity: 0; }
 .sf-burst i.c1 { background: color-mix(in srgb, var(--accent) 50%, #fff); }
 .sf-burst i.c2 { background: color-mix(in srgb, var(--accent) 72%, #000); }
-.sf.lit .sf-burst i { animation: sf-chip var(--du) cubic-bezier(.12, .85, .3, 1) calc(.64s + var(--t)) forwards; }
+.sf.play .sf-burst i { animation: sf-chip var(--du) cubic-bezier(.12, .85, .3, 1) calc(.68s + var(--t)) forwards; }
 @keyframes sf-chip {
-  0%   { opacity: 1; transform: rotate(var(--a)) translateY(-1.2rem) rotate(0) scale(.4); }
+  0%   { opacity: 1; transform: rotate(var(--a)) translateY(-1.4rem) rotate(0) scale(.4); }
   18%  { transform: rotate(var(--a)) translateY(calc(var(--d) * -.55)) rotate(calc(var(--r) * .4)) scale(1.1); }
   65%  { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(var(--r)) scale(.5); }
 }
 @keyframes sf-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.2); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.3); } }
+.sf-bits i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
+.sf-bits i.dia { border-radius: .08rem; rotate: 45deg; }
+.sf.play .sf-bits i { animation: sf-bit .62s cubic-bezier(.15, .8, .35, 1) .66s forwards; }
+@keyframes sf-bit { 0% { opacity: 1; translate: 0 0; scale: .4; } 25% { scale: 1.1; } 70% { opacity: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: .5; } }
 .sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--accent) 70%, #fff); box-shadow: 0 0 .4rem var(--accent); opacity: 0; }
 .sf.show .sf-embers i { animation: sf-ember var(--du) ease-out var(--t) infinite; }
-@keyframes sf-ember { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -8rem) scale(.2); } }
+@keyframes sf-ember { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -6rem) scale(.2); } }
 /* Palier : pluie de confettis */
 .sf-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .sf-confetti i { position: absolute; left: var(--x); top: -2rem; width: var(--w); height: calc(var(--w) * .45); border-radius: .1rem; opacity: 0; }
@@ -943,11 +886,16 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .go .sf-goal.won::after { animation: sf-sheen 1.2s ease-in-out 1.4s; }
 @keyframes sf-sheen { to { background-position: -150% 0; } }
 .go .sf-goal.won > svg { animation: wk-pop .6s cubic-bezier(.2, 1.8, .4, 1) 1.3s both; }
+/* Moins d'animations : l'écran arrive directement dans son état final */
+.sf.snap *, .sf.snap .sf-flame::before { animation: none !important; transition: none !important; }
+.sf.snap .sf-morph { display: none; }
+.sf.snap .sf-fill, .sf.snap .sf-flame::before { opacity: 1; }
+.sf.snap .sf-shadow { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.sf.snap .su-roll b:first-child { opacity: 0; }
+.sf.snap .su-roll b:last-child { translate: 0 0; }
+.sf.snap .wk-d.tmr i svg { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .sf-fill path, .fx-tip, .sf.lit .sf-fill, .sf.lit .sf-shadow, .sf.lit .sf-flame::before, .su-roll b, .sf-count .su-roll b, .sf-arrow, .sf-core, .sf.show .sf-done > *, .sf.show .sf-ok, .sf.show .wk-d { animation: none; transition: none; }
-  .sf.lit .sf-count .su-roll b:first-child { opacity: 0; }
-  .sf.lit .sf-count .su-roll b:last-child { scale: 1; }
-  .sf-burst, .sf-embers, .sf-drop, .sf-confetti, .sf-plus { display: none; }
+  .sf-confetti { display: none; }
 }
 
 /* ---------- Page « série » ---------- */
