@@ -186,7 +186,7 @@ const CAT_TIERS = [5, 10, 25, 50, 100, 250];
 const DIST = [
   { id: 'tasks',   name: 'bâtisseur',           unit: ['tâche terminée', 'tâches terminées'],     art: 'Check',         hue: ['#5ff0a0', '#0f8a4c'], tiers: [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2000], val: c => c.done },
   { id: 'streak',  name: 'flamme éternelle',    unit: ['jour de série', 'jours de série'],        art: 'Flame',         hue: ['#ffc061', '#e8481e'], tiers: [3, 7, 14, 30, 60, 100, 200, 365], val: c => c.best },
-  { id: 'xp',      name: 'récolteur',           unit: ['xp récolté', 'xp récoltés'],              art: 'Sparkles',      hue: ['#fff07a', '#e89a00'], tiers: [100, 500, 1000, 2500, 5000, 10000, 25000, 50000], val: c => c.xp },
+  { id: 'xp',      name: 'récolteur',           unit: ['xp récolté', 'xp récoltés'],              art: 'Xp',            hue: ['#fff07a', '#e89a00'], tiers: [100, 500, 1000, 2500, 5000, 10000, 25000, 50000], val: c => c.xp },
   { id: 'active',  name: 'fidèle au poste',     unit: ['jour actif', 'jours actifs'],             art: 'Calendar',      hue: ['#7cc8ff', '#2662d9'], tiers: [7, 30, 50, 100, 200, 365, 500], val: c => c.active },
   { id: 'subs',    name: 'pas à pas',           unit: ['étape terminée', 'étapes terminées'],     art: 'Tasks',         hue: ['#6ff0db', '#0d8a80'], tiers: [10, 25, 100, 250, 500, 1000], val: c => c.subs },
   { id: 'busy',    name: 'ouragan',             unit: ['action en un jour', 'actions en un jour'], art: 'Bolt',         hue: ['#d0a6ff', '#6a35d9'], tiers: [5, 10, 15, 20, 30], val: c => c.maxDay },
@@ -603,7 +603,7 @@ function renderHarvest() {
   const pend = S.rewards.filter(r => !r.claimed), sum = pend.reduce((a, r) => a + r.amount, 0);
   const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0), m = boostX();
   // Deux fois le même contenu : la copie pleine (.hv-on) se dévoile de gauche à droite pendant l'appui.
-  const row = `<span class="hv-ico">${ico('Sparkles')}</span><b>+${(sum * m).toLocaleString('fr-FR')}</b><span class="hv-u">xp</span>${m > 1 ? `<em class="hv-boost">${ico('Bolt')}×${m}</em>` : ''}`;
+  const row = `<span class="hv-ico">${ico('Xp')}</span><b>+${(sum * m).toLocaleString('fr-FR')}</b><span class="hv-u">xp</span>${m > 1 ? `<em class="hv-boost">${ico('Bolt')}×${m}</em>` : ''}`;
   $('#harvest').innerHTML = sum ? `
     <button class="harvest" data-claim="all" style="--hold:${HOLD_MS}ms" aria-label="Récolter ${sum * m} xp : maintenir appuyé">
       <span class="hv-row">${row}</span><span class="hv-row hv-on" aria-hidden="true">${row}</span>
@@ -2707,7 +2707,7 @@ function maybeDay(delay = 0) {
 }
 function showDay() {
   const td = today(), done = S.tasks.filter(t => occursOn(t, td) && t.done[td]).length, fast = calm.matches;
-  const cards = [['Sparkles', 'xp', S.rewards.filter(r => r.date === td).reduce((a, r) => a + r.amount, 0)], ['Check', plural(done, 'tâche', 'tâches'), done], ['Flame', 'série', currentStreak()]];
+  const cards = [['Xp', 'xp', S.rewards.filter(r => r.date === td).reduce((a, r) => a + r.amount, 0)], ['Check', plural(done, 'tâche', 'tâches'), done], ['Flame', 'série', currentStreak()]];
   const zap = (a, d) => `<svg class="dy-zap" viewBox="0 0 20 40" style="--a:${a}deg;--d:${d}s" aria-hidden="true"><path d="M13 2 5 19h9L6 38" pathLength="100"/></svg>`;
   const body = $('#dayBody'), dlg = $('#dlgDay');
   body.className = 'dy';
@@ -2990,7 +2990,7 @@ function applyLoot(list) {
 }
 function lootHTML(l, i) {
   const [icon, title, note] = l.k === 'coins' ? ['Coin', `+${l.n.toLocaleString('fr-FR')} pièces`, l.conv ? 'tes gels sont au max : changé en pièces' : 'à dépenser dans la boutique']
-    : l.k === 'xp' ? ['Star', `+${l.n} xp`, 'directement sur ta jauge']
+    : l.k === 'xp' ? ['Xp', `+${l.n} xp`, 'directement sur ta jauge']
     : l.k === 'boost' ? ['Bolt', `xp ×2 · ${l.n} min`, l.more ? 'ajouté à ton boost en cours' : 'toutes tes récoltes comptent double']
     : ['Snow', 'gel de série', l.used ? 'utilisé tout de suite : ta série est sauve' : `protège ta série un jour · ${S.freezes}/${FREEZE_MAX}`];
   return `<div class="loot lk-${l.k}" style="--i:${i}"><i>${ico(icon)}</i><span><b>${title}</b><small>${note}</small></span></div>`;
@@ -3532,7 +3532,7 @@ function tutoReviewSlides(install, ios) {
      </ul>`,
     `<div class="tuto-art">${ico('Flame')}</div><h2>garde ta flamme allumée</h2>
      <p>chaque jour où tu coches au moins une tâche fait grimper ta série. récolte ton xp, monte en rang et débloque des succès.</p>
-     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Star')}xp et rangs</li><li>${ico('Crown')}${DIST.length} distinctions</li></ul>`,
+     <ul class="tuto-chips"><li>${ico('Flame')}série</li><li>${ico('Xp')}xp et rangs</li><li>${ico('Crown')}${DIST.length} distinctions</li></ul>`,
     `<div class="tuto-art">${ico('Rubrique')}</div><h2>les rubriques</h2>
      <p>un parcours de fiches de conseils de productivité qui se lisent en deux minutes, un quiz à la fin de chaque rubrique, et des idées de tâches à essayer en un appui.</p>`,
     notif,
@@ -3747,6 +3747,8 @@ function askNotif() {
   $('#dlgAsk').showModal();
 }
 
+// Dans les paramètres, seul un vrai blocage est signalé (pas de sous-texte d'explication).
+const notifWarn = () => !canNotify() ? notifNote() : Notification.permission === 'denied' ? notifNote() : '';
 function notifNote() {
   if (!canNotify()) return "indisponible ici. sur iPhone et iPad : partager → « sur l'écran d'accueil », puis rouvre bearing depuis l'icône.";
   if (Notification.permission === 'denied') return 'bloquées pour ce site : autorise-les dans les réglages du navigateur.';
@@ -3919,15 +3921,13 @@ const SHOP_ART = (() => {
      <filter id="gzB" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2.2"/></filter>`);
 
   // Couleur : une goutte de peinture brillante, de la teinte de l'app.
+  // Couleur de l'app : l'icône palette, remplie de la couleur (dégradé clair → foncé) avec un reflet en haut.
   const theme = c => {
-    const k = 'st' + c.replace(/\W/g, '');
-    return svg(`${shadow(15)}
-      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="${c}"/>
-      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="url(#${k})"/>
-      <path d="M32 5C32 5 13 27 13 39a19 19 0 0 0 38 0C51 27 32 5 32 5z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>
-      <path d="M21 35c.6-5 3.6-10.5 7-15" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="21.5" cy="43" r="2" fill="#fff" opacity=".55"/>`,
-      `<linearGradient id="${k}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>`);
+    const k = 'st' + c.replace(/\W/g, ''), art = self.ICONS.Color;
+    return svg(`${shadow(18)}
+      <g transform="translate(6 4) scale(2.1667)"><g fill="${c}">${art}</g><g fill="url(#${k})">${art}</g></g>
+      <circle cx="19" cy="15" r="2.2" fill="#fff" opacity=".5"/>`,
+      `<linearGradient id="${k}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>`);
   };
   return { boost, chest, freeze, theme };
 })();
@@ -4004,7 +4004,7 @@ function renderSettings() {
       <h2 class="set-h">profil</h2>
       <button class="set-card set-profile" id="setProfile">
         <span class="me set-av" style="${p.avatar ? `background-image:url(&quot;${esc(p.avatar)}&quot;)` : ''}">${p.avatar ? '' : esc((p.name || 'V').trim().charAt(0).toUpperCase())}</span>
-        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>${p.goal ? esc(p.goal) : 'définis ton cap'} · ${esc(rankLabel(i))}</small></span>
+        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b></span>
         ${ico('ChevronRight', 'set-go')}
       </button>
     </section>
@@ -4026,21 +4026,19 @@ function renderSettings() {
           <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
         </div>
       </div>
-      <p class="note set-note">${notifNote()}</p>
+      ${notifWarn() ? `<p class="note set-note">${notifWarn()}</p>` : ''}
     </section>
     <section class="set-sec">
       <h2 class="set-h">vibrations</h2>
       <div class="set-card">
         <div class="switch"><span>${ico('Bolt', 'set-ico')}vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
       </div>
-      <p class="note set-note">petits retours haptiques quand tu coches, glisses ou récoltes. sur iPhone et iPad, apple ne permet qu'un léger tic au moment où ton doigt touche l'écran.</p>
     </section>
     <section class="set-sec">
       <h2 class="set-h">sons</h2>
       <div class="set-card">
         <div class="switch"><span>${ico('Volume', 'set-ico')}effets sonores</span><button class="tgl ${st.sound ? 'on' : ''}" id="tglSound" role="switch" aria-checked="${st.sound}" aria-label="Effets sonores"></button></div>
       </div>
-      <p class="note set-note">de petits sons quand tu coches, ajoutes, récoltes ou montes de rang. sur iPhone, ils se taisent quand le téléphone est en mode silencieux.</p>
     </section>
     <section class="set-sec">
       <h2 class="set-h">aide</h2>
@@ -4051,9 +4049,8 @@ function renderSettings() {
       <div class="set-card set-list">
         <button class="set-row" id="exportBtn">${ico('Download', 'set-ico')}<span>exporter une sauvegarde</span></button>
         <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
-        <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer<small>maintiens appuyé 3 secondes</small></span></button>
+        <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer</span></button>
       </div>
-      <p class="note set-note">${acct ? 'sauvegarde automatique sur ton compte.' : 'tout reste sur ton téléphone.'}</p>
     </section>`;
   $('#settings').scrollTop = prevScroll;
 }
@@ -4644,10 +4641,10 @@ function accountSection() {
     <section class="set-sec">
       <h2 class="set-h">compte</h2>
       <div class="set-card set-list">
-        <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}${acct.at ? `<small>sauvegardé ${ago(acct.at) === 'à l’instant' ? 'à l’instant' : 'il y a ' + ago(acct.at)}</small>` : ''}</span>${ico('ChevronRight', 'set-go')}</button>
+        <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}</span>${ico('ChevronRight', 'set-go')}</button>
         <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}<span>se déconnecter</span></button>
         <button class="set-row" id="setLogoutAll">${ico('Lock', 'set-ico')}<span>se déconnecter partout</span></button>
-        <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte<small>maintiens appuyé 3 secondes</small></span></button>
+        <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte</span></button>
       </div>
     </section>`;
 }
@@ -4874,7 +4871,7 @@ function recapSlideHTML(k, d) {
     case 'extra': return `
       <p class="rc-k">et aussi</p>
       <div class="rc-grid">
-        ${d.xp ? `<div>${ico('Star')}${num(d.xp)}<span>xp récoltée</span></div>` : ''}
+        ${d.xp ? `<div>${ico('Xp')}${num(d.xp)}<span>xp récoltée</span></div>` : ''}
         ${d.read ? `<div>${ico('Rubrique')}${num(d.read)}<span>${plural(d.read, 'fiche lue', 'fiches lues')}</span></div>` : ''}
         ${d.ach ? `<div>${ico('Crown')}${num(d.ach)}<span>${plural(d.ach, 'niveau de distinction', 'niveaux de distinction')}</span></div>` : ''}
         ${d.frz ? `<div>${ico('Snow')}${num(d.frz)}<span>${plural(d.frz, 'gel utilisé', 'gels utilisés')}</span></div>` : ''}
