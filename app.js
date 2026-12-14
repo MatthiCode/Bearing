@@ -3533,19 +3533,34 @@ const SHOP_ART = (() => {
       `${lin(k + 't', [c.lf[0], c.lf[0]])}${lin(k + 'f', c.f)}${lin(k + 's', c.s)}${lin(k + 'lf', c.lf)}${lin(k + 'ls', c.ls)}${lin(k + 'g', c.g, 1, 1)}${lin(k + 'h', c.gs)}${c.gem ? lin(k + 'j', c.gem, 1, 1) : ''}${auraDef}`);
   };
 
-  // Gel : un cube de glace en perspective, un flocon pris dedans, du givre sur les arêtes.
-  const flake = '<g stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8"/><path d="M9.6 5.6 12 7.6l2.4-2M9.6 18.4 12 16.4l2.4 2"/></g>';
-  const freeze = svg(`${shadow(21)}
-    <path d="M32 5l22 11-22 11-22-11z" fill="url(#gzT)"/>
-    <path d="M10 16l22 11v27L10 43z" fill="url(#gzL)"/>
-    <path d="M54 16 32 27v27l22-11z" fill="url(#gzR)"/>
-    <g transform="matrix(.92 .46 0 1.1 10 18.5)" opacity=".95">${flake}</g>
-    <g transform="matrix(.92 -.46 0 1.1 32 29.6)" opacity=".5">${flake}</g>
-    <path d="M10 16l22 11 22-11M32 27v27" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M32 5l22 11v27L32 54 10 43V16z" fill="none" stroke="#e9f8ff" stroke-opacity=".9" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M17 13.5l9-4.5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
-    ${star(53, 7, 2.8)}${star(9, 30, 1.8, .7)}`,
-    `${lin('gzT', ['#ffffff', '#c9ecff'], 1, 1)}${lin('gzL', ['#a8e0ff', '#5fb6f0'])}${lin('gzR', ['#6fb9ec', '#2f7fc4'])}`);
+  // Gel : une flamme taillée dans la glace, à facettes comme un cristal, avec une petite flamme prise dedans qui luit encore.
+  const FL = 'M32 4C35 12 47 19 48 33c1 12-7 20-16 20s-17-7-16-18c.5-7 4-11 7-14 0 5 2 8 5 9-1-9 0-19 4-26z';
+  const freeze = svg(`${shadow(19)}
+    <circle cx="32" cy="34" r="27" fill="url(#gzA)"/>
+    <path d="${FL}" fill="url(#gzL)"/>
+    <clipPath id="gzC"><path d="${FL}"/></clipPath>
+    <g clip-path="url(#gzC)">
+      <path d="M32 4l2.5 26L31 54h34V0z" fill="url(#gzR)"/>
+      <path d="M32 4l2.5 26-13 5.5L23 21z" fill="#fff" opacity=".28"/>
+      <path d="M21.5 35.5l13-5.5L31 54 14 47z" fill="#0b4f8f" opacity=".16"/>
+      <path d="M34.5 30L48 37l-5 13z" fill="#fff" opacity=".12"/>
+      <path d="M32.6 25.5c1.6 5.4 6.4 8.3 6.4 14.3 0 5-3.2 8.2-7 8.2s-6.7-3-6.5-7.2c.3-4 3.3-6 4.6-8.2.4 3 1.3 4.3 2.6 4.8-1-4.2-.9-8 0-11.9z" fill="url(#gzI)"/>
+      <ellipse cx="32" cy="42" rx="4.5" ry="5" fill="#fff" opacity=".55" filter="url(#gzB)"/>
+    </g>
+    <path d="M32 4l2.5 26L31 53M21.5 35.5l13-5.5L48 37" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="${FL}" fill="none" stroke="#eefaff" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M19.2 39c-.2-6 1.6-10 4.4-13.4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" opacity=".9"/>
+    <path d="M30.5 9.5c-1.4 3.4-2.1 7-2.1 10.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    <g fill="url(#gzS)" stroke="#eefaff" stroke-width="1" stroke-linejoin="round">
+      <path d="M13.5 54.5l3-13.5 5.5 13z"/><path d="M19.5 55.5l4.5-10 3.5 10z"/>
+      <path d="M36.5 55.5l4-11 4.5 11z"/><path d="M43 54.5l5.5-13.5 2.5 13z"/>
+    </g>
+    <path d="M16.5 41l1 8M24 45.5l.4 6M40.5 44.5l.6 6M48.5 41l-1 8" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+    ${star(52, 12, 3.2)}${star(12, 24, 2, .8)}${star(56, 34, 1.5, .7)}`,
+    `${lin('gzL', ['#e4f7ff', '#8fd3fa', '#58aee8'], .4, 1)}${lin('gzR', ['#7cc4f2', '#3a8bd2', '#2468ad'], .3, 1)}${lin('gzS', ['#e6f8ff', '#8fd3fa', '#3f92d6'])}
+     <radialGradient id="gzI" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#bff0ff"/><stop offset="1" stop-color="#4fc3f2"/></radialGradient>
+     <radialGradient id="gzA"><stop offset=".35" stop-color="#7fd0ff" stop-opacity=".3"/><stop offset="1" stop-color="#7fd0ff" stop-opacity="0"/></radialGradient>
+     <filter id="gzB" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2.2"/></filter>`);
 
   // Couleur : une goutte de peinture brillante, de la teinte de l'app.
   const theme = c => {
