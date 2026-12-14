@@ -389,7 +389,7 @@ const haptic = kind => {
    interrupteurs des paramètres (y compris celui de « vibrations », même éteint : activer comme désactiver se sent). */
 const TAP = 'button, a[href], [role="button"], [role="switch"], summary';
 const HX = '<input class="hx" type="checkbox" switch aria-hidden="true" tabindex="-1">';
-const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip, .sf, .ch-stage, .sp-flame');   // + écran de série et coffre : aucun défilement à gêner
+const hxSpot = b => b.matches('.tgl') || !!b.closest('.tabbar, .toast, .coach-tip, .sf, .ch-stage, .sp-flame, .qz-foot');   // + écran de série et coffre : aucun défilement à gêner
 function syncSwitches() {
   const ios = IOS && !CAN_VIBRATE;
   document.querySelectorAll(TAP).forEach(b => {
@@ -814,6 +814,18 @@ function nope(msg, el) {
   toast(msg, null, null, 3600, true);
   haptic('nope'); sfx('nope');
   if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 700); }
+}
+
+// Particules : une gerbe de points lumineux et de petites étoiles qui jaillit du centre d'un élément.
+// Dans une fenêtre ouverte (quiz…), elle se pose dans la fenêtre pour passer au-dessus.
+function burst(el, { color = '#fff', n = 14, dist = 4.5, stars = .35 } = {}) {
+  if (!el || calm.matches) return;
+  const r = el.getBoundingClientRect(), host = el.closest('dialog[open]') || $('#fx'), rnd = (a, b) => a + Math.random() * (b - a);
+  const g = document.createElement('div');
+  g.className = 'pb'; g.style.left = (r.left + r.width / 2) + 'px'; g.style.top = (r.top + r.height / 2) + 'px'; g.style.setProperty('--pc', color);
+  g.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${Math.random() < stars ? 'st' : ''}" style="--a:${(i / n * 360 + rnd(-14, 14)).toFixed(0)}deg;--d:${rnd(dist * .5, dist).toFixed(2)}rem;--s:${rnd(.26, .58).toFixed(2)}rem;--t:${rnd(0, .07).toFixed(2)}s;--du:${rnd(.55, .95).toFixed(2)}s"></i>`).join('');
+  host.append(g);
+  setTimeout(() => g.remove(), 1200);
 }
 
 // « +xp » qui s'envole au-dessus d'un élément.
@@ -1607,6 +1619,20 @@ function stepLocked(id) {
   const n = nextStep(); return !!n && i > PATH.indexOf(n);
 }
 const ZIG = [0, -.72, -1, -.72, 0, .72, 1, .72];   // le chemin serpente (multiplié par l'amplitude, et inversé une rubrique sur deux)
+const SPARK = '<span class="pt-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';   // étoiles qui scintillent autour
+let ptJust = null;              // étape qui vient d'être faite : elle « éclate » au retour sur le parcours
+// Au retour sur le parcours après une 1re lecture ou une 1re réussite de quiz : l'étape rebondit dans une gerbe de
+// particules à sa couleur, et si le coffre de la rubrique vient de s'allumer, il éclate à son tour.
+function celebrateJust() {
+  const id = ptJust; ptJust = null;
+  if (!id || tab !== 'tips' || sub) return;
+  const el = $(`#tipsBody [data-node="${CSS.escape(id)}"]`); if (!el) return;
+  const c = getComputedStyle(el).getPropertyValue('--c').trim() || '#fff';
+  el.classList.remove('just'); void el.offsetWidth; el.classList.add('just');
+  burst(el, { color: c, n: 18, dist: 5 }); haptic('success'); sfx('pop');
+  const chest = el.closest('.pt-path').querySelector('.pt-chest.ready');
+  if (chest) setTimeout(() => { burst(chest, { color: '#ffc83d', n: 20, dist: 5.5, stars: .5 }); haptic([10, 40, 14, 40, 22]); sfx('up'); }, 520);
+}
 
 function renderTips() {
   const body = $('#tipsBody');
@@ -1620,20 +1646,20 @@ function renderTips() {
     const rows = r.tips.map((t, k) => {
       const read = !!S.read[t.id], isNext = nx && nx.id === t.id, locked = stepLocked(t.id);
       const icon = read ? 'Check' : locked ? 'Lock' : 'Star';
-      return `<div class="pt-row" style="--x:${x(k)}">
-        ${isNext ? `<span class="pt-start">commencer</span>` : ''}
+      return `<div class="pt-row" style="--x:${x(k)};--sd:${(k * .45).toFixed(2)}s">
+        ${isNext ? `<span class="pt-start">commencer</span>${SPARK}` : ''}
         <button class="pt-node ${read ? 'read' : ''} ${isNext ? 'next' : ''} ${locked ? 'locked' : ''}" data-node="${t.id}" aria-label="${esc(t.t)}${read ? ', lue' : locked ? ', verrouillée' : ''}">${ico(icon)}</button>
         ${ptPop === t.id ? popHTML(t, r, read, locked) : ''}</div>`;
     }).join('');
     // Le quiz : un bouton plus grand, marqué d'un point d'interrogation (une coche une fois réussi).
     const qid = 'quiz:' + r.id, qNext = nx && nx.id === qid, qLocked = stepLocked(qid);
-    const quiz = r.quiz ? `<div class="pt-row pt-row-quiz" style="--x:${x(r.tips.length)}">
-        ${qNext ? `<span class="pt-start">quiz</span>` : ''}
+    const quiz = r.quiz ? `<div class="pt-row pt-row-quiz" style="--x:${x(r.tips.length)};--sd:${(r.tips.length * .45).toFixed(2)}s">
+        ${qNext ? `<span class="pt-start">quiz</span>${SPARK}` : ''}
         <button class="pt-node pt-quiz ${qOk ? 'read' : ''} ${qNext ? 'next' : ''} ${qLocked ? 'locked' : ''}" data-node="${qid}" aria-label="Quiz ${esc(r.name)}${qOk ? ', réussi' : qLocked ? ', verrouillé' : ''}">${qOk ? ico('Check') : qLocked ? ico('Lock') : '<b class="pt-qm">?</b>'}</button>
         ${ptPop === qid ? quizPopHTML(r, qOk, qLocked) : ''}</div>` : '';
     const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
     const chest = `<div class="pt-row" style="--x:${x(r.tips.length + 1)}">
-      <button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>
+      ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>
       ${ptPop === key ? chestPopHTML(r, opened, all - n, qOk) : ''}</div>`;
     return `<section class="pt-unit-wrap" style="--c:${rubColor(r)}">
       <header class="pt-unit ${full ? 'full' : ''}">
@@ -1677,8 +1703,11 @@ function chestPopHTML(r, opened, left, qOk) {
 function closePtPop() { if (ptPop === null) return; ptPop = null; renderTips(); }
 // Toucher une étape : la bulle s'ouvre (ou se ferme si c'était déjà elle).
 function tapNode(id) {
-  haptic('tick'); sfx('tab');
-  ptPop = ptPop === id ? null : id; renderTips();
+  const was = ptPop === id;
+  haptic(was ? 'tick' : 'light'); sfx('tab');
+  ptPop = was ? null : id; renderTips();
+  const node = $(`#tipsBody [data-node="${CSS.escape(id)}"], #tipsBody [data-chest="${CSS.escape(id.replace('chest:', ''))}"]`);
+  if (!was && node && !node.classList.contains('locked')) burst(node, { color: getComputedStyle(node).getPropertyValue('--c').trim() || '#fff', n: 9, dist: 3.2, stars: .2 });
   const pop = $('#tipsBody .pt-pop');
   if (pop) { if (!calm.matches) pop.classList.add('in'); pop.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }
 }
@@ -1737,7 +1766,8 @@ function renderQuiz() {
 }
 function renderQuizEnd() {
   const { r } = qz, n = qz.qs.length, sc = qz.right, pass = sc >= QUIZ_PASS;
-  $('#quizBody').innerHTML = `
+  if (pass) setTimeout(() => { const m = $('#quizBody .qz-mz'); if (m) burst(m, { color: rubColor(r), n: 22, dist: 7, stars: .5 }); }, 350);
+  $('#quizBody').innerHTML = `${pass ? confettiHTML(sc === n ? 46 : 26, 'now') : ''}
     <div class="qz-end ${pass ? 'pass' : 'fail'}">
       <div class="qz-mz" aria-hidden="true">${mascotSvg(pass ? 'happy' : 'wow')}</div>
       <h2>${sc === n ? 'sans faute !' : pass ? 'quiz réussi !' : 'presque !'}</h2>
@@ -1756,6 +1786,7 @@ function finishQuiz() {
   const rid = qz.r.id, was = quizPassed(rid), sc = qz.right;
   S.quiz[rid] = Math.max(S.quiz[rid] || 0, sc);
   qz.firstPass = !was && quizPassed(rid);
+  if (qz.firstPass) ptJust = 'quiz:' + rid;
   qz.xp = 0;
   if (qz.firstPass) {
     const before = rankIndex(S.xp), n = sc * XP_QUIZ * boostX();
@@ -1764,7 +1795,7 @@ function finishQuiz() {
     if (after > before) qz.rankUp = [after, before];
   }
   save(); renderProfile(); renderTips();
-  haptic(quizPassed(rid) && sc >= QUIZ_PASS ? 'success' : 'medium'); sfx(sc >= QUIZ_PASS ? 'achv' : 'nope');
+  haptic(sc === qz.qs.length ? 'party' : sc >= QUIZ_PASS ? 'success' : 'nope'); sfx(sc >= QUIZ_PASS ? 'achv' : 'nope');
   if (qz.firstPass) achv(900);
 }
 function bindQuiz() {
@@ -1780,8 +1811,11 @@ function bindQuiz() {
       if (!qz.checked) {
         if (qz.pick === null) return;
         qz.checked = true; const ok = qz.pick === q.good; qz.res.push(ok); if (ok) qz.right++;
-        if (ok) { haptic('success'); sfx('check'); } else { haptic('medium'); sfx('nope'); }
+        if (ok) { haptic('success'); sfx('check'); } else { haptic('nope'); sfx('nope'); }
         renderQuiz();
+        const card = $('#quizBody .qz-a.right');
+        if (ok && card) burst(card, { color: '#4fe0a0', n: 16, dist: 5, stars: .45 });
+        if (ok) { const bar = $('#quizBody .qz-bar'); if (bar) { bar.classList.remove('glow'); void bar.offsetWidth; bar.classList.add('glow'); } }
       } else {
         qz.i++; qz.pick = null; qz.checked = false;
         if (qz.i >= qz.qs.length) finishQuiz();
@@ -1792,6 +1826,7 @@ function bindQuiz() {
   dlg.addEventListener('close', () => {
     const ru = qz && qz.rankUp; qz = null; renderTips();
     if (ru) setTimeout(() => showRankUp(ru[0], ru[1]), 400);
+    else if (ptJust) setTimeout(celebrateJust, 380);
   });
 }
 
@@ -1809,7 +1844,9 @@ function openSub(id) {
 }
 function closeSub(fromHistory) {
   if (!sub) return;
+  const was = sub;
   $('#' + sub).classList.remove('open'); sub = null;
+  if (was === 'tipPage' && ptJust) setTimeout(celebrateJust, 420);
   if (!fromHistory) history.back();
 }
 function openTip(id) {
@@ -1818,7 +1855,7 @@ function openTip(id) {
   const first = !S.read[id];
   ptPop = null;
   if (first) {
-    S.read[id] = today();
+    S.read[id] = today(); ptJust = id;
     const before = rankIndex(S.xp), n = XP_TIP * boostX();       // la 1re lecture rapporte de l'xp
     S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n;
     save(); renderProfile();

@@ -486,8 +486,13 @@ small { color: var(--muted); }
 .pt { margin-top: 1.6rem; }
 .pt-unit-wrap { --lip: color-mix(in srgb, var(--c) 62%, #000); }
 /* La bannière de la rubrique : collée en haut tant qu'on parcourt ses fiches */
-.pt-unit { position: sticky; top: max(env(safe-area-inset-top), .6rem); z-index: 6; display: flex; align-items: center; gap: 1rem;
-  padding: 1rem 1rem 1rem 1.2rem; border-radius: 1.3rem; background: var(--c); color: #fff; box-shadow: 0 .3rem 0 var(--lip), 0 .6rem 1.4rem rgba(0, 0, 0, .45); }
+.pt-unit { position: sticky; top: max(env(safe-area-inset-top), .6rem); z-index: 6; display: flex; align-items: center; gap: 1rem; overflow: hidden;
+  padding: 1rem 1rem 1rem 1.2rem; border-radius: 1.3rem; color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 42%, color-mix(in srgb, var(--c) 86%, #000) 100%);
+  box-shadow: 0 .3rem 0 var(--lip), 0 .6rem 1.4rem rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.pt-unit::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .28) 50%, transparent 62%);
+  transform: translateX(-130%); animation: pt-shine 7s ease-in-out 1.5s infinite; }
+.pt-unit > * { position: relative; z-index: 1; }
 .pt-unit-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .pt-unit small { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
 .pt-unit b { font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
@@ -498,34 +503,65 @@ small { color: var(--muted); }
 /* Le chemin : une ligne par fiche, le bouton décalé à gauche ou à droite (--x) */
 .pt-path { position: relative; padding: 2.4rem 0 2.8rem; }
 .pt-row { position: relative; display: flex; justify-content: center; align-items: center; height: 7rem; }
-.pt-node, .pt-chest { position: relative; z-index: 2; translate: var(--x) 0; width: 4.5rem; height: 4.1rem; border-radius: 50%; display: grid; place-items: center;
-  background: var(--c); color: #fff; box-shadow: 0 .4rem 0 var(--lip); transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
-.pt-node::after { content: ""; position: absolute; inset: .35rem .5rem auto; height: 40%; border-radius: 50% 50% 45% 45%; background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, 0)); pointer-events: none; }
-.pt-node svg { position: relative; z-index: 1; width: 1.7rem; height: 1.7rem; fill: currentColor; filter: drop-shadow(0 .1rem 0 rgba(0, 0, 0, .18)); }
+/* Les cercles : un dégradé (plus clair en haut), un liseré lumineux, un reflet en haut, et une brillance qui les
+   traverse de temps en temps (décalée d'un cercle à l'autre, --sd) */
+.pt-node, .pt-chest { position: relative; z-index: 2; translate: var(--x) 0; width: 4.5rem; height: 4.1rem; border-radius: 50%; display: grid; place-items: center; overflow: hidden; isolation: isolate;
+  color: #fff; transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.pt-node {
+  background: radial-gradient(120% 95% at 50% 15%, color-mix(in srgb, var(--c) 52%, #fff) 0%, var(--c) 46%, color-mix(in srgb, var(--c) 78%, #000) 100%);
+  box-shadow: 0 .4rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2), 0 .5rem 1.2rem color-mix(in srgb, var(--c) 30%, transparent); }
+.pt-node::after { content: ""; position: absolute; z-index: 0; inset: .28rem .55rem auto; height: 38%; border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%; background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0)); pointer-events: none; }
+.pt-node::before, .pt-chest::before { content: ""; position: absolute; z-index: 2; inset: -20%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, .7) 47%, rgba(255, 255, 255, .15) 53%, transparent 62%);
+  transform: translateX(-130%); animation: pt-shine 3.6s ease-in-out var(--sd, 0s) infinite; }
+@keyframes pt-shine { 0%, 58% { transform: translateX(-130%); } 82%, 100% { transform: translateX(130%); } }
+.pt-node svg { position: relative; z-index: 1; width: 1.7rem; height: 1.7rem; fill: currentColor; filter: drop-shadow(0 .12rem 0 rgba(0, 0, 0, .22)); }
 .pt-node:active, .pt-chest:active { transform: translateY(.4rem); box-shadow: 0 0 0 var(--lip) !important; }
-.pt-node.locked { background: #2a2a2f; box-shadow: 0 .4rem 0 #18181b; color: #55555d; }
-.pt-node.locked::after { opacity: .25; }
+.pt-node.locked { background: radial-gradient(120% 95% at 50% 15%, #3a3a41 0%, #26262b 55%, #1c1c20 100%); box-shadow: 0 .4rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08), inset 0 -.3rem .5rem rgba(0, 0, 0, .3); color: #5d5d66; }
+.pt-node.locked::after { opacity: .15; }
+.pt-node.locked::before, .pt-chest.locked::before, .pt-chest.opened::before { display: none; }
+/* Fait : une coche dorée sur un liseré doré */
+.pt-node.read { box-shadow: 0 .4rem 0 var(--lip), inset 0 0 0 .2rem rgba(255, 214, 102, .55), inset 0 .14rem 0 rgba(255, 255, 255, .45), inset 0 -.3rem .5rem rgba(0, 0, 0, .2); }
+.pt-node.read svg { color: #fff6d6; filter: drop-shadow(0 0 .35rem rgba(255, 214, 102, .8)) drop-shadow(0 .12rem 0 rgba(0, 0, 0, .25)); }
+/* Juste fait : il rebondit */
+.pt-node.just { animation: pt-just .7s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pt-just { 0% { transform: scale(.6); } 45% { transform: scale(1.22, .88); } 70% { transform: scale(.94, 1.06); } 100% { transform: none; } }
 .pt-node.locked svg { width: 1.4rem; height: 1.4rem; filter: none; }
 .pt-node.read svg { width: 1.5rem; height: 1.5rem; }
 /* Le quiz de la rubrique : un bouton plus grand, un « ? » en gros */
 .pt-row-quiz { height: 7.6rem; }
 .pt-node.pt-quiz { width: 5.4rem; height: 4.9rem; box-shadow: 0 .48rem 0 var(--lip); }
-.pt-node.pt-quiz.next { box-shadow: 0 .48rem 0 var(--lip), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 55%, transparent); }
+.pt-node.pt-quiz.next { box-shadow: 0 .48rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 60%, transparent), 0 0 2rem color-mix(in srgb, var(--c) 55%, transparent); }
+.pt-node.pt-quiz:not(.locked) { outline: .18rem solid rgba(255, 255, 255, .55); outline-offset: -.5rem; }
 .pt-node.pt-quiz.locked { box-shadow: 0 .48rem 0 #18181b; }
 .pt-qm { position: relative; z-index: 1; font-size: 2.3rem; font-weight: 900; line-height: 1; text-shadow: 0 .12rem 0 rgba(0, 0, 0, .2); }
 .pt-row-quiz .pt-start { bottom: calc(50% + 3.1rem); }
 /* La fiche à lire : un anneau qui pulse autour, et « commencer » qui flotte au-dessus */
-.pt-node.next { box-shadow: 0 .4rem 0 var(--lip), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 55%, transparent); animation: pt-ring 1.8s ease-in-out infinite; }
-@keyframes pt-ring { 50% { box-shadow: 0 .4rem 0 var(--lip), 0 0 0 .35rem var(--bg), 0 0 0 .8rem color-mix(in srgb, var(--c) 30%, transparent); } }
+.pt-node.next { box-shadow: 0 .4rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), 0 0 0 .35rem var(--bg), 0 0 0 .55rem color-mix(in srgb, var(--c) 60%, transparent), 0 0 1.8rem color-mix(in srgb, var(--c) 55%, transparent); animation: pt-ring 1.8s ease-in-out infinite; }
+.pt-node.next::before { animation-duration: 2.4s; animation-delay: 0s; }
+@keyframes pt-ring { 50% { box-shadow: 0 .4rem 0 var(--lip), inset 0 .14rem 0 rgba(255, 255, 255, .45), 0 0 0 .35rem var(--bg), 0 0 0 .85rem color-mix(in srgb, var(--c) 28%, transparent), 0 0 2.6rem color-mix(in srgb, var(--c) 40%, transparent); } }
+/* Étoiles qui scintillent autour de l'étape à faire (et du coffre prêt) */
+.pt-spark { position: absolute; z-index: 3; left: 50%; top: 50%; width: 0; height: 0; translate: var(--x) 0; pointer-events: none; }
+.pt-spark i { position: absolute; width: .7rem; height: .7rem; margin: -.35rem; background: #fff; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 .25rem #fff); opacity: 0; animation: pt-twinkle 2.2s ease-in-out infinite; }
+.pt-spark i:nth-child(1) { left: -3.1rem; top: -1.6rem; animation-delay: 0s; }
+.pt-spark i:nth-child(2) { left: 3rem; top: -2.2rem; width: .5rem; height: .5rem; animation-delay: .5s; }
+.pt-spark i:nth-child(3) { left: 3.3rem; top: 1.3rem; animation-delay: 1s; }
+.pt-spark i:nth-child(4) { left: -2.9rem; top: 1.9rem; width: .45rem; height: .45rem; animation-delay: 1.5s; }
+.pt-spark i:nth-child(5) { left: .4rem; top: -3.4rem; width: .4rem; height: .4rem; animation-delay: .8s; }
+@keyframes pt-twinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: 0; transform: scale(.4) rotate(90deg); } }
 .pt-start { position: absolute; z-index: 3; bottom: calc(50% + 2.6rem); left: 50%; translate: calc(-50% + var(--x)) 0; padding: .32rem .7rem; border-radius: .7rem;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--c); font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
   animation: pt-bob 1.4s ease-in-out infinite; pointer-events: none; }
 .pt-start::after { content: ""; position: absolute; left: 50%; bottom: -.4rem; width: .7rem; height: .7rem; margin-left: -.35rem; background: var(--surface-2); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
 @keyframes pt-bob { 50% { transform: translateY(-.3rem); } }
 /* Le coffre au bout de chaque rubrique */
-.pt-chest { width: 5rem; height: 4.4rem; border-radius: 1.2rem; background: #2a2a2f; box-shadow: 0 .4rem 0 #18181b; color: #55555d; }
+.pt-chest { width: 5rem; height: 4.4rem; border-radius: 1.2rem; background: linear-gradient(#34343a, #222226); box-shadow: 0 .4rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08); color: #5d5d66; }
+.pt-chest svg { position: relative; z-index: 1; }
 .pt-chest svg { width: 2.4rem; height: 2.4rem; }
-.pt-chest.ready { background: linear-gradient(#ffd75e, #f2a91c); box-shadow: 0 .4rem 0 #a86b05, 0 0 1.6rem rgba(255, 196, 61, .45); color: #6b3d00; animation: pt-wiggle 2.2s ease-in-out infinite; }
+.pt-chest.ready { background: radial-gradient(120% 90% at 50% 10%, #fff0a8 0%, #ffd34d 35%, #f0a019 75%, #d98608 100%); box-shadow: 0 .4rem 0 #a86b05, inset 0 .14rem 0 rgba(255, 255, 255, .7), 0 0 1.8rem rgba(255, 196, 61, .55);
+  color: #6b3d00; animation: pt-wiggle 2.2s ease-in-out infinite; }
+.pt-chest.ready::before { animation-duration: 2s; animation-delay: .3s; }
 @keyframes pt-wiggle { 0%, 70%, 100% { rotate: 0deg; } 76% { rotate: -7deg; } 84% { rotate: 6deg; } 92% { rotate: -3deg; } }
 .pt-chest.opened { background: #1e1e22; box-shadow: 0 .4rem 0 #121214; color: #3c3c42; }
 /* La mascotte, à côté du chemin, du côté où il ne passe pas */
@@ -550,7 +586,14 @@ small { color: var(--muted); }
 .pt-pop.locked::before { border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
 .pt-pop.locked .pt-go { background: var(--surface); color: var(--muted); box-shadow: none; }
 .pt-end { margin: .4rem 0 0; text-align: center; color: var(--muted); font-size: .85rem; }
-@media (prefers-reduced-motion: reduce) { .pt-node.next, .pt-start, .pt-chest.ready, .pt-mz .mz-svg, .pt-mz .mz-tufts, .pt-pop.in { animation: none; } }
+/* Particules : une gerbe qui jaillit (voir burst) */
+.pb { position: fixed; z-index: 70; width: 0; height: 0; pointer-events: none; }
+.pb i { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--pc); box-shadow: 0 0 .55rem var(--pc);
+  animation: pb-fly var(--du) cubic-bezier(.1, .75, .3, 1) var(--t) both; }
+.pb i.st { width: calc(var(--s) * 1.7); height: calc(var(--s) * 1.7); margin: calc(var(--s) * -.85); border-radius: 0; background: #fff; box-shadow: none; filter: drop-shadow(0 0 .3rem var(--pc));
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+@keyframes pb-fly { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(.15) rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .pt-node.next, .pt-start, .pt-chest.ready, .pt-mz .mz-svg, .pt-mz .mz-tufts, .pt-pop.in, .pt-node::before, .pt-chest::before, .pt-unit::after, .pt-spark i, .pt-node.just { animation: none; } .pt-spark { display: none; } }
 
 /* ---------- Quiz d'une rubrique (plein écran) ---------- */
 dialog.quiz-full { color: var(--text); }
@@ -560,7 +603,11 @@ dialog.quiz-full { color: var(--text); }
 .qz-x { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
 .qz-x svg { width: 1.3rem; height: 1.3rem; }
 .qz-bar { flex: 1; height: 1rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.qz-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); box-shadow: inset 0 .22rem 0 rgba(255, 255, 255, .25); transition: width .45s var(--ease); }
+.qz-bar i { position: relative; display: block; height: 100%; border-radius: inherit; overflow: hidden; transition: width .45s var(--ease);
+  background: linear-gradient(color-mix(in srgb, var(--c) 70%, #fff), var(--c)); box-shadow: inset 0 .22rem 0 rgba(255, 255, 255, .3), 0 0 .8rem color-mix(in srgb, var(--c) 50%, transparent); }
+.qz-bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .6) 50%, transparent 70%); transform: translateX(-100%); animation: pt-shine 2.6s ease-in-out infinite; }
+.qz-bar.glow i { animation: qz-glow .6s ease-out; }
+@keyframes qz-glow { 0% { filter: brightness(1.8); } 100% { filter: none; } }
 .qz-main { flex: 1; overflow-y: auto; padding: 2rem 0 1rem; }
 .qz-k { margin: 0; color: var(--c); font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .qz-q { margin: .6rem 0 1.8rem; font-size: 1.65rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
@@ -589,9 +636,10 @@ dialog.quiz-full { color: var(--text); }
 .qz-foot.ko .qz-fb b { color: #ff7d8a; } .qz-foot.ko .qz-fb b svg { background: #ff5c6c; color: #2c060b; }
 .qz-fb p { margin: .45rem 0 0; font-size: .92rem; color: var(--soft); line-height: 1.4; }
 .qz-fb .qz-good { color: var(--text); font-weight: 600; }
-.qz-go { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; padding: 1rem; border-radius: 1.1rem; background: var(--c); color: #fff; font-size: 1rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+.qz-go { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; padding: 1rem; border-radius: 1.1rem; background: var(--c); color: #fff; font-size: 1rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   box-shadow: 0 .32rem 0 var(--lip); transition: transform .1s, box-shadow .1s; }
 .qz-go:active:not(:disabled) { transform: translateY(.32rem); box-shadow: 0 0 0 var(--lip); }
+.qz-go:not(:disabled)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%); transform: translateX(-120%); animation: pt-shine 3s ease-in-out 1s infinite; }
 .qz-go:disabled { background: var(--surface-2); color: var(--muted); box-shadow: 0 .32rem 0 #111; }
 .qz-foot.ok .qz-go { background: #35c98a; color: #06281a; box-shadow: 0 .32rem 0 #1c7a52; }
 .qz-foot.ko .qz-go { background: #ff5c6c; color: #2c060b; box-shadow: 0 .32rem 0 #9c2733; }
@@ -610,9 +658,11 @@ dialog.quiz-full { color: var(--text); }
 .qz-dots i:nth-child(2) { animation-delay: .08s; } .qz-dots i:nth-child(3) { animation-delay: .16s; } .qz-dots i:nth-child(4) { animation-delay: .24s; }
 .qz-dots i svg { width: 1rem; height: 1rem; }
 .qz-dots i.ok { background: #35c98a; color: #06281a; } .qz-dots i.ko { background: #ff5c6c; color: #2c060b; }
-.qz-xp { margin: 1.2rem 0 0; padding: .5rem 1rem; border-radius: 999px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font-size: 1.15rem; font-weight: 800; }
+.qz-xp { position: relative; overflow: hidden; margin: 1.2rem 0 0; padding: .5rem 1.1rem; border-radius: 999px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); font-size: 1.15rem; font-weight: 800;
+  box-shadow: 0 0 1.4rem color-mix(in srgb, var(--c) 35%, transparent); animation: sf-rise .5s cubic-bezier(.2, 1.4, .4, 1) .35s both; }
+.qz-xp::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-120%); animation: pt-shine 2.4s ease-in-out .9s infinite; }
 .qz-msg { margin: 1rem 0 0; max-width: 20rem; color: var(--muted); font-size: .95rem; line-height: 1.45; }
-@media (prefers-reduced-motion: reduce) { .qz-a, .qz-fb.in, .qz-dots i, .qz-mz .mz-svg { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .qz-a, .qz-fb.in, .qz-dots i, .qz-mz .mz-svg, .qz-bar i::after, .qz-go::after, .qz-xp, .qz-xp::after { animation: none !important; } }
 .sheet-body.tip { gap: .9rem; }
 .tip-k { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--soft); }
 .tip-k svg { width: .95rem; height: .95rem; }
@@ -964,7 +1014,9 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-confetti i.c1 { background: #fff; }
 .sf-confetti i.c2 { background: color-mix(in srgb, var(--accent) 55%, #000); }
 .sf-confetti i.c3 { background: color-mix(in srgb, var(--accent) 40%, #fff); border-radius: 50%; height: var(--w); width: var(--w); }
-.go .sf-confetti i { animation: sf-confetti var(--du) cubic-bezier(.25, .6, .5, 1) var(--t) both; }
+.go .sf-confetti i, .sf-confetti.now i { animation: sf-confetti var(--du) cubic-bezier(.25, .6, .5, 1) var(--t) both; }
+/* Dans un quiz, les confettis prennent la couleur de la rubrique */
+.qz .sf-confetti i.c0 { background: var(--c); } .qz .sf-confetti i.c2 { background: #ffc83d; } .qz .sf-confetti i.c3 { background: color-mix(in srgb, var(--c) 45%, #fff); }
 @keyframes sf-confetti { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 110vh) rotate(var(--r)); } }
 /* Palier atteint : un reflet passe sur la carte */
 .sf-goal { position: relative; overflow: hidden; }
