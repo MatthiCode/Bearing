@@ -3126,7 +3126,7 @@ function upgradeChest() {
   haptic('success'); sfx('up', ch.rar === 'epique');
 }
 // Le coffre s'écrase, saute, le couvercle s'ouvre par le haut et une lumière dorée jaillit dans une gerbe d'étincelles ;
-// puis il descend en bas de l'écran, et chaque récompense sort du coffre.
+// aussitôt le premier lot en sort, pendant que le coffre quitte la page par le bas et que le fond prend sa couleur.
 function crackChest() {
   ch.open = true;
   const body = $('#chestBody');
@@ -3142,18 +3142,13 @@ function crackChest() {
     haptic('success'); sfx('chest');
     burst($('#chChest'), { color: '#fff', n: 24, dist: 8, stars: .6 });
   });
-  at(1150, () => {                                     // le coffre descend en bas, ouvert, prêt à donner ses lots
-    const st = $('#chStage'), r = st.getBoundingClientRect(), b = body.getBoundingClientRect();
-    body.style.setProperty('--dy', (b.height * .72 - (r.top - b.top + r.height / 2)).toFixed(0) + 'px');
-    body.classList.add('low');
-    showReward(0);
-  });
+  at(560, () => showReward(0));                       // tout de suite : le lot sort, le coffre part, le fond change
   achv(5000);
 }
 const chAt = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, calm.matches ? 0 : ms));
 // Une récompense : des bulles à sa couleur montent du bas et recouvrent l'écran, puis le lot sort du coffre (caché
 // derrière sa façade tant qu'il est dedans), monte jusqu'en haut, et son chiffre et sa phrase apparaissent dessous.
-// Une fois le dernier lot sorti, le coffre vide prend un petit élan et quitte la page par le bas.
+// Le premier lot sort du coffre, qui part en même temps par le bas ; les suivants montent du bas de l'écran.
 // D'autres bulles, avec son icône, montent ensuite doucement derrière.
 function showReward(i) {
   const body = $('#chestBody'), l = ch.loot[i];
@@ -3165,22 +3160,21 @@ function showReward(i) {
   body.insertAdjacentHTML('beforeend', `<div class="rw-back lk-${l.k}"><div class="rw-wipe">${wipe}</div><div class="rw-bg"></div><div class="rw-bubs">${bubs}</div></div>`);
   chAt(1300, () => olds.forEach(x => x.remove()));
   sfx('bubbles'); haptic('light');
-  chAt(i ? 380 : 650, () => emerge(l, i));
+  chAt(i ? 380 : 0, () => emerge(l, i));
 }
 function emerge(l, i) {
   const body = $('#chestBody'), b = body.getBoundingClientRect(), c = $('#chChest').getBoundingClientRect();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, size = 8 * rem;
-  const cut = c.top - b.top + c.height * .36, y1 = Math.max(size * .6, b.height * .25), y0 = cut + size * .55;
+  const y1 = Math.max(size * .6, b.height * .25), cut = i ? b.height : c.top - b.top + c.height * .36, y0 = i ? b.height + size * .6 : cut + size * .55;
   body.style.setProperty('--iy', y1.toFixed(0) + 'px');
   body.insertAdjacentHTML('beforeend', `<div class="rw-flyw" style="clip-path:inset(0 0 ${(b.height - cut).toFixed(0)}px 0)">
     <div class="rw-fly lk-${l.k}" style="--y0:${y0.toFixed(0)}px;--y1:${y1.toFixed(0)}px"><div class="rw-art">${rwArt(l)}</div></div></div>`);
   sfx('pop'); haptic('medium');
-  body.classList.remove('give'); void body.offsetWidth; body.classList.add('give');   // le coffre sursaute en le lâchant
+  if (!i) { body.classList.add('drop'); sfx('jump', false); }                       // le coffre part aussitôt par le bas
   chAt(620, () => {
     burst(body.querySelector('.rw-fly:not(.gone) .rw-art'), { color: '#fff', n: 18, dist: 6, stars: .6 });
     sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('success');
   });
-  if (i === ch.loot.length - 1) chAt(1050, () => { body.classList.add('drop'); sfx('jump', false); haptic('light'); });   // vide : il quitte la page par le bas
   chAt(380, () => {
     const [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
     const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`

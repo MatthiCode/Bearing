@@ -1253,15 +1253,9 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes ch-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 .ch.open .ch-sp { animation-duration: calc(var(--du) * .6); }
 .ch.open .ch-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: #fff6d8; pointer-events: none; animation: ch-flash .6s ease-out forwards; }
-/* Puis il descend en bas de l'écran, ouvert : chaque récompense en sort. Il sursaute quand il en lâche une. */
-.ch-stage { transition: transform .65s cubic-bezier(.3, 1.15, .4, 1); }
-.ch.low .ch-stage { transform: translateY(var(--dy, 0px)) scale(.8); cursor: default; }
-.ch.low .ch-sp { opacity: 0 !important; transition: opacity .3s; }
-.ch.low .ch-beam { opacity: .55; }
-.ch.give .ch-bob { animation: ch-give .4s cubic-bezier(.3, 1.6, .5, 1); }
-.ch.drop .ch-stage { transform: translateY(calc(var(--dy, 0px) + 70vh)) scale(.8); transition: transform .7s cubic-bezier(.5, -.45, .85, .6); }
-.ch.drop .ch-rays, .ch.drop .ch-glow, .ch.drop .ch-beam { opacity: 0 !important; transition: opacity .3s; }
-@keyframes ch-give { 0% { transform: translateY(.3rem) scale(1.08, .9); } 45% { transform: translateY(-.5rem) scale(.96, 1.05); } }
+/* Dès que le lot sort, le coffre quitte la page par le bas (petit élan d'abord), sa lumière et ses étincelles s'éteignent */
+.ch.drop .ch-stage { transform: translateY(75vh) scale(.85); transition: transform .8s cubic-bezier(.45, -.3, .8, .6); cursor: default; }
+.ch.drop .ch-rays, .ch.drop .ch-glow, .ch.drop .ch-beam, .ch.drop .ch-sp { opacity: 0 !important; transition: opacity .35s; }
 
 /* ---- Récompenses : derrière le coffre, des bulles à la couleur du lot montent du bas et recouvrent l'écran, qui prend
    son dégradé, puis d'autres bulles avec son icône montent doucement. Le lot sort du coffre (caché derrière sa façade
@@ -1313,7 +1307,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .rw-later { justify-self: center; text-align: center; padding: .7rem 1rem; border: 0; background: none; color: rgba(255, 255, 255, .85); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.hit .chs-lid, .ch.give .ch-bob, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.hit .chs-lid, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
   .rw-wipe i, .rw-bg, .rw-bubs, .rw-in, .rw-btns, .rw-fly, .rw-fly::before, .rw-ui.gone { animation-duration: .01s !important; animation-delay: 0s !important; }
   .chs-lid, .chs-back, .ch-stage, .ch-glow, .ch-rays, .ch-beam { transition: none; }
 }
