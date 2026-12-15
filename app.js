@@ -20,9 +20,9 @@ const CHEST = {
   rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
   epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
 };
-// Tout coffre commence rare. Un toucher l'ouvre ; juste avant, il a une chance de monter d'un cran
-// (rare → épique, puis encore épique → légendaire).
-const CHEST_UP = { commun: .35, rare: .25 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
+// Tout coffre commence rare. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
+// il a une chance de monter d'un cran (rare → épique → légendaire).
+const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
 const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
@@ -3055,30 +3055,34 @@ function openChest() {
       <i class="ch-shadow"></i>
     </div>
     <p class="ch-hint" id="chHint">touche pour ouvrir !</p>
+    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS)}</div>
     <i class="ch-dark"></i>`;
-  ch = { rar, open: false, rank: rankIndex(S.xp), loot: [], i: 0 };
+  ch = { rar, open: false, taps: 0, rank: rankIndex(S.xp), loot: [], i: 0 };
+  body.style.setProperty('--k', 0);
   if (!dlg.open) dlg.showModal();
   haptic('light');
 }
-// Un seul toucher : le coffre peut d'abord monter d'un cran (ou deux), puis il s'ouvre.
+// Il faut toucher plusieurs fois : à chaque coup le coffre sursaute un peu plus fort, le couvercle se soulève et la
+// lumière filtre davantage ; chaque coup avant le dernier peut le faire monter d'un cran. Au dernier, il s'ouvre.
 function tapChest() {
   if (!ch || ch.open) return;
-  ch.open = true;
-  const fast = calm.matches;
-  const step = () => {
-    if (!ch) return;
-    if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) { upgradeChest(); chT.push(setTimeout(step, fast ? 0 : 950)); }
-    else crackChest();
-  };
-  $('#chestBody').classList.add('go');
-  haptic('light'); sfx('knock', 2);
-  chT.push(setTimeout(step, fast ? 0 : 180));
+  const body = $('#chestBody');
+  ch.taps++;
+  const k = ch.taps / CHEST_TAPS;
+  body.style.setProperty('--k', k.toFixed(3));
+  body.querySelectorAll('.ch-dots i').forEach((d, i) => d.classList.toggle('on', i < ch.taps));
+  if (ch.taps >= CHEST_TAPS) return crackChest();
+  const left = CHEST_TAPS - ch.taps;
+  $('#chHint').textContent = left === 1 ? 'encore une fois !' : `encore ${left}`;
+  if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) return upgradeChest();
+  body.classList.remove('hit', 'up'); void body.offsetWidth; body.classList.add('hit');
+  haptic(k > .5 ? 'medium' : 'light'); sfx('knock', ch.taps - 1);
 }
 // Le coffre monte d'un cran : éclair, le fond prend la couleur de la nouvelle rareté, le coffre change de matière et grandit.
 function upgradeChest() {
   const body = $('#chestBody');
   ch.rar = CHEST_NEXT[ch.rar];
-  body.classList.remove('up', 'commun', 'rare', 'epique'); void body.offsetWidth;
+  body.classList.remove('hit', 'up', 'commun', 'rare', 'epique'); void body.offsetWidth;
   body.classList.add(ch.rar, 'up');
   $('#chChest').innerHTML = chestSvg(ch.rar);
   $('#chRar').textContent = CHEST[ch.rar].name;
@@ -3086,31 +3090,32 @@ function upgradeChest() {
   haptic('success'); sfx('up', ch.rar === 'epique');
 }
 // Le coffre s'écrase, saute, le couvercle bascule et une lumière dorée jaillit dans une gerbe d'étincelles ;
-// puis l'écran s'assombrit et laisse place aux récompenses.
+// puis il retombe et sort de l'écran par le bas, le fond s'assombrit, et les récompenses montent d'en bas.
 function crackChest() {
+  ch.open = true;
   const body = $('#chestBody'), fast = calm.matches;
   const at = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, fast ? 0 : ms));
   S.chests.shift();
   S.stats.chestsOpen = (S.stats.chestsOpen || 0) + 1;
   ch.loot = applyLoot(lootOf(ch.rar));
   save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
-  body.classList.remove('up'); body.classList.add('go', 'squash');
+  body.classList.remove('hit', 'up'); body.classList.add('go', 'squash');
   haptic('medium');
   at(240, () => {
     body.classList.add('open');
     haptic('success'); sfx('chest');
     burst($('#chChest'), { color: '#fff', n: 24, dist: 8, stars: .6 });
   });
-  at(1700, () => body.classList.add('dim'));          // fondu au noir
-  at(2300, () => showReward(0));
+  at(1600, () => { body.classList.add('drop', 'dim'); sfx('jump', false); haptic('light'); });   // il tombe et sort par le bas
+  at(2250, () => showReward(0));
   achv(4000);
 }
-// Une récompense : sur fond sombre, le lot apparaît, puis des bulles à sa couleur poussent un peu partout et
-// recouvrent l'écran ; d'autres bulles, avec son icône, montent ensuite doucement derrière.
+// Une récompense : des bulles à sa couleur montent du bas en grossissant et recouvrent l'écran, le lot monte avec
+// elles jusqu'au milieu ; d'autres bulles, avec son icône, montent ensuite doucement derrière.
 function showReward(i) {
   const body = $('#chestBody'), l = ch.loot[i], [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
   ch.i = i;
-  const wipe = Array.from({ length: 10 }, (_, j) => `<i style="--x:${rand(5, 95).toFixed(0)}%;--y:${(j / 9 * 100 + rand(-8, 8)).toFixed(0)}%;--s:${rand(45, 95).toFixed(0)}vmax;--t:${(j * .055 + rand(0, .05)).toFixed(2)}s"></i>`).join('');
+  const wipe = Array.from({ length: 10 }, (_, j) => `<i style="--x:${rand(5, 95).toFixed(0)}%;--y:${(100 - j / 9 * 100 + rand(-8, 8)).toFixed(0)}%;--s:${rand(50, 100).toFixed(0)}vmax;--t:${(j * .05 + rand(0, .04)).toFixed(2)}s"></i>`).join('');
   const bubs = Array.from({ length: 11 }, () => `<i class="rw-b" style="--x:${rand(-8, 92).toFixed(0)}%;--s:${rand(3, 8.5).toFixed(1)}rem;--du:${rand(7, 13).toFixed(1)}s;--de:-${rand(0, 12).toFixed(1)}s;--w:${rand(-1.5, 1.5).toFixed(1)}rem">${ico(RW_ICO[l.k])}</i>`).join('');
   const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`
     : left ? `<button class="rw-ok" id="chNext">coffre suivant · ${left}</button><button class="rw-later" id="chLater">plus tard</button>`
@@ -3124,7 +3129,7 @@ function showReward(i) {
   const old = [...body.querySelectorAll('.rw')].slice(0, -1), fast = calm.matches;
   chT.push(setTimeout(() => old.forEach(x => x.remove()), fast ? 0 : 1300));
   sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('light');
-  chT.push(setTimeout(() => { if (ch) { sfx('bubbles'); haptic('success'); } }, fast ? 0 : i ? 0 : 380));
+  chT.push(setTimeout(() => { if (ch) { sfx('bubbles'); haptic('success'); } }, fast ? 0 : 120));
 }
 function bindChest() {
   const dlg = $('#dlgChest'), body = $('#chestBody');
