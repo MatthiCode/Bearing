@@ -4594,9 +4594,10 @@ async function loadFriends() {
 function frDot() {
   const t = document.querySelector('.tab[data-tab="friends"]'); if (!t) return;
   const seen = +localStorage.getItem(SEEN_KEY) || 0;
-  t.classList.toggle('ping', !!(FR && acct && ((FR.reqIn || []).length || (FR.sug || []).length || (FR.news || []).some(n => n.at > seen))));
+  t.classList.toggle('ping', !!(FR && acct && ((FR.reqIn || []).length || (FR.sug || []).length || newsNow(FR).some(n => n.at > seen))));
 }
 const frName = u => u.name || '@' + u.handle;
+const newsNow = F => ((F && F.news) || []).filter(n => Date.now() - (n.at || 0) < 864e5);   // nouvelles des dernières 24 h
 function avHTML(u, cls = '') {
   const c = /^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : '';
   return u.avatar ? `<span class="fr-av ${cls}" style="background-image:url(&quot;${esc(u.avatar)}&quot;)"></span>`
@@ -4625,7 +4626,7 @@ function renderFriends() {
   const meRow = { id: acct.id, handle: acct.handle, name: S.profile.name, avatar: S.profile.avatar || '', color: S.profile.bannerColor, wk: myWeekXp(), me: true };
   const board = [meRow, ...F.friends].sort((a, c) => c.wk - a.wk || (a.me ? -1 : c.me ? 1 : 0));
   const series = [...F.friends].sort((a, c) => c.fs.n - a.fs.n || c.fs.lit - a.fs.lit);
-  const seen = +localStorage.getItem(SEEN_KEY) || 0, news = (F.news || []).slice(0, 8);
+  const seen = +localStorage.getItem(SEEN_KEY) || 0, news = newsNow(F).slice(0, 8);
   const daysLeft = 6 - ((parse(td).getDay() + 6) % 7);
   b.innerHTML = `
     <header class="shop-head"><h1>amis</h1><button class="pill solid" id="frInvite">${ico('Plus')}inviter</button></header>

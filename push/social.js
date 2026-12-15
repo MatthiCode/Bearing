@@ -34,6 +34,8 @@ async function netOf(req) {
   return sha(ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
 }
 const MAX_BACKUP = 1800000;
+const NEWS_MS = 864e5;                                     // une nouvelle disparaît au bout de 24 h
+const freshNews = u => (u.news || []).filter(n => Date.now() - (n.at || 0) < NEWS_MS);
 
 // Dates « locales » : on reprend la même astuce que les rappels (date dont les champs UTC sont l'heure de l'abonné).
 const pad = n => String(n).padStart(2, '0');
@@ -133,7 +135,7 @@ export class Social {
     for (const [k, s] of all) if (s && s.uid === u.id) await this.st.delete(k);
     u.sess = [];
   }
-  async news(u, item) { u.news = [{ ...item, at: Date.now() }, ...(u.news || [])].slice(0, 30); }
+  async news(u, item) { u.news = [{ ...item, at: Date.now() }, ...freshNews(u)].slice(0, 30); }
   // Le duo de u et t, vu par u : quêtes avec leur avancement. Marque les quêtes atteintes comme réussies (et prévient t),
   // retire celles qui ont expiré sans être finies et celles qui sont réussies et récupérées par les deux (ou trop vieilles).
   async duo(u, t, day = localDay(u.tz)) {
@@ -283,6 +285,7 @@ export class Social {
       const v = id => all.get(id);
       const friends = await Promise.all((u.friends || []).map(v).filter(Boolean).map(async f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day,
         duo: (u.duo || []).includes(f.id) ? await this.duo(u, f, day) : { wins: 0, q: [] } })));
+      if ((u.news || []).length !== freshNews(u).length) { u.news = freshNews(u); await this.save(u); }   // ménage des nouvelles de plus de 24 h
       const newsIds = [...new Set([...(u.news || []), ...(u.sug || [])].map(n => n.from))].filter(id => !all.has(id));
       (await Promise.all(newsIds.map(id => this.user(id)))).filter(Boolean).forEach(x => all.set(x.id, x));
       return J({
