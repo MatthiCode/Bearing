@@ -8,6 +8,9 @@ import { Social } from './social.js';
 
 const R = globalThis.BearingReminders;
 const SUBJECT = 'https://matthicode.github.io/bearing/';
+// Annonce d'une nouveauté : envoyée une seule fois à chaque appareil abonné (rappels activés), entre 10 h et 20 h chez lui,
+// jusqu'à la date until. L'app offre le coffre annoncé à sa prochaine ouverture (ANNOUNCE dans app.js, même id).
+const NEWS = { id: 'coffres-2026-12', until: '2027-01-15', title: 'nouveau : les coffres s’ouvrent en grand', body: 'un coffre t’est offert pour fêter ça. viens l’ouvrir !' };
 const MAX_SUBS = 5000, MAX_DEVICES = 10, STALE_MS = 60 * 864e5;   // abonnements muets depuis 60 jours : oubliés
 // Seuls les vrais services de push sont acceptés comme adresse d'envoi.
 const PUSH_HOSTS = [/^web\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^android\.googleapis\.com$/];
@@ -173,6 +176,11 @@ export class Hub {
         if (Date.now() - (rec.at || 0) > STALE_MS) { await this.st.delete(id); if (rec.uid) await this.linkSub(rec.uid, id, false); continue; }
         if (!rec.meta?.enabled) continue;
         const now = localNow(rec.tz), day = R.ymd(now);
+        if (rec.news !== NEWS.id && day <= NEWS.until && now.getUTCHours() >= 10 && now.getUTCHours() < 20) {
+          rec.news = NEWS.id; await this.st.put(id, rec);
+          await this.send(id, rec, { title: NEWS.title, body: NEWS.body, tag: 'bearing-news' });
+          continue;
+        }
         const timed = timedDue(rec, now);                   // tâches à heure fixe
         if (timed.length) {
           rec.sentT = Object.fromEntries(Object.entries(rec.sentT || {}).filter(([k]) => k.slice(0, 10) >= R.addDays(day, -1)));

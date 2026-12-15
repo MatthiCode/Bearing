@@ -27,6 +27,9 @@ const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOS
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
+// Annonce d'une nouveauté (la même que la notification envoyée par le serveur, push/worker.js) : un coffre offert,
+// une seule fois, à la prochaine ouverture de l'app, jusqu'à la date until. Une nouvelle installation ne le reçoit pas.
+const ANNOUNCE = { id: 'coffres-2026-12', until: '2027-01-15', msg: 'nouveau : les coffres s’ouvrent en grand · un coffre offert' };
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
 
@@ -238,6 +241,7 @@ const fresh = () => ({
   distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
+  news: ANNOUNCE.id,                                // dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '' },
 });
@@ -340,6 +344,7 @@ function sanitize(o) {
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
   s.recapSeen = isDate(o.recapSeen) ? o.recapSeen : '';
+  s.news = typeof o.news === 'string' ? o.news.slice(0, 40) : '';
   const bo = o.boost || {};
   s.boost = Number(bo.until) > Date.now() ? { x: clamp(Math.round(Number(bo.x)) || 2, 2, 3), until: Math.min(Number(bo.until), Date.now() + 864e5) } : { x: 1, until: 0 };                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
@@ -3872,6 +3877,20 @@ function useFreezes(show = true) {
   return true;
 }
 
+// Coffre offert avec l'annonce d'une nouveauté : une fois, après le tuto (50 pièces si les coffres sont pleins).
+function newsGift(wait = 1400) {
+  if (S.tuto !== 1 || S.news === ANNOUNCE.id) return;
+  S.news = ANNOUNCE.id;
+  if (today() > ANNOUNCE.until) return save();
+  const ok = giveChest('commun');
+  if (!ok) S.coins += 50;
+  save(); render();
+  whenReady(() => setTimeout(() => {
+    haptic('success'); sfx('harvest');
+    toast(ok ? ANNOUNCE.msg : 'nouveau : les coffres s’ouvrent en grand · +50 pièces offertes', ok ? 'ouvrir' : 'boutique', () => { openShop(); if (ok) setTimeout(openChest, 350); }, 6500);
+  }, wait));
+}
+
 // Pièces du jour : à la première ouverture de chaque journée (ou au passage de minuit, app ouverte).
 // after : un autre message passe d'abord (gel utilisé) → celui des pièces attend son tour.
 function dailyLogin(after = false) {
@@ -5180,7 +5199,9 @@ function hideSplash() {
 function init() {
   readInvite(); authReturn();
   applyTheme();
+  const login = S.lastLogin !== today();
   dailyLogin(useFreezes());
+  newsGift(login ? 4800 : 1400);                      // après le message des pièces du jour
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
