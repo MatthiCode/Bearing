@@ -4729,6 +4729,7 @@ async function cheer() {
 // chez l'ami) et une durée : aujourd'hui seulement, ou chaque jour pendant 3 jours, 1 semaine ou 1 mois.
 const SUG_DAYS = [[1, '1 jour'], [3, '3 jours'], [7, '1 semaine'], [30, '1 mois']];
 const sugDays = n => (SUG_DAYS.find(x => x[0] === n) || SUG_DAYS[0])[1];
+const sugHint = n => n > 1 ? `chaque jour pendant ${sugDays(n)}` : 'aujourd’hui seulement';
 const sugDone = id => !!(FR && (FR.sugTo || []).includes(id));
 function openSuggest() {
   if (!fp || !fp.u) return;
@@ -4738,13 +4739,13 @@ function openSuggest() {
   let days = 1, cat = 'auto';
   $('#acctBody').innerHTML = `
     <form class="ac-handle ac-sug" id="sgForm">
-      ${avHTML(to, 'ac-sug-av')}
-      <h3>une tâche pour ${esc(frName(to))}</h3>
-      <label class="ac-in"><input id="sgIn" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="lire 10 pages"></label>
+      <div class="ac-sug-top">${avHTML(to, 'ac-sug-av')}<p><small>une tâche pour</small><b>${esc(frName(to))}</b></p></div>
+      <label class="ac-in"><input id="sgIn" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="ex. lire 10 pages" aria-label="la tâche à proposer"></label>
       <p class="ac-sug-k">catégorie</p>
       <div class="ac-sug-cat" id="sgCat">${catPicker(cat, true)}</div>
       <p class="ac-sug-k">durée</p>
-      <div class="seg ac-seg" id="sgDays">${SUG_DAYS.map(([n, l]) => `<button type="button" data-days="${n}" class="${n === days ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg ac-seg" id="sgDays">${SUG_DAYS.map(([n, l]) => `<button type="button" data-days="${n}" class="${n === days ? 'on' : ''}" aria-pressed="${n === days}">${l}</button>`).join('')}</div>
+      <small class="ac-sug-hint" id="sgHint">${sugHint(days)}</small>
       <button class="primary" id="sgOk" type="submit" disabled>${ico('ArrowRight')}proposer</button>
       <button class="ghost" type="button" id="sgNo">annuler</button>
     </form>`;
@@ -4752,7 +4753,7 @@ function openSuggest() {
   d.onclick = e => {
     if (e.target.closest('#sgNo')) d.close();
     const f = e.target.closest('[data-days]'), c = e.target.closest('#sgCat [data-cat]');
-    if (f) { days = +f.dataset.days; d.querySelectorAll('#sgDays button').forEach(b => b.classList.toggle('on', b === f)); haptic('tick'); sfx('pick'); }
+    if (f) { days = +f.dataset.days; d.querySelectorAll('#sgDays button').forEach(b => { b.classList.toggle('on', b === f); b.setAttribute('aria-pressed', b === f); }); $('#sgHint').textContent = sugHint(days); haptic('tick'); sfx('pick'); }
     if (c) { cat = c.dataset.cat; d.querySelectorAll('#sgCat [data-cat]').forEach(b => { const on = b === c; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); haptic('tick'); sfx('pick'); }
   };
   d.showModal();
