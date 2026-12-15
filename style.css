@@ -831,6 +831,31 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .pop-body p { margin: 0; color: var(--muted); }
 .pop-body .primary { margin-top: .8rem; width: 100%; }
 
+/* Annonce d'une nouveauté : le coffre offert qui flotte dans ses étincelles, « nouveau », le titre, la liste de ce qui
+   change (chaque ligne arrive l'une après l'autre), le cadeau, puis « ouvrir mon coffre ». */
+.news-pop { width: min(22rem, calc(100% - 2rem)); }
+.nw { gap: .45rem; padding-top: 1.4rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.nw-art { position: relative; width: 6.5rem; height: 6.5rem; display: grid; place-items: center; }
+.nw-art::before { content: ""; position: absolute; inset: -1.2rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 200, 110, .28), transparent); }
+.nw-chest { position: relative; width: 100%; height: 100%; animation: nw-bob 2.6s ease-in-out infinite; }
+.nw-chest svg { width: 100%; height: 100%; }
+@keyframes nw-bob { 50% { transform: translateY(-.35rem) rotate(-3deg); } }
+.nw-art i { position: absolute; left: 50%; top: 50%; width: .7rem; height: .7rem; margin: -.35rem; background: #ffe3a3; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  transform: rotate(var(--a)) translateY(-4.1rem) rotate(calc(var(--a) * -1)); opacity: 0; animation: nw-tw 2.4s var(--t) ease-in-out infinite; }
+@keyframes nw-tw { 0%, 100% { opacity: 0; scale: .3; } 50% { opacity: 1; scale: 1; } }
+.nw-tag { font-size: .7rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; padding: .3rem .7rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.nw h3 { margin: .1rem 0 .2rem; font-size: 1.55rem; line-height: 1.15; }
+.nw-list { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: .55rem; width: 100%; text-align: left; }
+.nw-list li { display: flex; align-items: center; gap: .7rem; font-size: .9rem; line-height: 1.35; color: var(--soft); animation: nw-in .5s calc(.25s + var(--i) * .1s) cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes nw-in { from { opacity: 0; transform: translateY(.8rem); } }
+.nw-list li i { flex: none; width: 2.1rem; height: 2.1rem; border-radius: .7rem; display: grid; place-items: center; background: var(--surface); color: var(--accent); }
+.nw-list li i svg { width: 1.1rem; height: 1.1rem; }
+.nw-gift { display: flex; align-items: center; gap: .6rem; width: 100%; margin: .5rem 0 0 !important; padding: .7rem .85rem; border-radius: 1rem; text-align: left; font-size: .9rem; color: var(--text) !important;
+  background: linear-gradient(120deg, rgba(255, 196, 90, .16), rgba(255, 196, 90, .04)); border: 1px solid rgba(255, 196, 90, .35); }
+.nw-gift svg { flex: none; width: 1.7rem; height: 1.7rem; color: #ffc25a; }
+.nw-gift b { color: #ffd27a; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .nw-chest, .nw-art i, .nw-list li { animation: none !important; } .nw-art i { opacity: .8; } }
+
 /* ---------- Toast & effets ---------- */
 .toast {
   inset: auto; margin: 0; border: 0; overflow: visible;   /* aussi en popover, au-dessus des fiches */

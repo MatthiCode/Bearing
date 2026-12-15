@@ -28,8 +28,17 @@ const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOS
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
 // Annonce d'une nouveauté (la même que la notification envoyée par le serveur, push/worker.js) : un coffre offert,
-// une seule fois, à la prochaine ouverture de l'app, jusqu'à la date until. Une nouvelle installation ne le reçoit pas.
-const ANNOUNCE = { id: 'coffres-2026-12', until: '2027-01-15', msg: 'nouveau : les coffres s’ouvrent en grand · un coffre offert' };
+// une seule fois, à la prochaine ouverture de l'app, jusqu'à la date until, dans une fenêtre qui décrit la nouveauté.
+// Une nouvelle installation ne le reçoit pas.
+const ANNOUNCE = {
+  id: 'coffres-2026-12', until: '2027-01-15', title: 'les coffres s’ouvrent en grand',
+  points: [
+    ['Color', 'un écran plein à la couleur de la rareté : bleu, violet ou orange'],
+    ['Sparkles', '4 touchers pour ouvrir : à chacun, ton coffre peut monter en épique, voire en légendaire'],
+    ['Star', 'il saute, s’ouvre dans une lumière dorée, puis file vers le bas'],
+    ['ArrowUp', 'tes récompenses montent une à une, en grand, dans une vague de bulles'],
+  ],
+};
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
 const streakBonus = n => Math.min(5 * n, 50);
 
@@ -241,7 +250,7 @@ const fresh = () => ({
   distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
-  news: ANNOUNCE.id,                                // dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
+  news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
   settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '' },
 });
@@ -345,6 +354,7 @@ function sanitize(o) {
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
   s.recapSeen = isDate(o.recapSeen) ? o.recapSeen : '';
   s.news = typeof o.news === 'string' ? o.news.slice(0, 40) : '';
+  s.newsPop = typeof o.newsPop === 'string' ? o.newsPop.slice(0, 40) : '';
   const bo = o.boost || {};
   s.boost = Number(bo.until) > Date.now() ? { x: clamp(Math.round(Number(bo.x)) || 2, 2, 3), until: Math.min(Number(bo.until), Date.now() + 864e5) } : { x: 1, until: 0 };                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
@@ -3791,6 +3801,7 @@ function bindCoach() {
 
 // À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
 function askOnOpen() {
+  if (newsWant) return;                                  // l'annonce d'une nouveauté passe d'abord
   if (recapDue()) return openRecap();                   // dimanche midi : le récap passe avant les invitations
   if (!installed()) askInstall(); else askNotif();
 }
@@ -3877,18 +3888,53 @@ function useFreezes(show = true) {
   return true;
 }
 
-// Coffre offert avec l'annonce d'une nouveauté : une fois, après le tuto (50 pièces si les coffres sont pleins).
-function newsGift(wait = 1400) {
-  if (S.tuto !== 1 || S.news === ANNOUNCE.id) return;
-  S.news = ANNOUNCE.id;
-  if (today() > ANNOUNCE.until) return save();
-  const ok = giveChest('commun');
-  if (!ok) S.coins += 50;
+// Annonce d'une nouveauté : une fenêtre qui la décrit, avec un coffre offert, une fois, après le tuto
+// (50 pièces si les coffres sont pleins). Elle attend qu'aucune autre fenêtre ne soit ouverte ; les invitations
+// (installer l'app, rappels) passent après elle.
+let newsWant = false;
+function newsGift(wait = 900) {
+  if (S.tuto !== 1 || (S.news === ANNOUNCE.id && S.newsPop === ANNOUNCE.id)) return;
+  if (today() > ANNOUNCE.until) { S.news = S.newsPop = ANNOUNCE.id; return save(); }
+  let ok = true;                                     // le coffre n'est donné qu'une fois, même si la fenêtre n'avait pas été vue
+  if (S.news !== ANNOUNCE.id) { S.news = ANNOUNCE.id; ok = giveChest('commun'); if (!ok) S.coins += 50; }
+  S.newsPop = ANNOUNCE.id;
   save(); render();
-  whenReady(() => setTimeout(() => {
-    haptic('success'); sfx('harvest');
-    toast(ok ? ANNOUNCE.msg : 'nouveau : les coffres s’ouvrent en grand · +50 pièces offertes', ok ? 'ouvrir' : 'boutique', () => { openShop(); if (ok) setTimeout(openChest, 350); }, 6500);
-  }, wait));
+  newsWant = true;
+  const tryShow = () => {
+    const d = document.querySelector('dialog[open]');
+    if (d) return d.addEventListener('close', () => setTimeout(tryShow, 700), { once: true });
+    openNews(ok);
+  };
+  whenReady(() => setTimeout(tryShow, calm.matches ? 0 : wait));
+}
+function openNews(gift) {
+  const sparks = Array.from({ length: 6 }, (_, i) => `<i style="--a:${i * 60 + 20}deg;--t:${(i * .45).toFixed(2)}s"></i>`).join('');
+  $('#newsBody').innerHTML = `
+    <div class="nw-art">${sparks}<span class="nw-chest">${SHOP_ART.chest('commun')}</span></div>
+    <span class="nw-tag">nouveau</span>
+    <h3>${ANNOUNCE.title}</h3>
+    <ul class="nw-list">${ANNOUNCE.points.map(([ic, t], i) => `<li style="--i:${i}"><i>${ico(ic)}</i><span>${t}</span></li>`).join('')}</ul>
+    <p class="nw-gift">${ico(gift ? 'ChestRare' : 'Coin')}<span>${gift ? 'pour fêter ça, <b>un coffre t’est offert</b>' : 'pour fêter ça, <b>50 pièces t’ont été offertes</b> (tes coffres sont pleins)'}</span></p>
+    <button class="primary" id="newsGo">${gift && S.chests.length ? 'ouvrir mon coffre' : 'super !'}</button>
+    ${gift && S.chests.length ? '<button class="ghost" id="newsLater">plus tard</button>' : ''}`;
+  $('#dlgNews').showModal();
+  haptic('success'); sfx('up', false);
+}
+function bindNews() {
+  const dlg = $('#dlgNews');
+  wireDialog(dlg);
+  dlg.addEventListener('click', e => {
+    if (e.target.closest('#newsLater')) return dlg.close();
+    if (!e.target.closest('#newsGo')) return;
+    const gift = !!$('#newsLater');
+    dlg.close();
+    if (gift && S.chests.length) { openShop(); setTimeout(openChest, calm.matches ? 0 : 350); }
+  });
+  dlg.addEventListener('close', () => {
+    if (!newsWant) return;
+    newsWant = false;
+    if (!$('#dlgChest').open) setTimeout(() => { if (!document.querySelector('dialog[open]')) askOnOpen(); }, 900);
+  });
 }
 
 // Pièces du jour : à la première ouverture de chaque journée (ou au passage de minuit, app ouverte).
@@ -5201,7 +5247,7 @@ function init() {
   applyTheme();
   const login = S.lastLogin !== today();
   dailyLogin(useFreezes());
-  newsGift(login ? 4800 : 1400);                      // après le message des pièces du jour
+  newsGift(login ? 1800 : 900);                       // juste après le message des pièces du jour
   // Les navigateurs n'autorisent le son qu'après un premier toucher : on réveille l'audio à ce moment-là.
   const wake = () => { if (self.BearingSfx && S.settings.sound) BearingSfx.unlock(); };
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
@@ -5209,7 +5255,7 @@ function init() {
   ['#dlgProfile', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
-  bindStreakUp(); bindChest(); bindQuiz(); bindDay(); bindXp(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
+  bindStreakUp(); bindChest(); bindNews(); bindQuiz(); bindDay(); bindXp(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); if (taskHist) { taskHist = false; taskPop = true; history.back(); } });
   $('#askBody').addEventListener('click', async e => {
