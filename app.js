@@ -3031,13 +3031,23 @@ function rwInfo(l) {
   return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
 
-// Le coffre de l'écran d'ouverture, tiré de l'icône de sa rareté : la caisse, le couvercle (à part, pour qu'il se
-// soulève), la serrure plus claire, une lueur entre les deux qui jaillit à l'ouverture, et un reflet en haut.
+// Mélange de deux couleurs hexadécimales (t = 0 : a, t = 1 : b).
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const CHEST_DEPTH = 16, CHEST_STEP = .19;           // tranches de l'extrusion, écart entre deux (rem)
+// Le coffre de l'écran d'ouverture, en 3D, tiré de l'icône de sa rareté : la face avant (la caisse, le couvercle à part
+// pour qu'il se soulève, la serrure plus claire, une lueur entre les deux qui jaillit à l'ouverture, un reflet en haut),
+// puis l'épaisseur : la même silhouette répétée en tranches de plus en plus sombres vers l'arrière.
 function chestSvg(rar) {
   const raw = self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun], tf = (raw.match(/transform="([^"]+)"/) || [])[1] || '';
   const ds = [...raw.matchAll(/ d="([^"]+)"/g)].map(m => m[1]), [body, lid] = ds[0].split(/Z(?=M)/i);
   const c = CHEST_COL[rar] || CHEST_COL.commun, g = `<g transform="${tf}">`;
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>
+  const side = (i, n) => mixHex(mixHex(c[1], c[2], .55), mixHex(c[2], '#000000', .45), i / n);   // plus sombre vers l'arrière
+  const slices = Array.from({ length: CHEST_DEPTH }, (_, j) => {
+    const i = CHEST_DEPTH - j, col = side(i, CHEST_DEPTH);
+    return `<svg class="chl" viewBox="0 0 24 24" style="--z:${(-i * CHEST_STEP).toFixed(2)}rem" aria-hidden="true">
+      ${g}<path d="${body}Z" fill="${col}"/>${i <= 4 ? `<path d="${ds[1] || ''}" fill="${mixHex(c[0], c[2], .35 + i * .08)}"/>` : ''}</g><g class="chs-lid">${g}<path d="${lid}" fill="${col}"/></g></g></svg>`;
+  }).join('');
+  return `<div class="ch-rot">${slices}<svg class="chl" viewBox="0 0 24 24" style="--z:0rem" aria-hidden="true"><defs>
       <linearGradient id="chsF" x1="0" y1="0" x2="0" y2="1">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient>
       <linearGradient id="chsL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>
       <radialGradient id="chsG"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffd36a" stop-opacity="0"/></radialGradient>
@@ -3047,7 +3057,7 @@ function chestSvg(rar) {
     ${g}<path d="${ds[1] || ''}" fill="url(#chsL)"/></g>
     <ellipse class="chs-in" cx="12" cy="8.7" rx="10" ry="3" fill="url(#chsG)"/>
     <g class="chs-lid">${g}<path d="${lid}" fill="url(#chsF)"/></g><rect x="0" y="0" width="24" height="3.2" fill="#fff" opacity=".22" clip-path="url(#chsD)"/></g>
-  </svg>`;
+  </svg></div>`;
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 // Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
@@ -3998,7 +4008,10 @@ const SHOP_ART = (() => {
     const aura = r === 'epique' ? `<circle cx="32" cy="31" r="30" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="31" r="28" fill="url(#${k}a)"/>` : '';
     const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#b57bff" stop-opacity=".6"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>`
       : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#cfe6ff" stop-opacity=".3"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient>` : '';
-    return svg(`${aura}${shadow(22)}
+    // Épaisseur : la même silhouette répétée derrière, décalée vers la droite et le haut, de plus en plus sombre.
+    const depth = Array.from({ length: 8 }, (_, j) => { const i = 8 - j;
+      return `<g transform="translate(${(6 + i * .42).toFixed(2)} ${(4 - i * .3).toFixed(2)}) scale(2.1667)"><g fill="${mixHex(mixHex(c[1], c[2], .55), mixHex(c[2], '#000000', .45), i / 8)}">${art}</g></g>`; }).join('');
+    return svg(`${aura}${shadow(22)}${depth}
       <g transform="translate(6 4) scale(2.1667)"><g fill="url(#${k}f)">${art}</g></g>
       <clipPath id="${k}c"><g transform="translate(6 4) scale(2.1667)">${art}</g></clipPath>
       <rect x="0" y="0" width="64" height="24" fill="#fff" opacity=".18" clip-path="url(#${k}c)"/>

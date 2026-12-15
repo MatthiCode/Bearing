@@ -1180,8 +1180,16 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-bob { position: relative; z-index: 1; animation: ch-bob 2.6s ease-in-out infinite; }
 @keyframes ch-bob { 50% { transform: translateY(-.45rem); } }
 .ch.squash .ch-bob, .ch.squash .ch-shadow { animation-play-state: paused; }
-.chest { position: relative; width: var(--w); aspect-ratio: 24 / 23; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
+.chest { position: relative; width: var(--w); aspect-ratio: 24 / 23; perspective: 38rem; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
 .chest svg { display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
+/* Coffre en 3D : le dessin SVG extrudé, en tranches empilées en profondeur (la face avant en dégradé, les tranches de
+   plus en plus sombres vers l'arrière), qui pivote doucement pour montrer son épaisseur. */
+.ch-rot { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-14deg) rotateY(-22deg); animation: ch-turn 6s ease-in-out infinite; }
+@keyframes ch-turn { 0%, 100% { transform: rotateX(-14deg) rotateY(-24deg); } 50% { transform: rotateX(-10deg) rotateY(24deg); } }
+.chl { position: absolute; inset: 0; transform: translateZ(var(--z)); backface-visibility: visible; }
+.ch.hit .ch-rot { animation-duration: 3s; }
+.ch.open .ch-rot { animation: ch-turn-open 1s cubic-bezier(.2, 1.2, .4, 1) forwards; }
+@keyframes ch-turn-open { to { transform: rotateX(-18deg) rotateY(-14deg); } }
 .chs-lid { transform-box: view-box; transform-origin: 50% 36%; transition: transform .55s cubic-bezier(.25, 1.7, .45, 1); }
 .ch { --k: 0; }
 .chs-in { opacity: calc(var(--k) * .8); transition: opacity .25s; }
@@ -1296,7 +1304,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .rw-later { justify-self: center; text-align: center; padding: .7rem 1rem; border: 0; background: none; color: rgba(255, 255, 255, .85); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.hit .chs-lid, .ch.drop .ch-bob, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch-rot, .ch.hit .chest, .ch.hit .chs-lid, .ch.drop .ch-bob, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
   .rw-wipe i, .rw-bg, .rw-bubs, .rw-in, .rw-btns { animation-duration: .01s !important; animation-delay: 0s !important; }
   .chs-lid, .ch-dark, .ch-glow, .ch-rays, .ch-beam { transition: none; }
 }
@@ -2028,8 +2036,6 @@ dialog.rank-full::backdrop { background: #000; }
 .tw.go .tw-ok { opacity: 1; pointer-events: auto; animation: sf-rise .6s cubic-bezier(.2, 1.4, .4, 1) .9s both; }
 
 /* ---- Coffres et rangs : un peu plus de rebond, des confettis ---- */
-.ch.open .chest { animation: ch-jelly .8s cubic-bezier(.2, 1.4, .4, 1); }
-@keyframes ch-jelly { 0% { transform: translateY(.4rem) scale(1.2, .82); } 30% { transform: translateY(-.8rem) scale(.86, 1.16); } 55% { transform: scale(1.07, .94); } 75% { transform: scale(.98, 1.03); } 100% { transform: none; } }
 .ru.done .ru-new .rb { animation: jelly .8s ease-out; }
 .ru.done .sf-confetti i { animation: sf-confetti var(--du) cubic-bezier(.25, .6, .5, 1) var(--t) both; }
 .ru.skip .sf-confetti { display: none; }
