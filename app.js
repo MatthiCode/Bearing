@@ -24,6 +24,7 @@ const CHEST = {
 // il a une chance de monter d'un cran (rare → épique → légendaire).
 const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
 const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
+const REROLL_PRICE = 40, REROLL_MAX = 5;                   // relances de la quête à deux proposée dans la journée
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
 const PROMO = 'freebearing';
@@ -250,6 +251,7 @@ const fresh = () => ({
   distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
   twins: {},                                        // flammes jumelles déjà annoncées : id de l'ami → 1
   questPop: '',                                     // jour de la dernière quête à deux proposée (une par jour)
+  rerolls: 0,                                       // relances de quête achetées en boutique (au plus REROLL_MAX)
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
@@ -353,6 +355,7 @@ function sanitize(o) {
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
   s.questPop = isDate(o.questPop) ? o.questPop : '';
+  s.rerolls = clamp(Math.round(Number(o.rerolls) || 0), 0, REROLL_MAX);
   if (o.twins && typeof o.twins === 'object') Object.keys(o.twins).slice(0, 200).forEach(k => { if (/^[\w-]{1,32}$/.test(k)) s.twins[k] = 1; });
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
@@ -4103,7 +4106,20 @@ const SHOP_ART = (() => {
       <circle cx="19" cy="15" r="2.2" fill="#fff" opacity=".5"/>`,
       `<linearGradient id="${k}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>`);
   };
-  return { boost, chest, freeze, theme };
+  // Relance de quête : un dé rose-violet penché, cinq points, une flèche qui tourne autour et deux étoiles.
+  const reroll = svg(`${shadow(18)}
+    <circle cx="32" cy="31" r="27" fill="url(#rrA)"/>
+    <g transform="rotate(-14 32 31)">
+      <rect x="15" y="17" width="34" height="34" rx="9" fill="#7a3fb8"/>
+      <rect x="15" y="14" width="34" height="34" rx="9" fill="url(#rrL)"/>
+      <rect x="18" y="16" width="28" height="9" rx="4.5" fill="#fff" opacity=".22"/>
+      ${[[23, 22], [41, 22], [32, 31], [23, 40], [41, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff"/>`).join('')}
+    </g>
+    <path d="M54 22a24 24 0 0 0-9-11" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".85"/>
+    <path d="M47 7.5l-2.6 4.6 5.2.8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+    ${star(10, 14, 3)}${star(55, 44, 2.2, .8)}`,
+    `${lin('rrL', ['#ff9ad1', '#c86bff', '#8a4cf0'], .4, 1)}<radialGradient id="rrA"><stop offset=".3" stop-color="#d27bff" stop-opacity=".35"/><stop offset="1" stop-color="#d27bff" stop-opacity="0"/></radialGradient>`);
+  return { boost, chest, freeze, theme, reroll };
 })();
 function renderShop() {
   const fz = S.freezes, full = fz >= FREEZE_MAX, chFull = S.chests.length >= CHEST_MAX, boosting = boostX() > 1;
@@ -4132,6 +4148,10 @@ function renderShop() {
     ${card({ buy: 'freeze', art: SHOP_ART.freeze, name: 'gel de série', meta: S.premium ? '' : `${fz}/${FREEZE_MAX}`, off: S.premium || full,
       right: S.premium ? '<span class="sh-price free">∞</span>' : full ? '<span class="sh-price max">max</span>' : price(FREEZE_PRICE) })}
 
+    <h2 class="sh-sec">quêtes à deux</h2>
+    ${card({ buy: 'reroll', art: SHOP_ART.reroll, name: 'relance de quête', meta: S.premium ? 'change la quête du jour' : `${S.rerolls}/${REROLL_MAX} · change la quête du jour`, off: S.premium || S.rerolls >= REROLL_MAX,
+      right: S.premium ? '<span class="sh-price free">∞</span>' : S.rerolls >= REROLL_MAX ? '<span class="sh-price max">max</span>' : price(REROLL_PRICE) })}
+
     <h2 class="sh-sec">couleurs</h2>
     <div class="sh-themes">
       ${THEMES.filter(t => t.id).map(t => {
@@ -4147,6 +4167,10 @@ function renderShop() {
       : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
   renderChest();
 }
+function buyReroll(then) {
+  if (S.premium || S.rerolls >= REROLL_MAX) return;
+  confirmBuy('une relance de quête', REROLL_PRICE, SHOP_ART.reroll, () => { S.rerolls++; toast(`relance prête · ${S.rerolls}/${REROLL_MAX}`); if (then) then(); });
+}
 function bindShop() {
   const body = $('#shopBody');
   body.addEventListener('click', e => {
@@ -4154,6 +4178,8 @@ function bindShop() {
     if (e.target.closest('[data-buy="freeze"]')) {
       if (S.freezes >= FREEZE_MAX) return;
       confirmBuy('un gel de série', FREEZE_PRICE, SHOP_ART.freeze, () => { S.freezes++; if (!useFreezes()) toast(`gel prêt · ${S.freezes}/${FREEZE_MAX}`); });   // gel utilisé tout de suite : son propre message
+    } else if (e.target.closest('[data-buy="reroll"]')) {
+      buyReroll();
     } else if (e.target.closest('[data-buy="boost"]')) {
       confirmBuy("un boost d'xp ×2", BOOST_PRICE, SHOP_ART.boost, () => { addBoost(BOOST_MIN); toast(`boost ×2 actif · encore ${fmtLeft(S.boost.until - Date.now())}`); });
     } else if (e.target.closest('[data-buy^="chest-"]')) {
