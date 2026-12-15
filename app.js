@@ -258,6 +258,9 @@ const linkHost = l => { try { return new URL(l).hostname.replace(/^www\./, ''); 
 
 // Quantité d'une tâche : n doses (2 à 99) et le nom d'une dose (« 100 ml », « verre »…), facultatif.
 const QTY_MAX = 99;
+// Bio du profil : 50 caractères au plus, sur une ligne, sans caractères invisibles.
+const BIO_MAX = 50;
+const cleanBio = v => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()].slice(0, BIO_MAX).join('').trim() : '';
 function cleanQty(q) {
   if (!q || typeof q !== 'object') return null;
   const n = Math.floor(Number(q.n));
@@ -298,7 +301,7 @@ function sanitize(o) {
   const s = fresh();
   if (!o || typeof o !== 'object') return s;
   const p = o.profile || {};
-  s.profile = { name: str(p.name, 24), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
+  s.profile = { name: str(p.name, 24), bio: cleanBio(p.bio), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(cleanTask).filter(Boolean);
   s.rewards = (Array.isArray(o.rewards) ? o.rewards : []).filter(r => r && typeof r.key === 'string' && Number.isFinite(r.amount) && isDate(r.date))
     .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)), got: Math.max(0, Math.round(Number(r.got) || 0)) }));
@@ -571,6 +574,7 @@ function paintBanner(el, image, color) {
 function renderProfile() {
   const p = S.profile, i = rankIndex(S.xp), cur = RANKS[i], next = RANKS[i + 1];
   $('#name').textContent = p.name || 'Voyageur';
+  $('#pBio').textContent = p.bio || ''; $('#pBio').hidden = !p.bio;
   $('#avatar').style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
   $('#avatarInitial').textContent = p.avatar ? '' : (p.name || 'V').trim().charAt(0).toUpperCase();
   paintBanner($('#banner'), p.banner, p.bannerColor);
@@ -2005,6 +2009,7 @@ function paintPick() {
   $('#avatarBadge').innerHTML = ico('Camera');
   $('#fNameN').textContent = `${$('#fName').value.length}/24`;
   $('#fGoalN').textContent = `${goal.length}/120`;
+  $('#fBioN').textContent = `${$('#fBio').value.length}/${BIO_MAX}`;
 }
 function bannerMenu(open) {
   const m = $('#bannerMenu');
@@ -2019,7 +2024,7 @@ function openProfile(first = false, focus = null) {
   bannerMenu(false);
   $('#profileSub').textContent = 'un pseudo, une photo, un cap.';
   $('#saveProfile').textContent = first ? 'commencer' : 'enregistrer';
-  $('#fName').value = S.profile.name === 'Voyageur' ? '' : S.profile.name; $('#fGoal').value = S.profile.goal;
+  $('#fName').value = S.profile.name === 'Voyageur' ? '' : S.profile.name; $('#fGoal').value = S.profile.goal; $('#fBio').value = S.profile.bio || '';
   paintPick();
   $('#dlgProfile').showModal();
   if (focus) setTimeout(() => $(focus).focus(), 60);
@@ -2195,8 +2200,9 @@ function bindProfile() {
   $('#bannerColors').addEventListener('input', e => { if (e.target.id === 'bannerPick') setColor(e.target.value); });
   $('#fName').addEventListener('input', paintPick);
   $('#fGoal').addEventListener('input', paintPick);
+  $('#fBio').addEventListener('input', paintPick);
   $('#profileForm').addEventListener('submit', () => {
-    S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner, bannerColor: pd.bannerColor };
+    S.profile = { name: $('#fName').value.trim().slice(0, 24) || 'Voyageur', bio: cleanBio($('#fBio').value), goal: $('#fGoal').value.trim().slice(0, 120), avatar: pd.avatar, banner: pd.banner, bannerColor: pd.bannerColor };
     save(); render(); achv();
   });
   $('#dlgProfile').addEventListener('close', () => {
@@ -4250,7 +4256,7 @@ async function buildPub() {
   const xpDays = {};
   Object.keys(S.xpLog).sort().slice(-21).forEach(d => { xpDays[d] = S.xpLog[d]; });
   return {
-    name: S.profile.name, avatar: await avatarSmall(), banner: await bannerSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
+    name: S.profile.name, bio: S.profile.bio || '', avatar: await avatarSmall(), banner: await bannerSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
     streak: currentStreak(), best: bestStreak(), dist: DIST.reduce((a, d) => a + distLv(d), 0),
     days: Object.keys(S.log).filter(d => S.log[d] > 0).sort().slice(-400), xpDays,
   };
@@ -4545,6 +4551,7 @@ function renderFriend() {
       ${avHTML(u, 'fp-av')}
       <h1 class="fp-name">${esc(frName(u))}</h1>
       <small class="fp-handle">@${esc(u.handle)}</small>
+      ${u.bio ? `<p class="fp-bio">${esc(u.bio)}</p>` : ''}
       ${rankBadge(Math.min(u.rank || 0, RANKS.length - 1), 'fp-rank')}
     </div>
     ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''}" aria-label="Série à deux">${ico('Flame')}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}

@@ -301,6 +301,7 @@ small { color: var(--muted); }
 .p-banner { aspect-ratio: 3 / 1; border-radius: 1.3rem; background: linear-gradient(135deg, #1d1d1d, #0a0a0a) center / cover; }
 .p-id { display: flex; padding: 0 1rem; margin-top: -2.4rem; position: relative; }
 .p-who { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .55rem; padding: 0 .3rem 0 1rem; }
+.p-bio { margin: .35rem 1.3rem 0; color: var(--soft); font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
 .avatar {
   width: 4.8rem; height: 4.8rem; border-radius: 50%; flex: none; border: 3px solid var(--bg); background: var(--surface-2) center / cover;
   display: grid; place-items: center; font-size: 1.6rem; color: var(--muted);
@@ -2201,6 +2202,7 @@ dialog.rank-full::backdrop { background: #000; }
 @keyframes fp-skel { 50% { opacity: .5; } }
 .fp-name { margin: .7rem 0 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; }
 .fp-handle { color: var(--muted); font-size: .95rem; }
+.fp-bio { margin: .55rem auto 0; max-width: 20rem; text-align: center; color: var(--soft); font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
 .fp-rank { --sz: 3.2rem; margin-top: .6rem; animation: fp-pop .6s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
 .fp-flame { display: flex; align-items: center; justify-content: center; gap: .55rem; padding: 1rem; border-radius: 1.4rem; background: var(--surface); border: 2px solid var(--line); border-bottom-width: 4px; color: var(--muted); }
 .fp-flame svg { width: 2rem; height: 2rem; transform-origin: 50% 90%; }

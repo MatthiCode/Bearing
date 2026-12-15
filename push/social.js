@@ -24,6 +24,7 @@ const SUG_CATS = ['sport', 'sante', 'etudes', 'travail', 'maison', 'social', 'fi
 const sugTo = (u, day) => u.sugs && u.sugs.d === day && Array.isArray(u.sugs.to) ? u.sugs.to : [];
 const sugOut = x => ({ id: x.id, title: x.title, cat: x.cat || '', days: x.days || (x.freq === 'daily' ? 30 : 1), at: x.at });
 // Titre proposé : texte simple, sans caractères de contrôle ni d'inversion de sens, espaces resserrés, 60 caractères.
+const cleanBio = v => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 50).join('').trim() : '';   // bio du profil, 50 caractères
 const cleanTitle = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
 // Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
 async function netOf(req) {
@@ -50,7 +51,7 @@ export function cleanPub(p = {}) {
   const xpDays = {};
   Object.entries(p.xpDays && typeof p.xpDays === 'object' ? p.xpDays : {}).filter(([d]) => isDate(d)).sort().slice(-21).forEach(([d, v]) => { xpDays[d] = int(v, 1e6); });
   return {
-    name: str(p.name, 24), avatar, banner, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
+    name: str(p.name, 24), bio: cleanBio(p.bio), avatar, banner, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
     rank: int(p.rank, 50), xp: int(p.xp), streak: int(p.streak, 1e5), best: int(p.best, 1e5), dist: int(p.dist, 1e4),
     days, xpDays,
   };
@@ -152,7 +153,7 @@ export class Social {
       const id = await this.st.get('h:' + decodeURIComponent(path.slice(3)).toLowerCase()), u = await this.user(id);
       if (!u) return J({ error: 'introuvable' }, 404);
       const me = await this.session(req);
-      const out = { ...view(u), banner: u.pub?.banner || '' };     // la bannière n'est envoyée que sur le profil
+      const out = { ...view(u), banner: u.pub?.banner || '', bio: u.pub?.bio || '' };     // bannière et bio : seulement sur le profil
       if (me && me.id !== u.id) {
         out.rel = (me.friends || []).includes(u.id) ? 'friend' : (me.reqOut || []).includes(u.id) ? 'sent' : (me.reqIn || []).includes(u.id) ? 'asked' : 'none';
         if (out.rel === 'friend') out.fs = friendStreak(me, u, localDay(me.tz));
