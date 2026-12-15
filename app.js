@@ -3033,31 +3033,42 @@ function rwInfo(l) {
 
 // Mélange de deux couleurs hexadécimales (t = 0 : a, t = 1 : b).
 const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
-const CHEST_DEPTH = 16, CHEST_STEP = .19;           // tranches de l'extrusion, écart entre deux (rem)
-// Le coffre de l'écran d'ouverture, en 3D, tiré de l'icône de sa rareté : la face avant (la caisse, le couvercle à part
-// pour qu'il se soulève, la serrure plus claire, une lueur entre les deux qui jaillit à l'ouverture, un reflet en haut),
-// puis l'épaisseur : la même silhouette répétée en tranches de plus en plus sombres vers l'arrière.
+// Le coffre de l'écran d'ouverture : une caisse arrondie vue de face, ses flancs plus clairs de chaque côté pour le
+// volume, une sangle et une plaque de serrure claires (à la couleur de la rareté), et le couvercle à part, qui
+// s'ouvre par le haut et laisse voir l'intérieur lumineux.
+const CHEST_LOOK = {
+  commun: { body: ['#363b4b', '#14171f'], lid: ['#424859', '#1f222c'], side: ['#b3c1e2', '#5e6c91'], strap: ['#ffffff', '#d8dfeb'] },
+  rare: { body: ['#4d3786', '#1f1440'], lid: ['#5a4198', '#2a1b51'], side: ['#cdb7ff', '#7d60cf'], strap: ['#fff6cc', '#f4bd40'] },
+  epique: { body: ['#5e2475', '#280d35'], lid: ['#6d2c88', '#34134a'], side: ['#ffb5e6', '#c35bb0'], strap: ['#fff8dc', '#ffbd38'] },
+};
 function chestSvg(rar) {
-  const raw = self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun], tf = (raw.match(/transform="([^"]+)"/) || [])[1] || '';
-  const ds = [...raw.matchAll(/ d="([^"]+)"/g)].map(m => m[1]), [body, lid] = ds[0].split(/Z(?=M)/i);
-  const c = CHEST_COL[rar] || CHEST_COL.commun, g = `<g transform="${tf}">`;
-  const side = (i, n) => mixHex(mixHex(c[1], c[2], .55), mixHex(c[2], '#000000', .45), i / n);   // plus sombre vers l'arrière
-  const slices = Array.from({ length: CHEST_DEPTH }, (_, j) => {
-    const i = CHEST_DEPTH - j, col = side(i, CHEST_DEPTH);
-    return `<svg class="chl" viewBox="0 0 24 24" style="--z:${(-i * CHEST_STEP).toFixed(2)}rem" aria-hidden="true">
-      ${g}<path d="${body}Z" fill="${col}"/>${i <= 4 ? `<path d="${ds[1] || ''}" fill="${mixHex(c[0], c[2], .35 + i * .08)}"/>` : ''}</g><g class="chs-lid">${g}<path d="${lid}" fill="${col}"/></g></g></svg>`;
-  }).join('');
-  return `<div class="ch-rot">${slices}<svg class="chl" viewBox="0 0 24 24" style="--z:0rem" aria-hidden="true"><defs>
-      <linearGradient id="chsF" x1="0" y1="0" x2="0" y2="1">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient>
-      <linearGradient id="chsL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>
-      <radialGradient id="chsG"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffd36a" stop-opacity="0"/></radialGradient>
-      <clipPath id="chsC">${g}<path d="${body}Z"/></g></clipPath><clipPath id="chsD">${g}<path d="${lid}"/></g></clipPath></defs>
-    ${g}<path d="${body}Z" fill="url(#chsF)"/></g>
-    <rect x="0" y="9" width="24" height="3.4" fill="#fff" opacity=".18" clip-path="url(#chsC)"/>
-    ${g}<path d="${ds[1] || ''}" fill="url(#chsL)"/></g>
-    <ellipse class="chs-in" cx="12" cy="8.7" rx="10" ry="3" fill="url(#chsG)"/>
-    <g class="chs-lid">${g}<path d="${lid}" fill="url(#chsF)"/></g><rect x="0" y="0" width="24" height="3.2" fill="#fff" opacity=".22" clip-path="url(#chsD)"/></g>
-  </svg></div>`;
+  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = 'cz' + rar;
+  const lin = (k, [a, b], x2 = 0) => `<linearGradient id="${id + k}" x1="0" y1="0" x2="${x2}" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  const plate = 'M44 37H76Q80.5 37 79.8 41.5L77.3 57.5Q76.8 61 73.6 62.6L62.4 68.2Q60 69.4 57.6 68.2L46.4 62.6Q43.2 61 42.7 57.5L40.2 41.5Q39.5 37 44 37Z';
+  // Couvercle ouvert : redressé derrière la caisse, on voit son intérieur, éclairé par le bas.
+  const back = `<svg class="chs-back" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('o', c.side, .3)}
+      <linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.lid[1]}"/><stop offset=".7" stop-color="${c.lid[0]}"/><stop offset="1" stop-color="#ffe3a0"/></linearGradient></defs>
+    <path d="M11 41V19Q11 1 31 1H89Q109 1 109 19V41Z" fill="url(#${id}o)"/>
+    <path d="M18 41V21Q18 7 34 7H86Q102 7 102 21V41Z" fill="url(#${id}i)"/>
+    <path d="M26 16Q28 11.5 36 11.5H84Q92 11.5 94 16" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  return `${back}<svg class="chs-base" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('b', c.body)}${lin('s', c.side, .3)}${lin('t', c.strap)}
+      <radialGradient id="${id}g"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient></defs>
+    <rect x="5" y="38" width="110" height="52" rx="13" fill="url(#${id}s)"/>
+    <path d="M17 38H103V80Q103 92 91 92H29Q17 92 17 80Z" fill="url(#${id}b)"/>
+    <path d="M22 56H98" stroke="#fff" stroke-opacity=".05" stroke-width="3" stroke-linecap="round"/>
+    <path d="M11 41Q11 33 19 33H101Q109 33 109 41Z" fill="#0b0d13"/>
+    <ellipse class="chs-in" cx="60" cy="37" rx="46" ry="7" fill="url(#${id}g)"/>
+    <rect x="3" y="39" width="114" height="11.5" rx="5.75" fill="url(#${id}t)"/>
+    <rect x="3" y="46.5" width="114" height="4" rx="2" fill="#000" opacity=".12"/>
+    <path d="${plate}" fill="#000" opacity=".16" transform="translate(0 2.2)"/>
+    <path d="${plate}" fill="url(#${id}t)"/>
+    <circle cx="60" cy="48" r="5.6" fill="${c.body[1]}"/><path d="M57.4 50.5 55.8 61.5H64.2L62.6 50.5Z" fill="${c.body[1]}"/>
+  </svg><svg class="chs-lid" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('l', c.lid)}${lin('m', c.side, .3)}</defs>
+    <path d="M5 42V31Q5 10 27 10H93Q115 10 115 31V42Z" fill="url(#${id}m)"/>
+    <path d="M17 42V28Q17 7.5 37 7.5H83Q103 7.5 103 28V42Z" fill="url(#${id}l)"/>
+    <path d="M25 23Q27 13.5 39 13.5H81Q93 13.5 95 23" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3.2" stroke-linecap="round"/>
+    <rect x="5" y="37.5" width="110" height="4.5" fill="#000" opacity=".2"/>
+  </svg>`;
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 // Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
@@ -3068,6 +3079,7 @@ function openChest() {
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
   body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
+  body.style.removeProperty('--dy');
   const sparks = Array.from({ length: 16 }, (_, i) => {
     const a = i / 16 * Math.PI * 2 + rand(-.2, .2), r = rand(.75, 1.2);
     return `<i class="ch-sp ${i % 3 ? '' : 'dr'}" style="--x:${(Math.cos(a) * 8.5 * r).toFixed(2)}rem;--y:${(Math.sin(a) * 7 * r).toFixed(2)}rem;--s:${rand(.45, 1).toFixed(2)};--du:${rand(1.8, 3.2).toFixed(2)}s;--de:-${rand(0, 3).toFixed(2)}s"></i>`;
@@ -3080,8 +3092,7 @@ function openChest() {
       <i class="ch-shadow"></i>
     </div>
     <p class="ch-hint" id="chHint">touche pour ouvrir !</p>
-    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS)}</div>
-    <i class="ch-dark"></i>`;
+    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS)}</div>`;
   ch = { rar, open: false, taps: 0, rank: rankIndex(S.xp), loot: [], i: 0 };
   body.style.setProperty('--k', 0);
   if (!dlg.open) dlg.showModal();
@@ -3114,12 +3125,12 @@ function upgradeChest() {
   burst($('#chChest'), { color: '#fff', n: 16, dist: 6, stars: .5 });
   haptic('success'); sfx('up', ch.rar === 'epique');
 }
-// Le coffre s'écrase, saute, le couvercle bascule et une lumière dorée jaillit dans une gerbe d'étincelles ;
-// puis il retombe et sort de l'écran par le bas, le fond s'assombrit, et les récompenses montent d'en bas.
+// Le coffre s'écrase, saute, le couvercle s'ouvre par le haut et une lumière dorée jaillit dans une gerbe d'étincelles ;
+// puis il descend en bas de l'écran, et chaque récompense sort du coffre.
 function crackChest() {
   ch.open = true;
-  const body = $('#chestBody'), fast = calm.matches;
-  const at = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, fast ? 0 : ms));
+  const body = $('#chestBody');
+  const at = chAt;
   S.chests.shift();
   S.stats.chestsOpen = (S.stats.chestsOpen || 0) + 1;
   ch.loot = applyLoot(lootOf(ch.rar));
@@ -3131,35 +3142,57 @@ function crackChest() {
     haptic('success'); sfx('chest');
     burst($('#chChest'), { color: '#fff', n: 24, dist: 8, stars: .6 });
   });
-  at(1600, () => { body.classList.add('drop', 'dim'); sfx('jump', false); haptic('light'); });   // il tombe et sort par le bas
-  at(2250, () => showReward(0));
-  achv(4000);
+  at(1150, () => {                                     // le coffre descend en bas, ouvert, prêt à donner ses lots
+    const st = $('#chStage'), r = st.getBoundingClientRect(), b = body.getBoundingClientRect();
+    body.style.setProperty('--dy', (b.height * .72 - (r.top - b.top + r.height / 2)).toFixed(0) + 'px');
+    body.classList.add('low');
+    showReward(0);
+  });
+  achv(5000);
 }
-// Une récompense : des bulles à sa couleur montent du bas en grossissant et recouvrent l'écran, le lot monte avec
-// elles jusqu'au milieu ; d'autres bulles, avec son icône, montent ensuite doucement derrière.
+const chAt = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, calm.matches ? 0 : ms));
+// Une récompense : des bulles à sa couleur montent du bas et recouvrent l'écran, puis le lot sort du coffre (caché
+// derrière sa façade tant qu'il est dedans), monte jusqu'en haut, et son chiffre et sa phrase apparaissent dessous.
+// D'autres bulles, avec son icône, montent ensuite doucement derrière.
 function showReward(i) {
-  const body = $('#chestBody'), l = ch.loot[i], [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
-  ch.i = i;
+  const body = $('#chestBody'), l = ch.loot[i];
+  ch.i = i; ch.ready = false;
   const wipe = Array.from({ length: 10 }, (_, j) => `<i style="--x:${rand(5, 95).toFixed(0)}%;--y:${(100 - j / 9 * 100 + rand(-8, 8)).toFixed(0)}%;--s:${rand(50, 100).toFixed(0)}vmax;--t:${(j * .05 + rand(0, .04)).toFixed(2)}s"></i>`).join('');
   const bubs = Array.from({ length: 11 }, () => `<i class="rw-b" style="--x:${rand(-8, 92).toFixed(0)}%;--s:${rand(3, 8.5).toFixed(1)}rem;--du:${rand(7, 13).toFixed(1)}s;--de:-${rand(0, 12).toFixed(1)}s;--w:${rand(-1.5, 1.5).toFixed(1)}rem">${ico(RW_ICO[l.k])}</i>`).join('');
-  const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`
-    : left ? `<button class="rw-ok" id="chNext">coffre suivant · ${left}</button><button class="rw-later" id="chLater">plus tard</button>`
-    : `<button class="rw-ok" id="chOk">continuer</button>`;
-  body.insertAdjacentHTML('beforeend', `
-    <section class="rw lk-${l.k}${i ? '' : ' first'}" aria-live="polite">
-      <div class="rw-wipe">${wipe}</div><div class="rw-bg"></div><div class="rw-bubs">${bubs}</div>
-      <div class="rw-in"><div class="rw-art">${rwArt(l)}</div><b class="rw-val">${val}</b><p class="rw-txt">${txt}</p></div>
-      <div class="rw-btns">${btns}</div>
-    </section>`);
-  const old = [...body.querySelectorAll('.rw')].slice(0, -1), fast = calm.matches;
-  chT.push(setTimeout(() => old.forEach(x => x.remove()), fast ? 0 : 1300));
-  sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('light');
-  chT.push(setTimeout(() => { if (ch) { sfx('bubbles'); haptic('success'); } }, fast ? 0 : 120));
+  body.querySelectorAll('.rw-fly:not(.gone), .rw-ui:not(.gone)').forEach(x => x.classList.add('gone'));   // le lot d'avant s'envole
+  const olds = [...body.querySelectorAll('.rw-back, .rw-flyw, .rw-ui')];
+  body.insertAdjacentHTML('beforeend', `<div class="rw-back lk-${l.k}"><div class="rw-wipe">${wipe}</div><div class="rw-bg"></div><div class="rw-bubs">${bubs}</div></div>`);
+  chAt(1300, () => olds.forEach(x => x.remove()));
+  sfx('bubbles'); haptic('light');
+  chAt(i ? 380 : 650, () => emerge(l, i));
+}
+function emerge(l, i) {
+  const body = $('#chestBody'), b = body.getBoundingClientRect(), c = $('#chChest').getBoundingClientRect();
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, size = 8 * rem;
+  const cut = c.top - b.top + c.height * .36, y1 = Math.max(size * .6, b.height * .25), y0 = cut + size * .55;
+  body.style.setProperty('--iy', y1.toFixed(0) + 'px');
+  body.insertAdjacentHTML('beforeend', `<div class="rw-flyw" style="clip-path:inset(0 0 ${(b.height - cut).toFixed(0)}px 0)">
+    <div class="rw-fly lk-${l.k}" style="--y0:${y0.toFixed(0)}px;--y1:${y1.toFixed(0)}px"><div class="rw-art">${rwArt(l)}</div></div></div>`);
+  sfx('pop'); haptic('medium');
+  body.classList.remove('give'); void body.offsetWidth; body.classList.add('give');   // le coffre sursaute en le lâchant
+  chAt(620, () => {
+    burst(body.querySelector('.rw-fly:not(.gone) .rw-art'), { color: '#fff', n: 18, dist: 6, stars: .6 });
+    sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('success');
+  });
+  chAt(380, () => {
+    const [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
+    const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`
+      : left ? `<button class="rw-ok" id="chNext">coffre suivant · ${left}</button><button class="rw-later" id="chLater">plus tard</button>`
+      : `<button class="rw-ok" id="chOk">continuer</button>`;
+    body.insertAdjacentHTML('beforeend', `<div class="rw-ui lk-${l.k}" aria-live="polite">
+      <div class="rw-in"><b class="rw-val">${val}</b><p class="rw-txt">${txt}</p></div><div class="rw-btns">${btns}</div></div>`);
+    ch.ready = true;
+  });
 }
 function bindChest() {
   const dlg = $('#dlgChest'), body = $('#chestBody');
   body.addEventListener('click', e => {
-    if (e.target.closest('#rwNext')) { if (ch && ch.i < ch.loot.length - 1) { sfx('next'); showReward(ch.i + 1); } return; }
+    if (e.target.closest('#rwNext')) { if (ch && ch.ready && ch.i < ch.loot.length - 1) { sfx('next'); showReward(ch.i + 1); } return; }
     if (e.target.closest('#chNext')) { sfx('next'); return openChest(); }
     if (e.target.closest('#chOk, #chLater')) return dlg.close();
     if (ch && !ch.open) tapChest();                      // toucher n'importe où ouvre le coffre

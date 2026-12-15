@@ -1180,17 +1180,11 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-bob { position: relative; z-index: 1; animation: ch-bob 2.6s ease-in-out infinite; }
 @keyframes ch-bob { 50% { transform: translateY(-.45rem); } }
 .ch.squash .ch-bob, .ch.squash .ch-shadow { animation-play-state: paused; }
-.chest { position: relative; width: var(--w); aspect-ratio: 24 / 23; perspective: 38rem; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
-.chest svg { display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
-/* Coffre en 3D : le dessin SVG extrudé, en tranches empilées en profondeur (la face avant en dégradé, les tranches de
-   plus en plus sombres vers l'arrière), qui pivote doucement pour montrer son épaisseur. */
-.ch-rot { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-14deg) rotateY(-22deg); animation: ch-turn 6s ease-in-out infinite; }
-@keyframes ch-turn { 0%, 100% { transform: rotateX(-14deg) rotateY(-24deg); } 50% { transform: rotateX(-10deg) rotateY(24deg); } }
-.chl { position: absolute; inset: 0; transform: translateZ(var(--z)); backface-visibility: visible; }
-.ch.hit .ch-rot { animation-duration: 3s; }
-.ch.open .ch-rot { animation: ch-turn-open 1s cubic-bezier(.2, 1.2, .4, 1) forwards; }
-@keyframes ch-turn-open { to { transform: rotateX(-18deg) rotateY(-14deg); } }
-.chs-lid { transform-box: view-box; transform-origin: 50% 36%; transition: transform .55s cubic-bezier(.25, 1.7, .45, 1); }
+.chest { position: relative; width: var(--w); aspect-ratio: 120 / 100; perspective: 28rem; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
+.chest svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
+/* Le couvercle s'ouvre par le haut : il pivote vers l'arrière sur le bord du dessus de la caisse et se soulève */
+.chs-lid { transform-origin: 50% 42%; transition: transform .6s cubic-bezier(.25, 1.6, .45, 1); }
+.chs-back { transform-origin: 50% 41%; transform: scaleY(0); transition: transform .5s .13s cubic-bezier(.25, 1.7, .45, 1); }
 .ch { --k: 0; }
 .chs-in { opacity: calc(var(--k) * .8); transition: opacity .25s; }
 /* Chaque coup : le coffre sursaute (plus fort à chaque fois), le couvercle se soulève et la lumière filtre */
@@ -1202,11 +1196,11 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   100% { transform: none; }
 }
 .ch.hit .chs-lid { animation: chs-lid .38s ease-out; }
-@keyframes chs-lid { 30% { transform: translateY(calc(var(--k) * -1.6px)) scale(1, calc(1 - var(--k) * .1)); } }
+@keyframes chs-lid { 30% { transform: translateY(calc(var(--k) * -6%)) rotateX(calc(var(--k) * 22deg)); } }
 .ch-dots { position: relative; display: flex; justify-content: center; gap: .45rem; margin-top: .8rem; transition: opacity .25s; }
 .ch-dots i { width: .55rem; height: .55rem; border-radius: 50%; background: rgba(255, 255, 255, .35); transition: background .2s, transform .3s cubic-bezier(.2, 1.8, .4, 1); }
 .ch-dots i.on { background: #fff; transform: scale(1.3); }
-.ch-shadow { position: absolute; pointer-events: none; top: calc(50% + var(--w) * .42); width: calc(var(--w) * .85); height: 1.6rem; border-radius: 50%; background: rgba(0, 0, 0, .14); animation: ch-shadow 2.6s ease-in-out infinite; transition: transform .5s, opacity .5s; }
+.ch-shadow { position: absolute; pointer-events: none; top: calc(50% + var(--w) * .34); width: calc(var(--w) * .95); height: 1.6rem; border-radius: 50%; background: rgba(0, 0, 0, .14); animation: ch-shadow 2.6s ease-in-out infinite; transition: transform .5s, opacity .5s; }
 @keyframes ch-shadow { 50% { transform: scale(.9); } }
 .ch-hint { position: relative; margin: .4rem 0 0; font-size: 1.1rem; font-weight: 700; color: #fff; transition: opacity .3s; }
 
@@ -1223,7 +1217,7 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent 100%); mask-image: radial-gradient(closest-side, #000 15%, transparent 100%);
   transition: opacity .5s, transform .9s cubic-bezier(.2, .8, .2, 1); }
 /* Le cône de lumière dorée qui sort du coffre ouvert */
-.ch-beam { width: calc(var(--w) * 1.5); height: 15rem; margin-left: calc(var(--w) * -.75); margin-top: -15.5rem; z-index: 0; opacity: 0; transform-origin: 50% 100%; transform: scaleY(.1);
+.ch-beam { width: calc(var(--w) * 1.5); height: 15rem; margin-left: calc(var(--w) * -.75); margin-top: calc(-15rem - var(--w) * .12); z-index: 0; opacity: 0; transform-origin: 50% 100%; transform: scaleY(.1);
   background: linear-gradient(to top, rgba(255, 236, 160, .95), rgba(255, 236, 160, 0)); clip-path: polygon(32% 100%, 68% 100%, 100% 0, 0 0); filter: blur(5px);
   transition: opacity .35s, transform .6s cubic-bezier(.2, .8, .2, 1); }
 
@@ -1249,7 +1243,8 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   65% { transform: translateY(-1.4rem) scale(1.04, .97); }
   100% { transform: translateY(-1.8rem) scale(1.06); }
 }
-.ch.open .chs-lid { transform: translateY(-2.4px) scale(1.05, .78); }   /* il bascule vers l'arrière : vu de face, il monte et s'aplatit */
+.ch.open .chs-lid { transform: rotateX(90deg); opacity: 0; transition: transform .14s ease-in, opacity 0s .14s; }
+.ch.open .chs-back { transform: none; }
 .ch.open .chs-in { opacity: 1; }
 .ch.open .ch-shadow { transform: scale(.7); opacity: .6; }
 .ch.open .ch-glow { opacity: 1; transform: scale(1.15); }
@@ -1258,55 +1253,67 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes ch-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 .ch.open .ch-sp { animation-duration: calc(var(--du) * .6); }
 .ch.open .ch-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: #fff6d8; pointer-events: none; animation: ch-flash .6s ease-out forwards; }
-/* Puis il prend un petit élan vers le haut, retombe et sort de l'écran par le bas, sa lumière s'éteint et le fond s'assombrit */
-.ch.drop .ch-bob { animation: ch-drop .7s cubic-bezier(.5, -.45, .85, .6) forwards; }
-@keyframes ch-drop { to { transform: translateY(calc(50vh + var(--w) * 1.5)); } }
-.ch.drop .ch-beam, .ch.drop .ch-glow, .ch.drop .ch-rays, .ch.drop .ch-shadow, .ch.drop .ch-sp { opacity: 0 !important; transition: opacity .3s; }
-.ch-dark { position: absolute; inset: 0; z-index: 0; background: #15171d; opacity: 0; pointer-events: none; transition: opacity .7s ease-in; }
-.ch.dim .ch-dark { opacity: 1; }
+/* Puis il descend en bas de l'écran, ouvert : chaque récompense en sort. Il sursaute quand il en lâche une. */
+.ch-stage { transition: transform .65s cubic-bezier(.3, 1.15, .4, 1); }
+.ch.low .ch-stage { transform: translateY(var(--dy, 0px)) scale(.8); cursor: default; }
+.ch.low .ch-sp { opacity: 0 !important; transition: opacity .3s; }
+.ch.low .ch-beam { opacity: .55; }
+.ch.give .ch-bob { animation: ch-give .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ch-give { 0% { transform: translateY(.3rem) scale(1.08, .9); } 45% { transform: translateY(-.5rem) scale(.96, 1.05); } }
 
-/* ---- Récompense : un lot par écran. Sur fond sombre, il apparaît ; des bulles à sa couleur poussent et recouvrent
-   l'écran, qui prend son dégradé ; des bulles avec son icône montent derrière ; « continuer » en blanc en bas. */
-.rw { --rc: #9a63f2; --rd: #5a2bbd; --rl: #c9a6f5; --re: #ffd23f;
-  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; overflow: hidden;
-  padding: max(env(safe-area-inset-top), 2rem) 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); }
-.rw.first { background: #15171d; }
-.rw.lk-coins { --rc: #f3a62b; --rd: #c8650f; --rl: #ffd27a; --re: #fff1a8; }
-.rw.lk-xp { --rc: #2fb67b; --rd: #157a52; --rl: #8fe0b5; --re: #ffd84a; }
-.rw.lk-boost { --rc: #9a63f2; --rd: #5a2bbd; --rl: #c9a6f5; --re: #ffd23f; }
-.rw.lk-freeze { --rc: #46a3ee; --rd: #1c5fbf; --rl: #a9d8ff; --re: #fff3a0; }
+/* ---- Récompenses : derrière le coffre, des bulles à la couleur du lot montent du bas et recouvrent l'écran, qui prend
+   son dégradé, puis d'autres bulles avec son icône montent doucement. Le lot sort du coffre (caché derrière sa façade
+   tant qu'il est dedans) et monte en haut ; son chiffre et sa phrase dessous ; « continuer » en blanc en bas. */
+.lk-coins { --rc: #f3a62b; --rd: #c8650f; --rl: #ffd27a; --re: #fff1a8; }
+.lk-xp { --rc: #2fb67b; --rd: #157a52; --rl: #8fe0b5; --re: #ffd84a; }
+.lk-boost { --rc: #9a63f2; --rd: #5a2bbd; --rl: #c9a6f5; --re: #ffd23f; }
+.lk-freeze { --rc: #46a3ee; --rd: #1c5fbf; --rl: #a9d8ff; --re: #fff3a0; }
+.rw-back { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .rw-wipe, .rw-bg, .rw-bubs { position: absolute; inset: 0; pointer-events: none; }
 .rw-wipe i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--rl);
   transform: translateY(70vh) scale(.15); animation: rw-wipe .8s var(--t) cubic-bezier(.25, .75, .3, 1) forwards; }
 @keyframes rw-wipe { to { transform: none; } }
-.rw-bg { background: linear-gradient(180deg, var(--rc), var(--rd)); opacity: 0; animation: sf-fade .5s .75s forwards; }
+.rw-bg { background: linear-gradient(180deg, var(--rc), var(--rd)); opacity: 0; animation: sf-fade .5s .7s forwards; }
 @keyframes sf-fade { to { opacity: 1; } }
-/* Bulles qui montent, chacune avec l'icône du lot */
 .rw-bubs { opacity: 0; animation: sf-fade .8s .9s forwards; }
 .rw-b { position: absolute; left: var(--x); bottom: 0; width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, .22);
   background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08) 45%, rgba(255, 255, 255, .04));
   animation: rw-rise var(--du) var(--de) linear infinite; }
 .rw-b svg { width: 46%; height: 46%; }
 @keyframes rw-rise { from { transform: translate(0, calc(100% + 2rem)); } 50% { transform: translate(var(--w), -50vh); } to { transform: translate(0, calc(-100vh - 100%)); } }
-/* Le lot en grand */
-.rw-in { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; max-width: 22rem; opacity: 0; animation: rw-up .75s .15s cubic-bezier(.2, 1.25, .4, 1) forwards; }
-@keyframes rw-up { from { opacity: 0; transform: translateY(65vh); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
-.rw-art { width: 8.5rem; height: 8.5rem; display: grid; place-items: center; margin-bottom: .6rem; animation: rw-art 3s ease-in-out infinite; }
+/* Le lot qui sort du coffre et monte */
+.rw-flyw { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.rw-fly { position: absolute; left: 50%; top: 0; width: 8rem; height: 8rem; margin: -4rem 0 0 -4rem; transform: translateY(var(--y1));
+  animation: rw-fly .85s cubic-bezier(.22, 1.3, .4, 1) both; }
+@keyframes rw-fly { from { transform: translateY(var(--y0)) scale(.55); } }
+.rw-fly::before { content: ""; position: absolute; inset: -2.5rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .35), transparent); animation: sf-fade .5s .4s both; }
+.rw-fly.gone { animation: rw-gone .45s cubic-bezier(.5, 0, .8, .4) forwards; }
+@keyframes rw-gone { from { transform: translateY(var(--y1)); } to { transform: translateY(calc(var(--y1) - 60vh)) scale(.7); opacity: 0; } }
+.rw-art { position: relative; width: 100%; height: 100%; display: grid; place-items: center; animation: rw-art 3s .9s ease-in-out infinite; }
 @keyframes rw-art { 50% { transform: translateY(-.35rem); } }
 .rw-art svg { width: 100%; height: 100%; overflow: visible; stroke: none; filter: drop-shadow(0 .5rem .8rem rgba(0, 0, 0, .18)); }
-.rw-val { font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -.01em; color: #fff; }
-.rw-txt { margin: .7rem 0 0; font-size: 1.12rem; font-weight: 700; line-height: 1.4; color: #fff; }
+/* Le chiffre, la phrase et le bouton */
+.rw-ui { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.rw-in { position: absolute; left: 0; right: 0; top: calc(var(--iy, 25%) + 4.6rem); width: min(22rem, calc(100% - 3rem)); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: .3rem;
+  animation: rw-up .55s .15s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes rw-up { from { opacity: 0; transform: translateY(1.6rem) scale(.9); } }
+.rw-val { font-size: 3.2rem; font-weight: 800; line-height: 1; letter-spacing: -.01em; color: #fff; text-shadow: 0 .2rem .8rem rgba(0, 0, 0, .12); }
+.rw-txt { margin: .6rem 0 0; font-size: 1.08rem; font-weight: 700; line-height: 1.4; color: #fff; }
 .rw-txt em { font-style: normal; color: var(--re); }
-.rw-btns { position: relative; width: 100%; max-width: 24rem; display: grid; gap: .3rem; opacity: 0; animation: rw-up .7s .3s cubic-bezier(.2, 1.2, .4, 1) forwards; }
+.rw-btns { position: absolute; left: 0; right: 0; bottom: calc(1.5rem + env(safe-area-inset-bottom)); width: min(24rem, calc(100% - 3rem)); margin: 0 auto; display: grid; gap: .3rem; pointer-events: auto;
+  animation: rw-up .5s .35s cubic-bezier(.2, 1.3, .4, 1) both; }
+.rw-ui.gone { animation: sf-out .25s forwards; pointer-events: none; }
+.rw-ui.gone * { pointer-events: none; }
+@keyframes sf-out { to { opacity: 0; } }
 .rw-ok { display: block; width: 100%; padding: 1rem; text-align: center; border: 0; border-radius: 1rem; background: #fff; color: var(--rd); font: inherit; font-size: .95rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   box-shadow: 0 .28rem 0 rgba(0, 0, 0, .14); cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .rw-ok:active { transform: translateY(.2rem); box-shadow: 0 .08rem 0 rgba(0, 0, 0, .14); }
 .rw-later { justify-self: center; text-align: center; padding: .7rem 1rem; border: 0; background: none; color: rgba(255, 255, 255, .85); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch-rot, .ch.hit .chest, .ch.hit .chs-lid, .ch.drop .ch-bob, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
-  .rw-wipe i, .rw-bg, .rw-bubs, .rw-in, .rw-btns { animation-duration: .01s !important; animation-delay: 0s !important; }
-  .chs-lid, .ch-dark, .ch-glow, .ch-rays, .ch-beam { transition: none; }
+  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.hit .chs-lid, .ch.give .ch-bob, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .rw-wipe i, .rw-bg, .rw-bubs, .rw-in, .rw-btns, .rw-fly, .rw-fly::before, .rw-ui.gone { animation-duration: .01s !important; animation-delay: 0s !important; }
+  .chs-lid, .chs-back, .ch-stage, .ch-glow, .ch-rays, .ch-beam { transition: none; }
 }
 
 /* Invitation « ajoute bearing à ton écran d'accueil » */
