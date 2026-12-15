@@ -2268,15 +2268,22 @@ dialog.rank-full::backdrop { background: #000; }
 .dq-twin > svg { width: 1rem; height: 1rem; }
 .dq-twin.on { color: #ff7a59; }
 .dq-twin .twin-fl svg { width: 1rem; height: 1rem; }
-/* Choisir la quête */
-.qks { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-self: stretch; }
-.qk { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: .75rem .8rem; border-radius: 1rem; background: var(--surface); border: 2px solid var(--line); color: var(--muted); text-align: left; transition: all .2s; }
-.qk svg { width: 1.2rem; height: 1.2rem; margin-bottom: .15rem; }
-.qk b { color: var(--soft); font-size: .92rem; }
-.qk small { font-size: .74rem; line-height: 1.25; }
-.qk.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
-.qk.on b { color: var(--text); }
-.qk:disabled { opacity: .45; }
+/* Proposition de quête du jour */
+.qp { --qc: var(--accent); display: flex; flex-direction: column; align-items: center; gap: .55rem; width: 100%; }
+.qp-avs { display: flex; align-items: center; margin-bottom: .3rem; }
+.fr-av.qp-av { width: 3.2rem; height: 3.2rem; font-size: 1.2rem; box-shadow: 0 0 0 3px var(--sheet); }
+.qp-ico { position: relative; z-index: 1; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin: 0 -.5rem; border-radius: 50%; background: var(--qc); color: #111; box-shadow: 0 0 0 3px var(--sheet), 0 0 1.4rem color-mix(in srgb, var(--qc) 55%, transparent); animation: qp-pop .6s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
+.qp-ico svg { width: 1.3rem; height: 1.3rem; }
+@keyframes qp-pop { from { transform: scale(0) rotate(-30deg); } }
+.qp-k { color: var(--qc); font-size: .85rem; font-weight: 700; }
+.pop-body .qp-t { margin: 0; font-size: 1.5rem; line-height: 1.15; text-wrap: balance; }
+.pop-body .qp-d { margin: 0; color: var(--soft); font-size: .92rem; line-height: 1.35; text-wrap: pretty; }
+.pop-body .qp-r { display: inline-flex; align-items: center; gap: .35rem; margin-top: .2rem; padding: .4rem .8rem; border-radius: 999px; background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 700; }
+.qp-r svg { width: 1.05rem; height: 1.05rem; }
+.qp-r span { color: var(--muted); font-weight: 600; }
+.qp .primary { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+.qp .primary svg { width: 1.1rem; height: 1.1rem; }
+.dq-none { margin: 0; padding: .9rem 1rem; border-radius: 1.2rem; background: var(--surface); color: var(--muted); font-size: .85rem; text-align: center; }
 /* Badges de duo */
 .duo-b { display: inline-flex; align-items: center; gap: .25rem; flex: none; padding: .14rem .5rem .14rem .4rem; border-radius: 999px; background: var(--surface-2); color: var(--soft); font-size: .72rem; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .duo-b svg { width: .8rem; height: .8rem; }

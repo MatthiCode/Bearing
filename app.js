@@ -249,6 +249,7 @@ const fresh = () => ({
   dist: {},                                         // distinctions : id → dates des niveaux franchis (« - » : déjà franchi avant, sans coffre)
   distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
   twins: {},                                        // flammes jumelles déjà annoncées : id de l'ami → 1
+  questPop: '',                                     // jour de la dernière quête à deux proposée (une par jour)
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
@@ -351,6 +352,7 @@ function sanitize(o) {
   s.distOpen = (Array.isArray(o.distOpen) ? o.distOpen : []).filter(id => DIST.some(d => d.id === id)).slice(0, 200);
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
+  s.questPop = isDate(o.questPop) ? o.questPop : '';
   if (o.twins && typeof o.twins === 'object') Object.keys(o.twins).slice(0, 200).forEach(k => { if (/^[\w-]{1,32}$/.test(k)) s.twins[k] = 1; });
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
@@ -4560,7 +4562,7 @@ async function loadFriends() {
     if (s === 200 && acct) { FR = j; frAt = Date.now(); try { localStorage.setItem(FR_KEY, JSON.stringify(j)); } catch {} if (j.me) { acct.handle = j.me.handle; acct.inv = j.me.inv; saveAcct(); } }
   } catch {} finally { frBusy = false; }
   if (tab === 'friends') renderFriends();
-  frDot(); renderDuos(); claimDuos();
+  frDot(); renderDuos(); await claimDuos(); maybeQuestPop();
 }
 // Point sur l'onglet : une demande d'ami ou une nouvelle pas encore vue.
 function frDot() {
@@ -4678,7 +4680,6 @@ function bindFriends() {
     const t = e.target;
     if (t.closest('#fpCheer')) cheer();
     else if (t.closest('#fpSug')) openSuggest();
-    else if (t.closest('#fpQuest')) openQuest();
     else if (t.closest('[data-qcancel]')) cancelQuest(t.closest('[data-qcancel]'));
     else if (t.closest('#fpAdd')) addFromProfile();
     else if (t.closest('#fpAcc')) { const j = await frAction('/friend/accept', fp.u.id); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); refreshFriend(); } }
@@ -4821,11 +4822,13 @@ async function answerSug(sid, ok, btn) {
   } catch { nope('serveur injoignable'); if (btn) btn.disabled = false; }
 }
 /* ---- Quêtes à deux
-   Deux amis lancent une quête de 7 jours : « objectif commun » (n tâches à eux deux) ou « le même jour » (n jours où
-   chacun coche). Une seule de chaque sorte à la fois. Réussie : 50 xp et un coffre pour chacun, une quête de plus
-   pour le duo (badge sur les deux profils), et dès 3 quêtes la flamme jumelle sur leur série à deux. */
+   Une fois par jour, à une heure tirée au hasard (10 h – 19 h), une fenêtre propose une quête de 7 jours avec un ami
+   pris au hasard : « accomplir pendant 5 (ou 7) jours une tâche sport » (les deux cochent une tâche de la catégorie
+   le même jour) ou, une fois sur trois, un « objectif commun » de 10, 20 ou 30 tâches à deux. On n'a rien à choisir :
+   « commencer » ou « plus tard ». Une seule quête de chaque sorte à la fois par duo. Réussie : 50 xp et un coffre
+   pour chacun, une quête de plus pour le duo (badge sur les deux profils), et dès 3 quêtes la flamme jumelle. */
 const DUO_LV = [[1, 'duo'], [3, 'duo soudé'], [7, 'duo de choc'], [15, 'duo légendaire']];
-const TWIN_AT = 3, QUEST_XP = 50, Q_GOAL = [10, 20, 30], Q_SAME = [3, 5, 7];
+const TWIN_AT = 3, QUEST_XP = 50, Q_GOAL = [10, 20, 30], Q_SAME = [5, 7];
 const duoLv = w => DUO_LV.reduce((a, [n], k) => w >= n ? k : a, -1);
 const isTwin = d => !!d && (d.wins || 0) >= TWIN_AT;
 const flameIco = d => isTwin(d) ? `<span class="twin-fl">${ico('Flame')}${ico('Flame')}</span>` : ico('Flame');
@@ -4843,7 +4846,10 @@ function renderDuos() {
   el.innerHTML = duosRow(list, 'p-duos');
 }
 const questCat = q => CAT[q.cat] ? CAT[q.cat].name : '';
-const questName = q => q.k === 'goal' ? `${q.n} tâches${questCat(q) ? ' ' + questCat(q) : ''} à deux` : `${q.n} jours${questCat(q) ? ' ' + questCat(q) : ''} ensemble`;
+const questName = q => q.k === 'goal' ? `${q.n} tâches à deux${questCat(q) ? ' (' + questCat(q) + ')' : ''}` : `accomplir pendant ${q.n} jours une tâche${questCat(q) ? ' ' + questCat(q) : ''}`;
+const questDesc = (q, who) => q.k === 'goal'
+  ? `cochez ${q.n} tâches à vous deux${questCat(q) ? ' ' + questCat(q) : ''} en 7 jours, chacun à son rythme.`
+  : `${esc(who)} et toi cochez une tâche${questCat(q) ? ' ' + questCat(q) : ''} le même jour, ${q.n === 7 ? 'chaque jour de la semaine' : `${q.n} jours sur les 7 prochains`}.`;
 function questLeft(q) {
   const n = Math.round((parse(q.to) - parse(today())) / 864e5);
   return n <= 0 ? 'dernier jour' : `encore ${n + 1} j`;
@@ -4851,8 +4857,8 @@ function questLeft(q) {
 function questCard(q, who) {
   const pct = v => Math.min(100, v / q.n * 100).toFixed(1);
   const c = CAT[q.cat], style = c ? ` style="--qc:${c.color}"` : '';
-  const head = `<div class="dq-top"><span class="dq-ico">${ico(q.k === 'goal' ? 'Tasks' : 'Calendar')}</span>
-    <span class="dq-t"><small>${q.k === 'goal' ? 'objectif commun' : 'le même jour'}</small><b>${esc(questName(q))}</b></span>
+  const head = `<div class="dq-top"><span class="dq-ico">${ico(q.k === 'goal' ? 'Tasks' : c ? c.ico : 'Calendar')}</span>
+    <span class="dq-t"><small>${q.k === 'goal' ? 'objectif commun' : 'quête à deux'}</small><b>${esc(questName(q))}</b></span>
     <em class="dq-left">${q.done ? `${ico('Check')}réussie` : questLeft(q)}</em></div>`;
   const bar = q.k === 'goal'
     ? `<div class="dq-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.n}" aria-valuenow="${q.got}"><i class="q-me" style="width:${pct(Math.min(q.mine, q.n))}%"></i><i class="q-th" style="width:${pct(Math.max(0, Math.min(q.theirs, q.n - q.mine)))}%"></i></div>
@@ -4862,64 +4868,75 @@ function questCard(q, who) {
   return `<div class="dq ${q.done ? 'done' : ''}"${style}>${head}${bar}${q.done ? '' : `<button class="dq-x" data-qcancel="${esc(q.id)}">abandonner</button>`}</div>`;
 }
 function questsHTML(u) {
-  const d = u.duo || { wins: 0, q: [] }, who = frName(u), busy = k => (d.q || []).some(q => q.k === k && !q.done);
+  const d = u.duo || { wins: 0, q: [] }, who = frName(u);
   const twin = isTwin(d) ? `<p class="dq-twin on">${flameIco(d)}flamme jumelle débloquée</p>`
     : `<p class="dq-twin">${ico('Flame')}flamme jumelle : ${d.wins || 0}/${TWIN_AT} quêtes réussies</p>`;
   return `<section class="dqs">
     <h2 class="dqs-h"><span>quêtes à deux</span>${duoBadge(d.wins || 0)}</h2>
     ${(d.q || []).map(q => questCard(q, who)).join('')}
-    ${busy('goal') && busy('same') ? '' : `<button class="pill soft wide fp-sug" id="fpQuest">${ico('Sparkles')}nouvelle quête</button>`}
+    ${(d.q || []).length ? '' : '<p class="dq-none">pas de quête en cours : une nouvelle te sera proposée dans la journée.</p>'}
     ${twin}
   </section>`;
 }
-function openQuest() {
-  if (!fp || !fp.u) return;
-  const to = fp.u, d = to.duo || { q: [] }, busy = k => (d.q || []).some(q => q.k === k && !q.done);
-  let k = busy('goal') ? 'same' : 'goal', cat = '', n = k === 'goal' ? Q_GOAL[0] : Q_SAME[0];
-  const dlg = $('#dlgAcct');
-  const ns = () => (k === 'goal' ? Q_GOAL : Q_SAME).map(v => `<button type="button" data-qn="${v}" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}">${v} ${k === 'goal' ? 'tâches' : 'jours'}</button>`).join('');
-  const hint = () => k === 'goal' ? `${n} tâches${CAT[cat] ? ' ' + CAT[cat].name : ''} cochées à vous deux, en 7 jours`
-    : `${n} jours où vous cochez tous les deux une tâche${CAT[cat] ? ' ' + CAT[cat].name : ''}, en 7 jours`;
-  const kind = (id, ic, t, sub) => `<button type="button" class="qk ${k === id ? 'on' : ''}" data-qk="${id}" aria-pressed="${k === id}"${busy(id) ? ' disabled' : ''}>${ico(ic)}<b>${t}</b><small>${busy(id) ? 'déjà en cours' : sub}</small></button>`;
-  const cats = [{ id: '', name: 'toutes', ico: 'Sparkles' }, ...CATS];
+// Proposition du jour : un ami et une quête tirés au hasard, parmi ce qui est libre (pas déjà une quête de cette sorte).
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function questHour(d) { let h = 0; for (const c of d + (acct ? acct.id : '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 10 + h % 10; }
+function rollQuest() {
+  const friends = ((FR && FR.friends) || []).filter(f => f.id);
+  const free = (f, k) => !((f.duo && f.duo.q) || []).some(q => q.k === k && !q.done);
+  const kinds = Math.random() < 1 / 3 ? ['goal', 'same'] : ['same', 'goal'];
+  for (const k of kinds) {
+    const ok = friends.filter(f => free(f, k));
+    if (!ok.length) continue;
+    const f = pick(ok);
+    return k === 'goal' ? { f, q: { k, cat: '', n: pick(Q_GOAL) } } : { f, q: { k, cat: pick(CATS).id, n: pick(Q_SAME) } };
+  }
+  return null;
+}
+let qpBusy = false;
+async function maybeQuestPop(force = false) {
+  const td = today();
+  if (qpBusy || !acct || S.tuto !== 1 || S.questPop === td || splashOn || document.hidden) return;
+  if (!force && new Date().getHours() < questHour(td)) return;
+  if (document.querySelector('dialog[open]') || xr) return;
+  qpBusy = true;
+  try {
+    if (Date.now() - frAt > 10 * 60e3) await loadFriends();          // liste d'amis à jour (quêtes déjà en cours)
+    if (S.questPop === td || !FR || !(FR.friends || []).length) return;
+    const r = rollQuest();
+    if (!r) { S.questPop = td; save(); return; }                  // tous les duos ont déjà leurs quêtes
+    await new Promise(res => setTimeout(res, 1500));               // laisser passer ce qui s'ouvre au démarrage
+    if (S.questPop === td || document.hidden || document.querySelector('dialog[open]') || xr) return;
+    openQuestPop(r.f, r.q);
+  } finally { qpBusy = false; }
+}
+function openQuestPop(f, q) {
+  S.questPop = today(); save();
+  const dlg = $('#dlgAcct'), c = CAT[q.cat];
+  const me = { avatar: S.profile.avatar || '', name: S.profile.name || 'toi', color: S.profile.bannerColor || '' };
   $('#acctBody').innerHTML = `
-    <form class="ac-handle ac-sug ac-quest" id="qForm">
-      <div class="ac-sug-top">${avHTML(to, 'ac-sug-av')}<p><small>une quête avec</small><b>${esc(frName(to))}</b></p></div>
-      <div class="qks">${kind('goal', 'Tasks', 'objectif commun', 'une jauge à remplir à deux')}${kind('same', 'Calendar', 'le même jour', 'cochez le même jour')}</div>
-      <p class="ac-sug-k">catégorie</p>
-      <div class="ac-sug-cat" id="qCat"><div class="cats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${cat === c.id ? 'on' : ''}" aria-pressed="${cat === c.id}"${c.color ? ` style="--cc:${c.color}"` : ''}>${ico(c.ico)}${c.name}</button>`).join('')}</div></div>
-      <p class="ac-sug-k">objectif</p>
-      <div class="seg ac-seg" id="sgDays">${ns()}</div>
-      <small class="ac-sug-hint" id="qHint">${hint()}</small>
-      <button class="primary" id="qOk" type="submit">${ico('Sparkles')}lancer la quête</button>
-      <button class="ghost" type="button" id="qNo">annuler</button>
-    </form>`;
-  const sync = () => {
-    dlg.querySelectorAll('[data-qk]').forEach(b => { b.classList.toggle('on', b.dataset.qk === k); b.setAttribute('aria-pressed', b.dataset.qk === k); });
-    dlg.querySelectorAll('#qCat [data-cat]').forEach(b => { b.classList.toggle('on', b.dataset.cat === cat); b.setAttribute('aria-pressed', b.dataset.cat === cat); });
-    $('#sgDays').innerHTML = ns(); $('#qHint').textContent = hint();
-  };
+    <div class="qp"${c ? ` style="--qc:${c.color}"` : ''}>
+      <div class="qp-avs">${avHTML(me, 'qp-av')}<span class="qp-ico">${ico(q.k === 'goal' ? 'Tasks' : c ? c.ico : 'Calendar')}</span>${avHTML(f, 'qp-av')}</div>
+      <small class="qp-k">${q.k === 'goal' ? 'objectif commun' : 'nouvelle quête'} avec ${esc(frName(f))}</small>
+      <h3 class="qp-t">${q.k === 'goal' ? `commencer un objectif commun de ${q.n} tâches` : esc(questName(q))}</h3>
+      <p class="qp-d">${questDesc(q, frName(f))}</p>
+      <p class="qp-r">${ico('Xp')}+${QUEST_XP} xp ${ico('ChestEpic')}un coffre <span>chacun</span></p>
+      <button class="primary" id="qpGo">${ico('Sparkles')}commencer</button>
+      <button class="ghost" type="button" id="qpNo">plus tard</button>
+    </div>`;
   dlg.oncancel = null;
-  dlg.onclick = e => {
-    if (e.target.closest('#qNo')) { dlg.close(); return; }
-    const a = e.target.closest('[data-qk]'), c = e.target.closest('#qCat [data-cat]'), m = e.target.closest('[data-qn]');
-    if (a && !a.disabled) { k = a.dataset.qk; n = (k === 'goal' ? Q_GOAL : Q_SAME)[0]; }
-    else if (c) cat = c.dataset.cat;
-    else if (m) n = +m.dataset.qn;
-    else return;
-    haptic('tick'); sfx('pick'); sync();
-  };
-  dlg.showModal();
-  $('#qForm').onsubmit = async e => {
-    e.preventDefault();
-    const ok = $('#qOk'); ok.disabled = true;
+  dlg.onclick = async e => {
+    if (e.target.closest('#qpNo')) { dlg.close(); haptic('light'); return; }
+    const go = e.target.closest('#qpGo'); if (!go) return;
+    go.disabled = true;
     try {
-      const { s, j } = await api('/duo/start', { id: to.id, k, cat, n });
-      if (s !== 200) { nope(j.error || 'impossible'); ok.disabled = false; return; }
-      setDuo(to.id, j.duo);
-      dlg.close(); haptic('success'); sfx('add'); toast(`quête lancée avec ${frName(to)}`);
-    } catch { nope('serveur injoignable'); ok.disabled = false; }
+      const { s, j } = await api('/duo/start', { id: f.id, k: q.k, cat: q.cat, n: q.n });
+      if (s !== 200) { nope(j.error || 'impossible'); go.disabled = false; return; }
+      setDuo(f.id, j.duo);
+      dlg.close(); haptic('success'); sfx('add'); toast(`quête lancée avec ${frName(f)}`);
+    } catch { nope('serveur injoignable'); go.disabled = false; }
   };
+  dlg.showModal(); haptic('medium'); sfx('pop');
 }
 // Garde le duo à jour dans la page ouverte et dans la liste d'amis.
 function setDuo(id, duo) {
@@ -5435,7 +5452,7 @@ function scheduleRecap() {
 let lateShown = isLate(), recapWas = recapReady();
 function checkNewDay() {
   if (recapReady() !== recapWas) { recapWas = recapReady(); renderRecapBtn(); }
-  maybeRecap();
+  maybeRecap(); maybeQuestPop();
   if (isLate() !== lateShown) { lateShown = isLate(); if (view === today()) renderList(); }   // 21 h : les flèches apparaissent
   const td = today();
   if (td === curDay) return;

@@ -22,6 +22,7 @@ const ADDS_PER_DAY = 30, MAX_REQ = 100, DECLINE_MS = 30 * 864e5;
 // (1 = aujourd'hui seulement ; 3, 7 ou 30 = chaque jour pendant ce nombre de jours).
 const SUG_MAX = 30, SUG_FROM = 5, SUG_PUSH_MS = 10 * 60e3, SUG_DAYS = [1, 3, 7, 30];
 const SUG_CATS = ['sport', 'sante', 'etudes', 'travail', 'maison', 'social', 'finances', 'perso'];
+const CAT_NAME = { sante: 'santé', etudes: 'études' };
 const sugTo = (u, day) => u.sugs && u.sugs.d === day && Array.isArray(u.sugs.to) ? u.sugs.to : [];
 const sugOut = x => ({ id: x.id, title: x.title, cat: x.cat || '', days: x.days || (x.freq === 'daily' ? 30 : 1), at: x.at });
 // Titre proposé : texte simple, sans caractères de contrôle ni d'inversion de sens, espaces resserrés, 60 caractères.
@@ -408,7 +409,7 @@ export class Social {
         const notify = !cur.push[u.id];
         if (notify) { cur.push[u.id] = Date.now(); await this.st.put(key, cur); }
         await this.save(u); await this.save(t);
-        if (notify) await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} lance une quête à deux`, body: k === 'goal' ? `${n} tâches à vous deux en 7 jours. on y va ?` : `${n} jours où vous cochez tous les deux. on y va ?`, tag: 'bearing-qnew-' + u.id });
+        if (notify) await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} lance une quête à deux`, body: k === 'goal' ? `objectif commun : ${n} tâches à vous deux en 7 jours.` : `accomplir pendant ${n} jours une tâche${cat ? ' ' + (CAT_NAME[cat] || cat) : ''}, cochée par vous deux le même jour.`, tag: 'bearing-qnew-' + u.id });
         return J({ duo: await this.duo(u, t, day) });
       }
       const q = P.q.find(x => x.id === b.qid);
