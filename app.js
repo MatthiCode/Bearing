@@ -248,6 +248,7 @@ const fresh = () => ({
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
   dist: {},                                         // distinctions : id → dates des niveaux franchis (« - » : déjà franchi avant, sans coffre)
   distOpen: [],                                     // coffres de distinction à récupérer : un id par niveau franchi, ouvert en touchant la distinction
+  twins: {},                                        // flammes jumelles déjà annoncées : id de l'ami → 1
   goals: {},                                        // paliers de série atteints : n → date (« - » : déjà franchi avant les paliers, sans pièces)
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
@@ -350,6 +351,7 @@ function sanitize(o) {
   s.distOpen = (Array.isArray(o.distOpen) ? o.distOpen : []).filter(id => DIST.some(d => d.id === id)).slice(0, 200);
   s.chests = (Array.isArray(o.chests) ? o.chests : []).filter(r => CHEST[r]).slice(0, CHEST_MAX);
   s.chestDay = isDate(o.chestDay) ? o.chestDay : '';
+  if (o.twins && typeof o.twins === 'object') Object.keys(o.twins).slice(0, 200).forEach(k => { if (/^[\w-]{1,32}$/.test(k)) s.twins[k] = 1; });
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
   s.recapSeen = isDate(o.recapSeen) ? o.recapSeen : '';
@@ -607,6 +609,7 @@ function renderProfile() {
   $('#xpEnds').hidden = !next;
   $('#xpFrom').textContent = cur.name;
   $('#xpNext').textContent = next ? next.name : '';
+  renderDuos();
 }
 
 function renderStats() {
@@ -4416,13 +4419,23 @@ const avatarSmall = () => smallPic('avatar', 128, 128, .8, 60000);
 const bannerSmall = () => smallPic('banner', 900, 300, .72, 160000);
 const weekStart = (td = today()) => addDays(td, -((parse(td).getDay() + 6) % 7));
 const myWeekXp = () => { const from = weekStart(), td = today(); return Object.entries(S.xpLog).reduce((a, [d, v]) => d >= from && d <= td ? a + v : a, 0); };
+// Tâches cochées par jour et par catégorie sur les 14 derniers jours : le serveur en tire l'avancement des quêtes à deux.
+function catDays() {
+  const from = addDays(today(), -13), out = {};
+  S.tasks.forEach(t => Object.keys(t.done).forEach(d => {
+    if (d < from) return;
+    const c = CAT[t.cat] ? t.cat : 'autre';
+    (out[d] = out[d] || {})[c] = (out[d][c] || 0) + 1;
+  }));
+  return out;
+}
 async function buildPub() {
   const xpDays = {};
   Object.keys(S.xpLog).sort().slice(-21).forEach(d => { xpDays[d] = S.xpLog[d]; });
   return {
     name: S.profile.name, bio: S.profile.bio || '', avatar: await avatarSmall(), banner: await bannerSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
     streak: currentStreak(), best: bestStreak(), dist: DIST.reduce((a, d) => a + distLv(d), 0),
-    days: Object.keys(S.log).filter(d => S.log[d] > 0).sort().slice(-400), xpDays,
+    days: Object.keys(S.log).filter(d => S.log[d] > 0).sort().slice(-400), xpDays, cats: catDays(),
   };
 }
 async function cloudPush(force = false) {
@@ -4547,7 +4560,7 @@ async function loadFriends() {
     if (s === 200 && acct) { FR = j; frAt = Date.now(); try { localStorage.setItem(FR_KEY, JSON.stringify(j)); } catch {} if (j.me) { acct.handle = j.me.handle; acct.inv = j.me.inv; saveAcct(); } }
   } catch {} finally { frBusy = false; }
   if (tab === 'friends') renderFriends();
-  frDot();
+  frDot(); renderDuos(); claimDuos();
 }
 // Point sur l'onglet : une demande d'ami ou une nouvelle pas encore vue.
 function frDot() {
@@ -4565,7 +4578,8 @@ function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`;
 }
-const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé', sugok: 'a ajouté ta tâche' };
+const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé', sugok: 'a ajouté ta tâche',
+  qnew: 'lance une quête à deux avec toi', qdone: 'et toi avez réussi une quête à deux' };
 let frSaid = false;
 function renderFriends() {
   const b = $('#friendsBody'); if (!b) return;
@@ -4597,8 +4611,8 @@ function renderFriends() {
     ${F.friends.length ? `
       <h2 class="sh-sec">séries à deux</h2>
       <div class="fs-scroll">${series.map(f => `
-        <button class="fs-item ${f.fs.lit ? 'lit' : ''} ${f.fs.n ? '' : 'zero'}" data-prof="${esc(f.handle)}">
-          ${avHTML(f, 'fs-av')}<span class="fs-n">${ico('Flame')}<b>${f.fs.n}</b></span><small>${esc(frName(f))}</small>
+        <button class="fs-item ${f.fs.lit ? 'lit' : ''} ${f.fs.n ? '' : 'zero'} ${isTwin(f.duo) ? 'twin' : ''}" data-prof="${esc(f.handle)}">
+          ${avHTML(f, 'fs-av')}<span class="fs-n">${flameIco(f.duo)}<b>${f.fs.n}</b></span><small>${esc(frName(f))}</small>
         </button>`).join('')}</div>
       <h2 class="sh-sec lb-h"><span>classement</span><small>${daysLeft ? `encore ${daysLeft} j` : 'dernier jour'}</small></h2>
       <div class="lb">${board.map((u, i) => `
@@ -4664,6 +4678,8 @@ function bindFriends() {
     const t = e.target;
     if (t.closest('#fpCheer')) cheer();
     else if (t.closest('#fpSug')) openSuggest();
+    else if (t.closest('#fpQuest')) openQuest();
+    else if (t.closest('[data-qcancel]')) cancelQuest(t.closest('[data-qcancel]'));
     else if (t.closest('#fpAdd')) addFromProfile();
     else if (t.closest('#fpAcc')) { const j = await frAction('/friend/accept', fp.u.id); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); refreshFriend(); } }
     else if (t.closest('#fpLogin')) googleLogin();
@@ -4718,9 +4734,11 @@ function renderFriend() {
       ${u.bio ? `<p class="fp-bio">${esc(u.bio)}</p>` : ''}
       ${rankBadge(Math.min(u.rank || 0, RANKS.length - 1), 'fp-rank')}
     </div>
-    ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''}" aria-label="Série à deux">${ico('Flame')}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}
+    ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''} ${isTwin(u.duo) ? 'twin' : ''}" aria-label="Série à deux${isTwin(u.duo) ? ', flamme jumelle' : ''}">${flameIco(u.duo)}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}
     <div class="fp-stats">${stat(u.streak, plural(u.streak, 'jour de série', 'jours de série'))}${stat(u.best, 'record')}${stat(u.wk, 'xp cette semaine')}${stat(u.dist, plural(u.dist, 'succès', 'succès'))}</div>
+    ${duosRow(u.duos, 'fp-duos')}
     ${action}
+    ${rel === 'friend' ? questsHTML(u) : ''}
     ${rel === 'friend' ? (sugDone(u.id) ? `<button class="pill soft wide fp-sug" id="fpSug" disabled>${ico('Check')}tâche proposée aujourd’hui</button>`
       : `<button class="pill soft wide fp-sug" id="fpSug">${ico('Tasks')}proposer une tâche</button>`) : ''}
     ${rel === 'friend' ? `<button class="set-row set-danger hold-btn fp-rm" id="fpRemove" data-hold="2000" data-hold-hint="maintiens appuyé pour retirer cet ami">${ico('Cross', 'set-ico')}<span>retirer des amis</span></button>` : ''}`;
@@ -4801,6 +4819,149 @@ async function answerSug(sid, ok, btn) {
     if (FR) FR.sug = (FR.sug || []).filter(x => x.id !== sid);
     renderFriends(); frDot(); loadFriends();
   } catch { nope('serveur injoignable'); if (btn) btn.disabled = false; }
+}
+/* ---- Quêtes à deux
+   Deux amis lancent une quête de 7 jours : « objectif commun » (n tâches à eux deux) ou « le même jour » (n jours où
+   chacun coche). Une seule de chaque sorte à la fois. Réussie : 50 xp et un coffre pour chacun, une quête de plus
+   pour le duo (badge sur les deux profils), et dès 3 quêtes la flamme jumelle sur leur série à deux. */
+const DUO_LV = [[1, 'duo'], [3, 'duo soudé'], [7, 'duo de choc'], [15, 'duo légendaire']];
+const TWIN_AT = 3, QUEST_XP = 50, Q_GOAL = [10, 20, 30], Q_SAME = [3, 5, 7];
+const duoLv = w => DUO_LV.reduce((a, [n], k) => w >= n ? k : a, -1);
+const isTwin = d => !!d && (d.wins || 0) >= TWIN_AT;
+const flameIco = d => isTwin(d) ? `<span class="twin-fl">${ico('Flame')}${ico('Flame')}</span>` : ico('Flame');
+const duoBadge = w => { const i = duoLv(w); return i < 0 ? '' : `<span class="duo-b lv${i}">${ico('Users')}${DUO_LV[i][1]}</span>`; };
+function duosRow(list, cls = '') {
+  list = (list || []).filter(d => d.wins > 0);
+  if (!list.length) return '';
+  return `<section class="duos ${cls}"><h2 class="duos-h">duos</h2><div class="duos-list">${list.map(d => `
+    <div class="duo-it">${avHTML(d, 'duo-av')}<span class="duo-who"><b>${esc(frName(d))}</b>${duoBadge(d.wins)}</span><small>${d.wins} ${plural(d.wins, 'quête', 'quêtes')}</small></div>`).join('')}</div></section>`;
+}
+// Mes duos (profil) : d'après la dernière liste d'amis reçue.
+function renderDuos() {
+  const el = $('#pDuos'); if (!el) return;
+  const list = acct && FR ? (FR.friends || []).filter(f => f.duo && f.duo.wins).map(f => ({ ...f, wins: f.duo.wins })).sort((a, b) => b.wins - a.wins).slice(0, 3) : [];
+  el.innerHTML = duosRow(list, 'p-duos');
+}
+const questCat = q => CAT[q.cat] ? CAT[q.cat].name : '';
+const questName = q => q.k === 'goal' ? `${q.n} tâches${questCat(q) ? ' ' + questCat(q) : ''} à deux` : `${q.n} jours${questCat(q) ? ' ' + questCat(q) : ''} ensemble`;
+function questLeft(q) {
+  const n = Math.round((parse(q.to) - parse(today())) / 864e5);
+  return n <= 0 ? 'dernier jour' : `encore ${n + 1} j`;
+}
+function questCard(q, who) {
+  const pct = v => Math.min(100, v / q.n * 100).toFixed(1);
+  const c = CAT[q.cat], style = c ? ` style="--qc:${c.color}"` : '';
+  const head = `<div class="dq-top"><span class="dq-ico">${ico(q.k === 'goal' ? 'Tasks' : 'Calendar')}</span>
+    <span class="dq-t"><small>${q.k === 'goal' ? 'objectif commun' : 'le même jour'}</small><b>${esc(questName(q))}</b></span>
+    <em class="dq-left">${q.done ? `${ico('Check')}réussie` : questLeft(q)}</em></div>`;
+  const bar = q.k === 'goal'
+    ? `<div class="dq-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.n}" aria-valuenow="${q.got}"><i class="q-me" style="width:${pct(Math.min(q.mine, q.n))}%"></i><i class="q-th" style="width:${pct(Math.max(0, Math.min(q.theirs, q.n - q.mine)))}%"></i></div>
+       <p class="dq-info"><span><i class="dot q-me"></i>toi ${q.mine}</span><span><i class="dot q-th"></i>${esc(who)} ${q.theirs}</span><b>${q.got}/${q.n}</b></p>`
+    : `<div class="dq-days">${Array.from({ length: q.n }, (_, i) => `<i class="${i < q.got ? 'on' : ''}">${i < q.got ? ico('Check') : ''}</i>`).join('')}</div>
+       <p class="dq-info"><span>toi ${q.mine} j</span><span>${esc(who)} ${q.theirs} j</span><b>${q.got}/${q.n} ensemble</b></p>`;
+  return `<div class="dq ${q.done ? 'done' : ''}"${style}>${head}${bar}${q.done ? '' : `<button class="dq-x" data-qcancel="${esc(q.id)}">abandonner</button>`}</div>`;
+}
+function questsHTML(u) {
+  const d = u.duo || { wins: 0, q: [] }, who = frName(u), busy = k => (d.q || []).some(q => q.k === k && !q.done);
+  const twin = isTwin(d) ? `<p class="dq-twin on">${flameIco(d)}flamme jumelle débloquée</p>`
+    : `<p class="dq-twin">${ico('Flame')}flamme jumelle : ${d.wins || 0}/${TWIN_AT} quêtes réussies</p>`;
+  return `<section class="dqs">
+    <h2 class="dqs-h"><span>quêtes à deux</span>${duoBadge(d.wins || 0)}</h2>
+    ${(d.q || []).map(q => questCard(q, who)).join('')}
+    ${busy('goal') && busy('same') ? '' : `<button class="pill soft wide fp-sug" id="fpQuest">${ico('Sparkles')}nouvelle quête</button>`}
+    ${twin}
+  </section>`;
+}
+function openQuest() {
+  if (!fp || !fp.u) return;
+  const to = fp.u, d = to.duo || { q: [] }, busy = k => (d.q || []).some(q => q.k === k && !q.done);
+  let k = busy('goal') ? 'same' : 'goal', cat = '', n = k === 'goal' ? Q_GOAL[0] : Q_SAME[0];
+  const dlg = $('#dlgAcct');
+  const ns = () => (k === 'goal' ? Q_GOAL : Q_SAME).map(v => `<button type="button" data-qn="${v}" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}">${v} ${k === 'goal' ? 'tâches' : 'jours'}</button>`).join('');
+  const hint = () => k === 'goal' ? `${n} tâches${CAT[cat] ? ' ' + CAT[cat].name : ''} cochées à vous deux, en 7 jours`
+    : `${n} jours où vous cochez tous les deux une tâche${CAT[cat] ? ' ' + CAT[cat].name : ''}, en 7 jours`;
+  const kind = (id, ic, t, sub) => `<button type="button" class="qk ${k === id ? 'on' : ''}" data-qk="${id}" aria-pressed="${k === id}"${busy(id) ? ' disabled' : ''}>${ico(ic)}<b>${t}</b><small>${busy(id) ? 'déjà en cours' : sub}</small></button>`;
+  const cats = [{ id: '', name: 'toutes', ico: 'Sparkles' }, ...CATS];
+  $('#acctBody').innerHTML = `
+    <form class="ac-handle ac-sug ac-quest" id="qForm">
+      <div class="ac-sug-top">${avHTML(to, 'ac-sug-av')}<p><small>une quête avec</small><b>${esc(frName(to))}</b></p></div>
+      <div class="qks">${kind('goal', 'Tasks', 'objectif commun', 'une jauge à remplir à deux')}${kind('same', 'Calendar', 'le même jour', 'cochez le même jour')}</div>
+      <p class="ac-sug-k">catégorie</p>
+      <div class="ac-sug-cat" id="qCat"><div class="cats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${cat === c.id ? 'on' : ''}" aria-pressed="${cat === c.id}"${c.color ? ` style="--cc:${c.color}"` : ''}>${ico(c.ico)}${c.name}</button>`).join('')}</div></div>
+      <p class="ac-sug-k">objectif</p>
+      <div class="seg ac-seg" id="sgDays">${ns()}</div>
+      <small class="ac-sug-hint" id="qHint">${hint()}</small>
+      <button class="primary" id="qOk" type="submit">${ico('Sparkles')}lancer la quête</button>
+      <button class="ghost" type="button" id="qNo">annuler</button>
+    </form>`;
+  const sync = () => {
+    dlg.querySelectorAll('[data-qk]').forEach(b => { b.classList.toggle('on', b.dataset.qk === k); b.setAttribute('aria-pressed', b.dataset.qk === k); });
+    dlg.querySelectorAll('#qCat [data-cat]').forEach(b => { b.classList.toggle('on', b.dataset.cat === cat); b.setAttribute('aria-pressed', b.dataset.cat === cat); });
+    $('#sgDays').innerHTML = ns(); $('#qHint').textContent = hint();
+  };
+  dlg.oncancel = null;
+  dlg.onclick = e => {
+    if (e.target.closest('#qNo')) { dlg.close(); return; }
+    const a = e.target.closest('[data-qk]'), c = e.target.closest('#qCat [data-cat]'), m = e.target.closest('[data-qn]');
+    if (a && !a.disabled) { k = a.dataset.qk; n = (k === 'goal' ? Q_GOAL : Q_SAME)[0]; }
+    else if (c) cat = c.dataset.cat;
+    else if (m) n = +m.dataset.qn;
+    else return;
+    haptic('tick'); sfx('pick'); sync();
+  };
+  dlg.showModal();
+  $('#qForm').onsubmit = async e => {
+    e.preventDefault();
+    const ok = $('#qOk'); ok.disabled = true;
+    try {
+      const { s, j } = await api('/duo/start', { id: to.id, k, cat, n });
+      if (s !== 200) { nope(j.error || 'impossible'); ok.disabled = false; return; }
+      setDuo(to.id, j.duo);
+      dlg.close(); haptic('success'); sfx('add'); toast(`quête lancée avec ${frName(to)}`);
+    } catch { nope('serveur injoignable'); ok.disabled = false; }
+  };
+}
+// Garde le duo à jour dans la page ouverte et dans la liste d'amis.
+function setDuo(id, duo) {
+  if (!duo) return;
+  if (fp && fp.u && fp.u.id === id) { fp.u.duo = duo; renderFriend(); }
+  const f = FR && (FR.friends || []).find(x => x.id === id);
+  if (f) { f.duo = duo; try { localStorage.setItem(FR_KEY, JSON.stringify(FR)); } catch {} }
+  if (tab === 'friends') renderFriends();
+  renderDuos();
+}
+async function cancelQuest(btn) {
+  if (!fp || !fp.u) return;
+  if (!btn.classList.contains('sure')) { btn.classList.add('sure'); btn.textContent = 'touche encore pour abandonner'; haptic('light'); setTimeout(() => { if (btn.isConnected) { btn.classList.remove('sure'); btn.textContent = 'abandonner'; } }, 3000); return; }
+  btn.disabled = true;
+  try {
+    const { s, j } = await api('/duo/cancel', { id: fp.u.id, qid: btn.dataset.qcancel });
+    if (s !== 200) { nope(j.error || 'impossible'); btn.disabled = false; return; }
+    setDuo(fp.u.id, j.duo); haptic('light'); toast('quête abandonnée');
+  } catch { nope('serveur injoignable'); btn.disabled = false; }
+}
+// Quêtes réussies pas encore récupérées : la récompense arrive toute seule (une fois par compte, vérifié par le serveur).
+let claiming = false;
+async function claimDuos() {
+  if (!acct || !FR || claiming) return;
+  const todo = [];
+  (FR.friends || []).forEach(f => ((f.duo && f.duo.q) || []).forEach(q => { if (q.done && !q.claimed) todo.push([f, q]); }));
+  if (!todo.length) return;
+  claiming = true;
+  try {
+    for (const [f, q] of todo) {
+      const { s, j } = await api('/duo/claim', { id: f.id, qid: q.id });
+      if (s !== 200) continue;
+      addReward(`duo|${q.id}`, 'duo', QUEST_XP, `quête à deux avec ${frName(f)}`, today());
+      const chest = giveChest('rare');
+      const twinNow = j.wins >= TWIN_AT && !S.twins[f.id];
+      if (twinNow) S.twins[f.id] = 1;
+      save(); render();
+      setDuo(f.id, j.duo);
+      haptic('party'); sfx('streak');
+      toast(twinNow ? `flamme jumelle débloquée avec ${frName(f)} !` : `quête réussie avec ${frName(f)} : +${QUEST_XP} xp${chest ? ' et un coffre' : ''}`);
+    }
+  } catch {} finally { claiming = false; }
 }
 async function addFromProfile() {
   if (!fp || !fp.u) return;

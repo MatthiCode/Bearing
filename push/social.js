@@ -2,7 +2,8 @@
    Tout vit dans le même Durable Object que les notifications (stockage clé → valeur) :
      u:<id>    l'utilisateur : pseudo, profil public, jours actifs, xp par jour, amis, demandes, nouvelles, tâches proposées
      g:<sub>   compte Google → id        h:<pseudo> → id        s:<empreinte du jeton> → session
-     b:<id>    la sauvegarde complète de l'app        n:<nonce> → jeton, le temps de revenir de Google */
+     b:<id>    la sauvegarde complète de l'app        n:<nonce> → jeton, le temps de revenir de Google
+     d:<id>:<id>  un duo (ids triés) : ses quêtes à deux et le nombre de quêtes réussies */
 import { verifyGoogle } from './google.js';
 
 const te = new TextEncoder();
@@ -50,10 +51,17 @@ export function cleanPub(p = {}) {
   const days = (Array.isArray(p.days) ? p.days : []).filter(isDate).slice(-400);
   const xpDays = {};
   Object.entries(p.xpDays && typeof p.xpDays === 'object' ? p.xpDays : {}).filter(([d]) => isDate(d)).sort().slice(-21).forEach(([d, v]) => { xpDays[d] = int(v, 1e6); });
+  // Tâches cochées par jour et par catégorie (« autre » : sans catégorie), sur 14 jours : sert aux quêtes à deux.
+  const cats = {};
+  Object.entries(p.cats && typeof p.cats === 'object' ? p.cats : {}).filter(([d, v]) => isDate(d) && v && typeof v === 'object').sort().slice(-14).forEach(([d, v]) => {
+    const o = {};
+    Object.entries(v).forEach(([c, n]) => { const k = int(n, 500); if (k && (SUG_CATS.includes(c) || c === 'autre')) o[c] = k; });
+    if (Object.keys(o).length) cats[d] = o;
+  });
   return {
     name: str(p.name, 24), bio: cleanBio(p.bio), avatar, banner, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '',
     rank: int(p.rank, 50), xp: int(p.xp), streak: int(p.streak, 1e5), best: int(p.best, 1e5), dist: int(p.dist, 1e4),
-    days, xpDays,
+    days, xpDays, cats,
   };
 }
 export const weekXp = (u, day = localDay(u.tz)) => { const from = monday(day); return Object.entries(u.pub?.xpDays || {}).reduce((a, [d, v]) => d >= from && d <= day ? a + v : a, 0); };
@@ -65,6 +73,25 @@ export function friendStreak(a, b, day) {
   let d = lit ? day : addDays(day, -1), n = 0;
   while (both(d) && n < 4000) { n++; d = addDays(d, -1); }
   return { n, lit };
+}
+// ---- Quêtes à deux
+// Deux amis lancent une quête de 7 jours (aujourd'hui compris) :
+//   goal  « objectif commun » : n tâches cochées à eux deux, d'une catégorie ou de toutes ;
+//   same  « le même jour »    : n jours où chacun coche au moins une tâche de la catégorie.
+// Une seule quête de chaque sorte à la fois par duo. Réussie, elle compte pour le duo (badge, flamme jumelle).
+export const Q_GOAL = [10, 20, 30], Q_SAME = [3, 5, 7], Q_LEN = 7;
+const Q_PUSH_MS = 10 * 60e3, Q_KEEP_MS = 30 * 864e5;
+export const pairKey = (a, b) => 'd:' + [a, b].sort().join(':');
+const catsOn = (u, d, cat) => { const c = (u.pub?.cats || {})[d] || {}; return cat ? c[cat] || 0 : Object.values(c).reduce((a, v) => a + v, 0); };
+// Avancement vu par a : sa part, celle de l'autre, et le total (borné à l'objectif).
+export function questProgress(q, a, b) {
+  let mine = 0, theirs = 0, same = 0;
+  for (let d = q.from, k = 0; d <= q.to && k < 40; d = addDays(d, 1), k++) {
+    const x = catsOn(a, d, q.cat), y = catsOn(b, d, q.cat);
+    if (q.k === 'same') { mine += x ? 1 : 0; theirs += y ? 1 : 0; if (x && y) same++; }
+    else { mine += x; theirs += y; }
+  }
+  return { mine, theirs, got: Math.min(q.n, q.k === 'same' ? same : mine + theirs) };
 }
 // Vue publique d'un utilisateur.
 export function view(u) {
@@ -106,6 +133,43 @@ export class Social {
     u.sess = [];
   }
   async news(u, item) { u.news = [{ ...item, at: Date.now() }, ...(u.news || [])].slice(0, 30); }
+  // Le duo de u et t, vu par u : quêtes avec leur avancement. Marque les quêtes atteintes comme réussies (et prévient t),
+  // retire celles qui ont expiré sans être finies et celles qui sont réussies et récupérées par les deux (ou trop vieilles).
+  async duo(u, t, day = localDay(u.tz)) {
+    const key = pairKey(u.id, t.id), P = await this.st.get(key);
+    if (!P) return { wins: 0, q: [] };
+    let changed = false, won = [];
+    for (const q of P.q) {
+      if (q.done) continue;
+      if (questProgress(q, u, t).got >= q.n) { q.done = day; q.doneAt = Date.now(); P.wins = (P.wins || 0) + 1; changed = true; won.push(q); }
+    }
+    const keep = P.q.filter(q => q.done ? (q.got || []).length < 2 && Date.now() - (q.doneAt || 0) < Q_KEEP_MS : q.to >= day);
+    if (keep.length !== P.q.length) { P.q = keep; changed = true; }
+    if (changed) await this.st.put(key, P);
+    for (const q of won) {
+      await this.news(u, { k: 'qdone', from: t.id }); await this.news(t, { k: 'qdone', from: u.id });
+      await this.save(u); await this.save(t);
+      await this.pushTo(t.id, { title: `quête à deux réussie avec ${view(u).name || '@' + u.handle}`, body: 'ouvre bearing pour récupérer ta récompense.', tag: 'bearing-qdone-' + u.id });
+    }
+    return {
+      wins: P.wins || 0,
+      q: P.q.map(q => ({ id: q.id, k: q.k, cat: q.cat, n: q.n, from: q.from, to: q.to, mineStart: q.by === u.id, done: q.done || '', claimed: (q.got || []).includes(u.id), ...questProgress(q, u, t) })),
+    };
+  }
+  // Les duos d'un utilisateur qui ont déjà réussi une quête, les meilleurs d'abord (badges du profil).
+  async duos(u, max = 3) {
+    const out = [];
+    for (const id of u.duo || []) {
+      const P = await this.st.get(pairKey(u.id, id)); if (!P || !P.wins) continue;
+      const t = await this.user(id); if (!t) continue;
+      out.push({ ...view(t), wins: P.wins });
+    }
+    return out.sort((a, b) => b.wins - a.wins).slice(0, max);
+  }
+  async dropDuo(u, t) {
+    await this.st.delete(pairKey(u.id, t.id));
+    u.duo = (u.duo || []).filter(i => i !== t.id); t.duo = (t.duo || []).filter(i => i !== u.id);
+  }
   me(u) {
     return { ...view(u), friends: u.friends || [], reqIn: u.reqIn || [], reqOut: u.reqOut || [], inv: u.inv, hasBackup: !!u.rev, rev: u.rev || 0 };
   }
@@ -156,8 +220,9 @@ export class Social {
       const out = { ...view(u), banner: u.pub?.banner || '', bio: u.pub?.bio || '' };     // bannière et bio : seulement sur le profil
       if (me && me.id !== u.id) {
         out.rel = (me.friends || []).includes(u.id) ? 'friend' : (me.reqOut || []).includes(u.id) ? 'sent' : (me.reqIn || []).includes(u.id) ? 'asked' : 'none';
-        if (out.rel === 'friend') out.fs = friendStreak(me, u, localDay(me.tz));
+        if (out.rel === 'friend') { out.fs = friendStreak(me, u, localDay(me.tz)); out.duo = await this.duo(me, u); }
       }
+      out.duos = await this.duos(u);
       return J(out);
     }
     if (path === '/handle' && req.method === 'GET') {
@@ -199,6 +264,11 @@ export class Social {
       }
       await this.save(u);
       await this.overtake(u, before);
+      for (const id of u.duo || []) {                          // une quête à deux vient peut-être d'être atteinte
+        const P = await this.st.get(pairKey(u.id, id));
+        if (!P || !P.q.some(q => !q.done)) continue;
+        const t = await this.user(id); if (t && (u.friends || []).includes(t.id)) await this.duo(u, t);
+      }
       return J(conflict ? { conflict: true, rev: u.rev, at: u.at } : { rev: u.rev || 0, at: u.at || 0 }, conflict ? 409 : 200);
     }
     if (path === '/backup') {
@@ -210,7 +280,8 @@ export class Social {
       const day = localDay(u.tz), ids = [...new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])];
       const all = new Map((await Promise.all(ids.map(id => this.user(id)))).filter(Boolean).map(x => [x.id, x]));
       const v = id => all.get(id);
-      const friends = (u.friends || []).map(v).filter(Boolean).map(f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day }));
+      const friends = await Promise.all((u.friends || []).map(v).filter(Boolean).map(async f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day,
+        duo: (u.duo || []).includes(f.id) ? await this.duo(u, f, day) : { wins: 0, q: [] } })));
       const newsIds = [...new Set([...(u.news || []), ...(u.sug || [])].map(n => n.from))].filter(id => !all.has(id));
       (await Promise.all(newsIds.map(id => this.user(id)))).filter(Boolean).forEach(x => all.set(x.id, x));
       return J({
@@ -270,6 +341,7 @@ export class Social {
       }
       const drop = (x, y) => { x.friends = (x.friends || []).filter(i => i !== y.id); x.reqIn = (x.reqIn || []).filter(i => i !== y.id); x.reqOut = (x.reqOut || []).filter(i => i !== y.id); x.sug = (x.sug || []).filter(s => s.from !== y.id); };
       drop(u, t); drop(t, u);
+      if (path !== '/friend/decline') await this.dropDuo(u, t);
       await this.save(u); await this.save(t);
       return J({ ok: true });
     }
@@ -316,11 +388,47 @@ export class Social {
       if (from) await this.pushTo(from.id, { title: `${view(u).name || '@' + u.handle} a ajouté ta tâche`, body: `« ${x.title} »`, tag: 'bearing-sugok-' + u.id });
       return J({ ok: true, task: b.ok ? sugOut(x) : null });
     }
+    // ---- Quêtes à deux
+    if (path === '/duo/start' || path === '/duo/cancel' || path === '/duo/claim') {
+      const t = await this.user(b.id), day = localDay(u.tz);
+      if (!t || !(u.friends || []).includes(t.id)) return J({ error: 'pas ami' }, 400);
+      const key = pairKey(u.id, t.id), P = (await this.st.get(key)) || { wins: 0, q: [] };
+      if (path === '/duo/start') {
+        const k = b.k === 'same' ? 'same' : b.k === 'goal' ? 'goal' : '', cat = SUG_CATS.includes(b.cat) ? b.cat : '';
+        if (!k) return J({ error: 'quête inconnue' }, 400);
+        const n = (k === 'goal' ? Q_GOAL : Q_SAME).includes(+b.n) ? +b.n : (k === 'goal' ? Q_GOAL : Q_SAME)[0];
+        await this.duo(u, t, day);                             // ménage d'abord : une quête expirée libère la place
+        const cur = (await this.st.get(key)) || P;
+        if (cur.q.some(q => q.k === k && !q.done)) return J({ error: 'une quête de ce genre est déjà en cours' }, 409);
+        cur.q = [...cur.q, { id: rand(6), k, cat, n, from: day, to: addDays(day, Q_LEN - 1), by: u.id, at: Date.now(), done: '', got: [] }];
+        await this.st.put(key, cur);
+        u.duo = [...new Set([...(u.duo || []), t.id])]; t.duo = [...new Set([...(t.duo || []), u.id])];
+        await this.news(t, { k: 'qnew', from: u.id });
+        cur.push = Object.fromEntries(Object.entries(cur.push || {}).filter(([, at]) => Date.now() - at < Q_PUSH_MS));
+        const notify = !cur.push[u.id];
+        if (notify) { cur.push[u.id] = Date.now(); await this.st.put(key, cur); }
+        await this.save(u); await this.save(t);
+        if (notify) await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} lance une quête à deux`, body: k === 'goal' ? `${n} tâches à vous deux en 7 jours. on y va ?` : `${n} jours où vous cochez tous les deux. on y va ?`, tag: 'bearing-qnew-' + u.id });
+        return J({ duo: await this.duo(u, t, day) });
+      }
+      const q = P.q.find(x => x.id === b.qid);
+      if (!q) return J({ error: 'quête introuvable' }, 404);
+      if (path === '/duo/cancel') {
+        if (q.done) return J({ error: 'déjà réussie' }, 409);
+        P.q = P.q.filter(x => x !== q); await this.st.put(key, P);
+        return J({ duo: await this.duo(u, t, day) });
+      }
+      if (!q.done) return J({ error: 'pas encore réussie' }, 409);
+      if ((q.got || []).includes(u.id)) return J({ error: 'déjà récupérée' }, 409);
+      q.got = [...(q.got || []), u.id]; await this.st.put(key, P);
+      return J({ ok: true, k: q.k, wins: P.wins || 0, duo: await this.duo(u, t, day) });
+    }
     if (path === '/account/delete') {
       for (const id of new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])) {
         const t = await this.user(id); if (!t) continue;
         t.friends = (t.friends || []).filter(i => i !== u.id); t.reqIn = (t.reqIn || []).filter(i => i !== u.id); t.reqOut = (t.reqOut || []).filter(i => i !== u.id);
         t.news = (t.news || []).filter(n => n.from !== u.id); t.sug = (t.sug || []).filter(s => s.from !== u.id);
+        await this.dropDuo(u, t);
         await this.save(t);
       }
       await this.dropSessions(u);

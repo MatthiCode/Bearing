@@ -2234,6 +2234,75 @@ dialog.rank-full::backdrop { background: #000; }
 .ac-sug .primary svg { width: 1.1rem; height: 1.1rem; }
 .ac-sug .ghost { margin-top: 0; }
 .fr-sug .cat-tag { font-style: normal; }
+
+/* Quêtes à deux : cartes avec leur avancement, choix de la quête, badges de duo, flamme jumelle */
+.dqs { display: grid; gap: .6rem; margin-top: 1.2rem; }
+.dqs-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: 0 0 .1rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
+.dq { --qc: var(--accent); display: grid; gap: .65rem; padding: .9rem 1rem; border-radius: 1.3rem; background: var(--surface); border: 2px solid var(--line); border-bottom-width: 4px; animation: fr-in .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.dq.done { border-color: rgba(88, 204, 2, .45); }
+.dq-top { display: flex; align-items: flex-start; gap: .7rem; min-width: 0; }
+.dq-ico { display: grid; place-items: center; flex: none; width: 2.3rem; height: 2.3rem; border-radius: .8rem; background: color-mix(in srgb, var(--qc) 18%, transparent); color: var(--qc); }
+.dq-ico svg { width: 1.2rem; height: 1.2rem; }
+.dq-t { display: flex; flex-direction: column; min-width: 0; }
+.dq-t small { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.dq-t b { font-size: 1rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.dq-left { display: inline-flex; align-items: center; gap: .25rem; flex: none; margin-left: auto; padding-top: .15rem; color: var(--soft); font-size: .8rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.dq.done .dq-left { color: #58cc02; }
+.dq-left svg { width: .95rem; height: .95rem; }
+.dq-bar { display: flex; height: .9rem; overflow: hidden; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.dq-bar i { display: block; flex: none; height: 100%; transition: width .5s var(--ease); }
+.dq-bar i.q-me { background: var(--qc); }
+.dq-bar i.q-th { background: color-mix(in srgb, var(--qc) 50%, var(--surface-2)); }
+.dq-info { display: flex; align-items: center; gap: .9rem; margin: 0; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.dq-info span { display: inline-flex; align-items: center; gap: .3rem; }
+.dq-info b { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+.dq-info .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--qc); }
+.dq-info .dot.q-th { background: color-mix(in srgb, var(--qc) 50%, var(--surface-2)); }
+.dq-days { display: flex; gap: .4rem; }
+.dq-days i { display: grid; place-items: center; flex: 1; height: 1.9rem; border-radius: .65rem; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.dq-days i.on { background: var(--qc); box-shadow: none; color: #111; }
+.dq-days svg { width: 1rem; height: 1rem; }
+.dq-x { justify-self: start; padding: .2rem 0; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.dq-x.sure { color: var(--danger); }
+.dq-twin { display: flex; align-items: center; justify-content: center; gap: .4rem; margin: .1rem 0 0; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.dq-twin > svg { width: 1rem; height: 1rem; }
+.dq-twin.on { color: #ff7a59; }
+.dq-twin .twin-fl svg { width: 1rem; height: 1rem; }
+/* Choisir la quête */
+.qks { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-self: stretch; }
+.qk { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: .75rem .8rem; border-radius: 1rem; background: var(--surface); border: 2px solid var(--line); color: var(--muted); text-align: left; transition: all .2s; }
+.qk svg { width: 1.2rem; height: 1.2rem; margin-bottom: .15rem; }
+.qk b { color: var(--soft); font-size: .92rem; }
+.qk small { font-size: .74rem; line-height: 1.25; }
+.qk.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+.qk.on b { color: var(--text); }
+.qk:disabled { opacity: .45; }
+/* Badges de duo */
+.duo-b { display: inline-flex; align-items: center; gap: .25rem; flex: none; padding: .14rem .5rem .14rem .4rem; border-radius: 999px; background: var(--surface-2); color: var(--soft); font-size: .72rem; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.duo-b svg { width: .8rem; height: .8rem; }
+.duo-b.lv1 { background: linear-gradient(135deg, #e3a06b, #a8613a); color: #2a1406; }
+.duo-b.lv2 { background: linear-gradient(135deg, #c9b8ff, #7f63e6); color: #170c3a; }
+.duo-b.lv3 { background: linear-gradient(135deg, #ffe08a, #e0a91f); color: #3a2603; box-shadow: 0 0 .8rem rgba(255, 208, 80, .35); }
+.duos { margin-top: 1rem; }
+.duos-h { margin: 0 0 .5rem; font-size: 1.05rem; font-weight: 700; }
+.duos-list { display: grid; gap: .5rem; }
+.duo-it { display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .65rem .9rem; border-radius: 1.1rem; background: var(--surface); }
+.fr-av.duo-av { width: 2.2rem; height: 2.2rem; font-size: .9rem; }
+.duo-who { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: 0; }
+.duo-who b { max-width: 100%; overflow: hidden; font-size: .92rem; text-overflow: ellipsis; white-space: nowrap; }
+.duo-it small { flex: none; margin-left: auto; color: var(--muted); font-size: .8rem; }
+/* Flamme jumelle : deux flammes côte à côte, orange et rose, sur la série à deux d'un duo qui a réussi 3 quêtes */
+.twin-fl { display: inline-flex; align-items: flex-end; }
+.twin-fl svg + svg { margin-left: -.42em; transform-origin: 50% 90%; }
+.twin-fl svg:first-child { position: relative; z-index: 1; }
+.fs-item.twin { border-color: rgba(255, 79, 163, .35); }
+.fs-item.twin.lit { border-color: rgba(255, 110, 120, .6); box-shadow: 0 0 1.1rem rgba(255, 79, 163, .18); }
+.fs-item.twin.lit .fs-n { background: linear-gradient(90deg, #ff9600, #ff4fa3); }
+.fs-item.twin.lit .fs-n svg + svg { animation-delay: -.8s; }
+.fp-flame.twin .twin-fl svg { width: 1.7rem; height: 2rem; }
+.fp-flame.twin.lit { border-color: rgba(255, 79, 163, .55); background: linear-gradient(180deg, rgba(255, 150, 0, .14), rgba(255, 79, 163, .12) 60%, var(--surface)); box-shadow: 0 0 1.6rem rgba(255, 79, 163, .2); }
+.fp-flame.twin.lit .twin-fl svg + svg { color: #ff4fa3; animation-delay: -.8s; filter: drop-shadow(0 0 .35rem rgba(255, 79, 163, .6)); }
+.fp-flame.twin.lit .twin-fl svg:first-child { filter: drop-shadow(0 0 .35rem rgba(255, 150, 0, .6)); }
 .fr-sug .fr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
