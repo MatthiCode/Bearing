@@ -277,6 +277,7 @@ function cleanTask(t) {
     skip: {},                                      // jours sautés d'une tâche récurrente (repoussée au lendemain)
     prog: {},                                      // jours où elle a été passée « en cours » (glisser à droite)
     qty: cleanQty(t.qty), count: {},               // quantité : n fois une dose (ex. 10 × 100 ml), et où on en est chaque jour
+    until: isDate(t.until) && t.until >= (isDate(t.date) ? t.date : '') ? t.until : '',   // dernier jour (tâche proposée pour quelques jours)
   };
   if (o.qty && t.count && typeof t.count === 'object') for (const k in t.count) {
     const v = Math.floor(Number(t.count[k]));
@@ -482,7 +483,7 @@ const pendingFor = id => S.rewards.filter(r => !r.claimed && r.tid === id).reduc
 const timeCmp = (a, b) => (a.time || '99:99') < (b.time || '99:99') ? -1 : (a.time || '99:99') > (b.time || '99:99') ? 1 : 0;
 
 function occursOn(t, ds) {
-  if (ds < t.date || (t.skip && t.skip[ds])) return false;
+  if (ds < t.date || (t.until && ds > t.until) || (t.skip && t.skip[ds])) return false;
   switch (t.freq) {
     case 'once': return ds === t.date;
     case 'daily': return true;
@@ -614,6 +615,7 @@ function renderHarvest() {
 let openId = null, justId = null;
 
 function freqLabel(t) {
+  if (t.until && t.freq === 'daily') return `↻ chaque jour · jusqu’au ${fmtDay(t.until)}`;
   switch (t.freq) {
     case 'daily': return '↻ chaque jour';
     case 'weekly': return t.days.length === 7 ? '↻ chaque jour' : '↻ ' + DAY_ORDER.filter(d => t.days.includes(d)).map(d => DAY_SHORT[d]).join(' · ');
@@ -2277,6 +2279,7 @@ function editWhen(t, patch, el) {
     n.days = n.freq === 'weekly' ? (t.days.length ? t.days : [parse(td).getDay()]) : [];
   }
   if (n.freq === 'weekly' && !n.days.length) return nope('garde au moins un jour', el);
+  if (patch.freq && patch.freq !== t.freq) t.until = '';   // nouvelle répétition choisie à la main : plus de date de fin
   t.freq = n.freq; t.time = n.time; t.date = n.date; t.days = n.freq === 'weekly' ? [...n.days].sort() : [];
   haptic('tick'); save(); render(); renderWhen(); achv();
 }
@@ -4419,7 +4422,7 @@ function renderFriends() {
       <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button>
         <button class="fr-act yes" data-acc="${esc(u.id)}" aria-label="Accepter">${ico('Check')}</button><button class="fr-act" data-dec="${esc(u.id)}" aria-label="Refuser">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
     ${(F.sug || []).length ? `<h2 class="sh-sec">propositions</h2><div class="fr-list">${F.sug.map(x => `
-      <div class="fr-row fr-sug"><button class="fr-who" data-prof="${esc(x.who.handle)}">${avHTML(x.who)}<span><b>${esc(x.title)}</b><small>${esc(frName(x.who))}${x.freq === 'daily' ? ' · chaque jour' : ''}</small></span></button>
+      <div class="fr-row fr-sug"><button class="fr-who" data-prof="${esc(x.who.handle)}">${avHTML(x.who)}<span><b>${esc(x.title)}</b><small>${esc(frName(x.who))}${CAT[x.cat] ? ` · <i class="cat-tag" style="--cc:${CAT[x.cat].color}">${esc(CAT[x.cat].name)}</i>` : ''} · ${x.days > 1 ? sugDays(x.days) : 'aujourd’hui'}</small></span></button>
         <button class="fr-act yes" data-sok="${esc(x.id)}" aria-label="Ajouter la tâche">${ico('Plus')}</button><button class="fr-act" data-sno="${esc(x.id)}" aria-label="Refuser">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
     ${F.friends.length ? `
       <h2 class="sh-sec">séries à deux</h2>
@@ -4547,7 +4550,8 @@ function renderFriend() {
     ${rel === 'friend' ? `<button class="fp-flame ${fs.lit ? 'lit' : ''}" aria-label="Série à deux">${ico('Flame')}<b>${fs.n}</b><span>${plural(fs.n, 'jour ensemble', 'jours ensemble')}</span></button>` : ''}
     <div class="fp-stats">${stat(u.streak, plural(u.streak, 'jour de série', 'jours de série'))}${stat(u.best, 'record')}${stat(u.wk, 'xp cette semaine')}${stat(u.dist, plural(u.dist, 'succès', 'succès'))}</div>
     ${action}
-    ${rel === 'friend' ? `<button class="pill soft wide fp-sug" id="fpSug">${ico('Tasks')}proposer une tâche</button>` : ''}
+    ${rel === 'friend' ? (sugDone(u.id) ? `<button class="pill soft wide fp-sug" id="fpSug" disabled>${ico('Check')}tâche proposée aujourd’hui</button>`
+      : `<button class="pill soft wide fp-sug" id="fpSug">${ico('Tasks')}proposer une tâche</button>`) : ''}
     ${rel === 'friend' ? `<button class="set-row set-danger hold-btn fp-rm" id="fpRemove" data-hold="2000" data-hold-hint="maintiens appuyé pour retirer cet ami">${ico('Cross', 'set-ico')}<span>retirer des amis</span></button>` : ''}`;
 }
 async function cheer() {
@@ -4562,25 +4566,35 @@ async function cheer() {
     } else { nope(j.error || 'impossible'); btn.disabled = false; }
   } catch { nope('serveur injoignable'); btn.disabled = false; }
 }
-// Proposer une tâche à un ami : un titre, une fois ou chaque jour.
+// Proposer une tâche à un ami : 1 par jour et par ami. Un titre, une catégorie (« auto » : devinée d'après le titre
+// chez l'ami) et une durée : aujourd'hui seulement, ou chaque jour pendant 3 jours, 1 semaine ou 1 mois.
+const SUG_DAYS = [[1, '1 jour'], [3, '3 jours'], [7, '1 semaine'], [30, '1 mois']];
+const sugDays = n => (SUG_DAYS.find(x => x[0] === n) || SUG_DAYS[0])[1];
+const sugDone = id => !!(FR && (FR.sugTo || []).includes(id));
 function openSuggest() {
   if (!fp || !fp.u) return;
-  const d = $('#dlgAcct'), to = fp.u;
-  let freq = 'once';
+  const to = fp.u;
+  if (sugDone(to.id)) { nope('déjà une tâche proposée aujourd’hui'); return; }
+  const d = $('#dlgAcct');
+  let days = 1, cat = 'auto';
   $('#acctBody').innerHTML = `
     <form class="ac-handle ac-sug" id="sgForm">
       ${avHTML(to, 'ac-sug-av')}
       <h3>une tâche pour ${esc(frName(to))}</h3>
       <label class="ac-in"><input id="sgIn" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="lire 10 pages"></label>
-      <div class="seg ac-seg" id="sgFreq"><button type="button" data-f="once" class="on">une fois</button><button type="button" data-f="daily">chaque jour</button></div>
+      <p class="ac-sug-k">catégorie</p>
+      <div class="ac-sug-cat" id="sgCat">${catPicker(cat, true)}</div>
+      <p class="ac-sug-k">durée</p>
+      <div class="seg ac-seg" id="sgDays">${SUG_DAYS.map(([n, l]) => `<button type="button" data-days="${n}" class="${n === days ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="primary" id="sgOk" type="submit" disabled>${ico('ArrowRight')}proposer</button>
       <button class="ghost" type="button" id="sgNo">annuler</button>
     </form>`;
   d.oncancel = null;
   d.onclick = e => {
     if (e.target.closest('#sgNo')) d.close();
-    const f = e.target.closest('[data-f]');
-    if (f) { freq = f.dataset.f; d.querySelectorAll('#sgFreq button').forEach(b => b.classList.toggle('on', b === f)); haptic('tick'); }
+    const f = e.target.closest('[data-days]'), c = e.target.closest('#sgCat [data-cat]');
+    if (f) { days = +f.dataset.days; d.querySelectorAll('#sgDays button').forEach(b => b.classList.toggle('on', b === f)); haptic('tick'); sfx('pick'); }
+    if (c) { cat = c.dataset.cat; d.querySelectorAll('#sgCat [data-cat]').forEach(b => { const on = b === c; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); haptic('tick'); sfx('pick'); }
   };
   d.showModal();
   const inp = $('#sgIn'), ok = $('#sgOk');
@@ -4591,9 +4605,11 @@ function openSuggest() {
     const title = inp.value.trim(); if (!title) return;
     ok.disabled = true;
     try {
-      const { s, j } = await api('/suggest', { id: to.id, title, freq });
+      const { s, j } = await api('/suggest', { id: to.id, title, cat: cat === 'auto' ? '' : cat, days });
+      if (s === 429 && /aujourd/.test(j.error || '') && FR) { FR.sugTo = [...(FR.sugTo || []), to.id]; renderFriend(); }
       if (s !== 200) { nope(j.error || 'impossible'); ok.disabled = false; return; }
-      d.close(); haptic('success'); sfx('add'); toast(`proposée à ${frName(to)}`);
+      if (FR) FR.sugTo = [...(FR.sugTo || []), to.id];
+      d.close(); haptic('success'); sfx('add'); toast(`proposée à ${frName(to)}`); renderFriend();
     } catch { nope('serveur injoignable'); ok.disabled = false; }
   };
 }
@@ -4604,8 +4620,9 @@ async function answerSug(sid, ok, btn) {
     const { s, j } = await api('/suggest/answer', { sid, ok });
     if (s !== 200 && s !== 404) { nope(j.error || 'impossible'); if (btn) btn.disabled = false; return; }
     if (ok && j.task) {
-      const t = cleanTask({ id: uid(), title: j.task.title, freq: j.task.freq === 'daily' ? 'daily' : 'once', date: today(), created: Date.now(),
-        cat: self.BearingSteps ? BearingSteps.category(j.task.title) : '' });
+      const n = [1, 3, 7, 30].includes(+j.task.days) ? +j.task.days : (j.task.freq === 'daily' ? 30 : 1), td = today();
+      const t = cleanTask({ id: uid(), title: j.task.title, freq: n > 1 ? 'daily' : 'once', date: td, until: n > 1 ? addDays(td, n - 1) : '', created: Date.now(),
+        cat: CAT[j.task.cat] ? j.task.cat : self.BearingSteps ? BearingSteps.category(j.task.title) : '' });
       if (t) { S.tasks.push(t); save(); sfx('add'); achv(); render(); }
       haptic('success'); toast('tâche ajoutée', 'voir', () => setTab('home'));
     } else haptic('light');

@@ -17,7 +17,12 @@ const HANDOFF_MS = 2 * 60e3;
 const SESSION_IDLE = 90 * 864e5, MAX_SESSIONS = 10;        // une session non utilisée pendant 90 jours expire ; 10 appareils au plus
 const ADDS_PER_DAY = 30, MAX_REQ = 100, DECLINE_MS = 30 * 864e5;
 // Tâches proposées à un ami : 20 par jour, 30 en attente chez lui (5 par ami), une notification toutes les 10 minutes par ami.
-const SUG_PER_DAY = 20, SUG_MAX = 30, SUG_FROM = 5, SUG_PUSH_MS = 10 * 60e3, SUG_FREQ = ['once', 'daily'];
+// Propositions de tâches : 1 par jour et par ami, une catégorie (ou aucune : devinée chez l'ami) et une durée en jours
+// (1 = aujourd'hui seulement ; 3, 7 ou 30 = chaque jour pendant ce nombre de jours).
+const SUG_MAX = 30, SUG_FROM = 5, SUG_PUSH_MS = 10 * 60e3, SUG_DAYS = [1, 3, 7, 30];
+const SUG_CATS = ['sport', 'sante', 'etudes', 'travail', 'maison', 'social', 'finances', 'perso'];
+const sugTo = (u, day) => u.sugs && u.sugs.d === day && Array.isArray(u.sugs.to) ? u.sugs.to : [];
+const sugOut = x => ({ id: x.id, title: x.title, cat: x.cat || '', days: x.days || (x.freq === 'daily' ? 30 : 1), at: x.at });
 // Titre proposé : texte simple, sans caractères de contrôle ni d'inversion de sens, espaces resserrés, 60 caractères.
 const cleanTitle = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
 // Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
@@ -211,7 +216,8 @@ export class Social {
         me: { ...this.me(u), wk: weekXp(u, day) }, friends,
         reqIn: (u.reqIn || []).map(v).filter(Boolean).map(view), reqOut: (u.reqOut || []).map(v).filter(Boolean).map(view),
         news: (u.news || []).filter(n => all.has(n.from)).map(n => ({ ...n, who: view(all.get(n.from)) })),
-        sug: (u.sug || []).filter(x => all.has(x.from)).map(x => ({ id: x.id, title: x.title, freq: x.freq, at: x.at, who: view(all.get(x.from)) })),
+        sug: (u.sug || []).filter(x => all.has(x.from)).map(x => ({ ...sugOut(x), who: view(all.get(x.from)) })),
+        sugTo: sugTo(u, day),                                   // amis à qui une tâche a déjà été proposée aujourd'hui
         week: { from: monday(day), to: addDays(monday(day), 6), day },
       });
     }
@@ -283,15 +289,15 @@ export class Social {
     if (path === '/suggest') {
       const t = await this.user(b.id), day = localDay(u.tz);
       if (!t || !(u.friends || []).includes(t.id)) return J({ error: 'pas ami' }, 400);
-      const title = cleanTitle(b.title), freq = SUG_FREQ.includes(b.freq) ? b.freq : 'once';
+      const title = cleanTitle(b.title), cat = SUG_CATS.includes(b.cat) ? b.cat : '', days = SUG_DAYS.includes(+b.days) ? +b.days : 1;
       if (!title) return J({ error: 'tâche vide' }, 400);
-      u.sugs = u.sugs && u.sugs.d === day ? u.sugs : { d: day, n: 0 };
-      if (u.sugs.n >= SUG_PER_DAY) return J({ error: 'trop de propositions aujourd’hui' }, 429);
+      const to = sugTo(u, day);
+      if (to.includes(t.id)) return J({ error: 'déjà une tâche proposée aujourd’hui' }, 429);
       const pend = t.sug || [];
       if (pend.length >= SUG_MAX || pend.filter(x => x.from === u.id).length >= SUG_FROM) return J({ error: 'assez de propositions en attente' }, 429);
-      if (pend.some(x => x.from === u.id && x.title.toLowerCase() === title.toLowerCase())) return J({ ok: true });   // déjà proposée
-      u.sugs.n++;
-      t.sug = [...pend, { id: rand(6), from: u.id, title, freq, at: Date.now() }];
+      if (pend.some(x => x.from === u.id && x.title.toLowerCase() === title.toLowerCase())) return J({ error: 'déjà proposée, en attente' }, 409);
+      u.sugs = { d: day, to: [...to, t.id] };
+      t.sug = [...pend, { id: rand(6), from: u.id, title, cat, days, at: Date.now() }];
       t.sugPush = Object.fromEntries(Object.entries(t.sugPush || {}).filter(([, at]) => Date.now() - at < SUG_PUSH_MS));
       const notify = !t.sugPush[u.id];
       if (notify) t.sugPush[u.id] = Date.now();
@@ -307,7 +313,7 @@ export class Social {
       if (from) await this.news(from, { k: 'sugok', from: u.id, title: x.title });
       await this.save(u); if (from) await this.save(from);
       if (from) await this.pushTo(from.id, { title: `${view(u).name || '@' + u.handle} a ajouté ta tâche`, body: `« ${x.title} »`, tag: 'bearing-sugok-' + u.id });
-      return J({ ok: true, task: b.ok ? { title: x.title, freq: x.freq } : null });
+      return J({ ok: true, task: b.ok ? sugOut(x) : null });
     }
     if (path === '/account/delete') {
       for (const id of new Set([...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])])) {
