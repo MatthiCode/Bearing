@@ -775,7 +775,7 @@ function renderList() {
   const ds = view, isToday = ds === today();
   const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const items = S.tasks.filter(t => occursOn(t, ds)).sort((a, b) => (!!a.done[ds] - !!b.done[ds]) || timeCmp(a, b) || a.created - b.created);
-  renderDate();
+  renderDate(); followView();
   $('#list').innerHTML = items.length ? items.map(t => taskHTML(t, ds, isToday, nowHM)).join('') : `
     <li class="empty">${S.profile.goal
       ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
@@ -1166,8 +1166,20 @@ function slideRender(id) {
 }
 
 /* ============================== Composer ============================== */
-const newDraft = () => ({ freq: 'once', time: '', date: today(), days: [], cat: null, link: '', qn: 1, qu: '' });   // cat null = devinée d'après le titre
+// Jour d'une nouvelle tâche : celui qu'on regarde dans le calendrier (aujourd'hui s'il est passé), tant qu'on n'a pas
+// choisi soi-même une date dans « quand » (dateSet).
+const viewDate = () => { const td = today(); return view > td ? view : td; };
+const newDraft = () => ({ freq: 'once', time: '', date: viewDate(), dateSet: false, days: [], cat: null, link: '', qn: 1, qu: '' });   // cat null = devinée d'après le titre
 let draft = newDraft();
+function followView() {
+  const d = viewDate();
+  if (draft.dateSet || draft.date === d) return;
+  draft.date = d;
+  if (!$('#addOpts')) return;
+  if (draft.freq === 'monthly') { renderOpts(); return; }        // la note « chaque N du mois » change aussi
+  const inp = $('#optDate'); if (inp) inp.value = d;
+  markOpts();
+}
 
 // Lignes « répéter / heure / quand », partagées par la zone d'écriture et la fiche d'une tâche.
 // p : préfixe des identifiants (opt = création, tw = modification) ; min : première date proposée.
@@ -1209,7 +1221,7 @@ function showTab(root, k) {
   if (k === 'cat') placeCat(root, null);
 }
 function markTabs(root, set) { root.querySelectorAll('[data-otab]').forEach(b => b.classList.toggle('set', !!set[b.dataset.otab])); }
-const draftSet = () => ({ when: draft.freq !== 'once' || !!draft.time || draft.date !== today(), qty: draft.qn > 1, link: !!draft.link, cat: draft.cat !== null });
+const draftSet = () => ({ when: draft.freq !== 'once' || !!draft.time || draft.dateSet, qty: draft.qn > 1, link: !!draft.link, cat: draft.cat !== null });
 const taskSet = t => ({ subs: t.subs.length > 0, when: t.freq !== 'once' || !!t.time, qty: !!qtyOf(t), link: !!t.link, cat: !!t.cat });
 function markTaskTabs() { const t = task(editing), b = $('#taskBody'); if (t && b) markTabs(b, taskSet(t)); }
 const qtyN = v => clamp(Math.floor(Number(v)) || 1, 1, QTY_MAX);
@@ -4895,7 +4907,7 @@ function bindComposer() {
   $('#addOpts').addEventListener('change', e => {
     if (e.target.id === 'optQtyN') { draft.qn = qtyN(e.target.value); renderOpts(); }
     else if (e.target.id === 'optTime') { draft.time = e.target.value; renderOpts(); }
-    else if (e.target.id === 'optDate') { draft.date = e.target.value || today(); renderOpts(); }
+    else if (e.target.id === 'optDate') { draft.date = e.target.value || viewDate(); draft.dateSet = !!e.target.value; renderOpts(); }
     else if (e.target.id === 'optLink') {
       const l = cleanLink(e.target.value);
       if (l === null) { draft.link = ''; nope('ce n’est pas un lien', e.target); }
