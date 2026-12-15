@@ -73,6 +73,7 @@
     knock(i = 0) { tone(180 + i * 30, 0, .08, { type: 'triangle', vol: .12, to: 120 }); hiss(0, .06, { from: 900, to: 500, vol: .03 }); },   // le coffre tremble
     up(big) { hiss(0, .3, { from: 600, to: 4000, vol: .06 }); (big ? [N[3], N[5], N[7], N[8], N[10], N[12]] : [N[3], N[5], N[7], N[9]]).forEach((f, i) => tone(f, i * .055, .35, { type: 'triangle', vol: .09 })); },   // le coffre monte en rareté
     chest() { hiss(0, .5, { from: 400, to: 5000, vol: .07 }); [N[2], N[5], N[7], N[9], N[12]].forEach((f, i) => tone(f, .12 + i * .07, .8, { vol: .08, attack: .01 })); },   // le couvercle s'ouvre : souffle + carillon
+    bubbles() { [0, 1, 2, 3, 4, 5].forEach(i => tone(N[2 + i] * (1 + Math.random() * .04), i * .06 + Math.random() * .02, .09, { vol: .07, to: N[5 + i] })); hiss(0, .35, { from: 500, to: 2400, vol: .03 }); },   // les bulles de la récompense poussent
     // Passage de rang : l'énergie monte, la lettre éclate, la nouvelle s'abat.
     rise(p = 0) { tone(110 + p * 330, 0, .16, { type: 'sawtooth', vol: .025 + p * .03, to: 140 + p * 420 }); hiss(0, .14, { from: 300 + p * 2000, to: 800 + p * 3000, vol: .02 + p * .03 }); },
     shatter() { hiss(0, .45, { from: 6000, to: 1800, vol: .12, q: .7 }); [N[12], N[10], N[11], N[9], N[8]].forEach((f, i) => tone(f, .02 + i * .035, .25, { type: 'triangle', vol: .05 })); },

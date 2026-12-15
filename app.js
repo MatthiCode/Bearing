@@ -20,9 +20,9 @@ const CHEST = {
   rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
   epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
 };
-// Tout coffre commence rare. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
-// il a une chance de monter d'un cran (rare → épique → légendaire).
-const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
+// Tout coffre commence rare. Un toucher l'ouvre ; juste avant, il a une chance de monter d'un cran
+// (rare → épique, puis encore épique → légendaire).
+const CHEST_UP = { commun: .35, rare: .25 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
 const CHEST_PRICE = { commun: 90, rare: 180, epique: 360 }, CHEST_MAX = 20, BOOST_PRICE = 60, BOOST_MIN = 60;
 // Paliers de série : atteindre n jours d'affilée rapporte des pièces, une seule fois par palier.
 const GOALS = [{ n: 3, c: 10 }, { n: 7, c: 30 }, { n: 14, c: 60 }, { n: 30, c: 120 }, { n: 50, c: 200 }, { n: 100, c: 400 }, { n: 200, c: 700 }, { n: 365, c: 1000 }];
@@ -2998,16 +2998,26 @@ function applyLoot(list) {
     return l;
   });
 }
-function lootHTML(l, i) {
-  const [icon, title, note] = l.k === 'coins' ? ['Coin', `+${l.n.toLocaleString('fr-FR')} pièces`, l.conv ? 'tes gels sont au max : changé en pièces' : 'à dépenser dans la boutique']
-    : l.k === 'xp' ? ['Xp', `+${l.n} xp`, 'directement sur ta jauge']
-    : l.k === 'boost' ? ['Bolt', `xp ×2 · ${l.n} min`, l.more ? 'ajouté à ton boost en cours' : 'toutes tes récoltes comptent double']
-    : ['Snow', 'gel de série', l.used ? 'utilisé tout de suite : ta série est sauve' : `protège ta série un jour · ${S.freezes}/${FREEZE_MAX}`];
-  return `<div class="loot lk-${l.k}" style="--i:${i}"><i>${ico(icon)}</i><span><b>${title}</b><small>${note}</small></span></div>`;
+// Écran de récompense : un lot à la fois, en grand, sur sa couleur. L'icône est remplie d'un dégradé (le gel garde son dessin).
+const RW_FILL = { coins: ['#fff3b0', '#ffc23d', '#e8840f'], xp: ['#fff7c4', '#ffd84a', '#f29b10'], boost: ['#ffffff', '#fff1a6', '#ffc93c'] };
+const RW_ICO = { coins: 'Coin', xp: 'Xp', boost: 'Bolt', freeze: 'Snow' };
+function rwArt(l) {
+  if (l.k === 'freeze') return SHOP_ART.freeze;
+  const c = RW_FILL[l.k], id = 'rwf' + l.k;
+  return `<svg class="rw-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient></defs>
+    <g fill="url(#${id})">${self.ICONS[RW_ICO[l.k]]}</g></svg>`;
+}
+// Le grand chiffre et la phrase, avec la partie importante mise en couleur.
+function rwInfo(l) {
+  const n = l.n.toLocaleString('fr-FR'), mins = l.n % 60 ? `les ${l.n} prochaines minutes` : l.n === 60 ? 'la prochaine heure' : `les ${l.n / 60} prochaines heures`;
+  if (l.k === 'coins') return [`+${n}`, l.conv ? `tes gels sont au max : il devient <em>${n} pièces</em>.` : `bien joué ! <em>${n} pièces</em> à dépenser dans la boutique.`];
+  if (l.k === 'xp') return [`+${n} xp`, `bien joué ! tes <em>${n} xp</em> filent directement sur ta jauge.`];
+  if (l.k === 'boost') return ['×2', l.more ? `ajouté à ton boost : ton xp compte double <em>${fmtLeft(l.n * 60000)} de plus</em>.` : `bien joué ! ton xp compte double pendant <em>${mins}</em>.`];
+  return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
 
 // Le coffre de l'écran d'ouverture, tiré de l'icône de sa rareté : la caisse, le couvercle (à part, pour qu'il se
-// soulève), la serrure plus claire, une lueur entre les deux qui monte avec les coups, et un reflet en haut.
+// soulève), la serrure plus claire, une lueur entre les deux qui jaillit à l'ouverture, et un reflet en haut.
 function chestSvg(rar) {
   const raw = self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun], tf = (raw.match(/transform="([^"]+)"/) || [])[1] || '';
   const ds = [...raw.matchAll(/ d="([^"]+)"/g)].map(m => m[1]), [body, lid] = ds[0].split(/Z(?=M)/i);
@@ -3015,7 +3025,7 @@ function chestSvg(rar) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>
       <linearGradient id="chsF" x1="0" y1="0" x2="0" y2="1">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient>
       <linearGradient id="chsL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>
-      <radialGradient id="chsG"><stop offset="0" stop-color="#fff"/><stop offset=".45" style="stop-color:var(--glow)" stop-opacity=".9"/><stop offset="1" style="stop-color:var(--glow)" stop-opacity="0"/></radialGradient>
+      <radialGradient id="chsG"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffd36a" stop-opacity="0"/></radialGradient>
       <clipPath id="chsC">${g}<path d="${body}Z"/></g></clipPath><clipPath id="chsD">${g}<path d="${lid}"/></g></clipPath></defs>
     ${g}<path d="${body}Z" fill="url(#chsF)"/></g>
     <rect x="0" y="9" width="24" height="3.4" fill="#fff" opacity=".18" clip-path="url(#chsC)"/>
@@ -3024,90 +3034,105 @@ function chestSvg(rar) {
     <g class="chs-lid">${g}<path d="${lid}" fill="url(#chsF)"/></g><rect x="0" y="0" width="24" height="3.2" fill="#fff" opacity=".22" clip-path="url(#chsD)"/></g>
   </svg>`;
 }
+const rand = (a, b) => a + Math.random() * (b - a);
+// Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
+// nuée d'étincelles qui scintillent et montent, « touche pour ouvrir ! » dessous.
 function openChest() {
   if (!S.chests.length) return;
   const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // rare au départ, sauf un coffre acheté épique ou légendaire
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
-  const sparks = Array.from({ length: 10 }, (_, i) => `<i class="ch-sp" style="--a:${i * 36 + 12}deg;--r:${7 + (i % 3) * 1.6}rem;--t:${(i * .37) % 2}s"></i>`).join('');
+  body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
+  const sparks = Array.from({ length: 16 }, (_, i) => {
+    const a = i / 16 * Math.PI * 2 + rand(-.2, .2), r = rand(.75, 1.2);
+    return `<i class="ch-sp ${i % 3 ? '' : 'dr'}" style="--x:${(Math.cos(a) * 8.5 * r).toFixed(2)}rem;--y:${(Math.sin(a) * 7 * r).toFixed(2)}rem;--s:${rand(.45, 1).toFixed(2)};--du:${rand(1.8, 3.2).toFixed(2)}s;--de:-${rand(0, 3).toFixed(2)}s"></i>`;
+  }).join('');
   body.innerHTML = `
-    <div class="ch-top">
-      <span class="ch-rar" id="chRar">${CHEST[rar].name}</span>
-      <p class="ch-sub">${S.chests.length > 1 ? `${S.chests.length} coffres à ouvrir` : 'coffre à ouvrir'}</p>
-    </div>
+    <p class="ch-rar" id="chRar">${CHEST[rar].name}</p>
     <div class="ch-stage" id="chStage" role="button" tabindex="0" aria-label="Ouvrir le coffre">
-      <i class="ch-rays"></i><i class="ch-glow"></i><i class="ch-aura"></i>${sparks}
-      <div class="ch-bob"><div class="ch-tilt"><div class="chest" id="chChest">${chestSvg(rar)}</div></div></div>
-      <i class="ch-beam"></i><i class="ch-shadow"></i>
+      <i class="ch-rays"></i><i class="ch-glow"></i><i class="ch-beam"></i>${sparks}
+      <div class="ch-bob"><div class="chest" id="chChest">${chestSvg(rar)}</div></div>
+      <i class="ch-shadow"></i>
     </div>
-    <p class="ch-hint" id="chHint">touche pour ouvrir</p>
-    <div class="ch-dots" aria-hidden="true">${'<i></i>'.repeat(CHEST_TAPS)}</div>
-    <div class="ch-loot" id="chLoot"></div>
-    <div class="ch-btns" id="chBtns"></div>`;
-  ch = { rar, open: false, taps: 0, need: CHEST_TAPS, rank: rankIndex(S.xp) };
-  body.style.setProperty('--k', 0);
+    <p class="ch-hint" id="chHint">touche pour ouvrir !</p>
+    <i class="ch-dark"></i>`;
+  ch = { rar, open: false, rank: rankIndex(S.xp), loot: [], i: 0 };
   if (!dlg.open) dlg.showModal();
   haptic('light');
 }
-// Il faut toucher plusieurs fois : à chaque coup le coffre sursaute un peu plus fort et la lumière filtre davantage
-// sous le couvercle. Au dernier, il saute : le couvercle s'ouvre, la lumière jaillit, puis les lots sortent.
+// Un seul toucher : le coffre peut d'abord monter d'un cran (ou deux), puis il s'ouvre.
 function tapChest() {
   if (!ch || ch.open) return;
-  const body = $('#chestBody');
-  ch.taps++;
-  const k = ch.taps / ch.need;
-  body.style.setProperty('--k', k.toFixed(3));
-  body.querySelectorAll('.ch-dots i').forEach((d, i) => d.classList.toggle('on', i < ch.taps));
-  if (ch.taps >= ch.need) return crackChest();
-  const left = ch.need - ch.taps, more = left === 1 ? 'encore une fois !' : `encore ${left}`;
-  if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) return upgradeChest(more);
-  $('#chHint').textContent = left === 1 ? more : `continue · ${more}`;
-  body.classList.remove('hit', 'up'); void body.offsetWidth; body.classList.add('hit');
-  haptic(k > .5 ? 'medium' : 'light'); sfx('knock', ch.taps - 1);
+  ch.open = true;
+  const fast = calm.matches;
+  const step = () => {
+    if (!ch) return;
+    if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) { upgradeChest(); chT.push(setTimeout(step, fast ? 0 : 950)); }
+    else crackChest();
+  };
+  $('#chestBody').classList.add('go');
+  haptic('light'); sfx('knock', 2);
+  chT.push(setTimeout(step, fast ? 0 : 180));
 }
-// Le coffre monte d'un cran : éclair, il change de matière et grandit, la pastille de rareté saute.
-function upgradeChest(more) {
+// Le coffre monte d'un cran : éclair, le fond prend la couleur de la nouvelle rareté, le coffre change de matière et grandit.
+function upgradeChest() {
   const body = $('#chestBody');
   ch.rar = CHEST_NEXT[ch.rar];
-  body.classList.remove('hit', 'up', 'commun', 'rare', 'epique'); void body.offsetWidth;
+  body.classList.remove('up', 'commun', 'rare', 'epique'); void body.offsetWidth;
   body.classList.add(ch.rar, 'up');
   $('#chChest').innerHTML = chestSvg(ch.rar);
   $('#chRar').textContent = CHEST[ch.rar].name;
-  $('#chHint').textContent = `coffre ${CHEST[ch.rar].name} ! · ${more}`;
+  burst($('#chChest'), { color: '#fff', n: 16, dist: 6, stars: .5 });
   haptic('success'); sfx('up', ch.rar === 'epique');
 }
+// Le coffre s'écrase, saute, le couvercle bascule et une lumière dorée jaillit dans une gerbe d'étincelles ;
+// puis l'écran s'assombrit et laisse place aux récompenses.
 function crackChest() {
-  if (!ch || ch.open) return;
-  ch.open = true;
   const body = $('#chestBody'), fast = calm.matches;
+  const at = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, fast ? 0 : ms));
   S.chests.shift();
   S.stats.chestsOpen = (S.stats.chestsOpen || 0) + 1;
-  const loot = applyLoot(lootOf(ch.rar));
+  ch.loot = applyLoot(lootOf(ch.rar));
   save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
-  body.classList.remove('hit'); body.classList.add('shake');
-  haptic('medium'); sfx('knock', ch.need);
-  chT.push(setTimeout(() => {
+  body.classList.remove('up'); body.classList.add('go', 'squash');
+  haptic('medium');
+  at(240, () => {
     body.classList.add('open');
     haptic('success'); sfx('chest');
-    chT.push(setTimeout(() => {
-      $('#chLoot').innerHTML = loot.map(lootHTML).join('');
-      const left = S.chests.length;
-      $('#chBtns').innerHTML = left
-        ? `<button class="pill solid wide" id="chNext">ouvrir le suivant · ${left}</button><button class="ghost" id="chLater">plus tard</button>`
-        : `<button class="pill solid wide" id="chOk">continuer</button>`;
-      body.classList.add('loot-on');
-      body.insertAdjacentHTML('beforeend', confettiHTML(ch.rar === 'epique' ? 50 : ch.rar === 'rare' ? 36 : 24, 'now'));
-      if (loot.some(l => l.k === 'coins')) chT.push(setTimeout(() => sfx('harvest'), fast ? 0 : 350));
-      achv(1600);
-    }, fast ? 0 : 520));
-  }, fast ? 0 : 300));
+    burst($('#chChest'), { color: '#fff', n: 24, dist: 8, stars: .6 });
+  });
+  at(1700, () => body.classList.add('dim'));          // fondu au noir
+  at(2300, () => showReward(0));
+  achv(4000);
+}
+// Une récompense : sur fond sombre, le lot apparaît, puis des bulles à sa couleur poussent un peu partout et
+// recouvrent l'écran ; d'autres bulles, avec son icône, montent ensuite doucement derrière.
+function showReward(i) {
+  const body = $('#chestBody'), l = ch.loot[i], [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
+  ch.i = i;
+  const wipe = Array.from({ length: 10 }, (_, j) => `<i style="--x:${rand(5, 95).toFixed(0)}%;--y:${(j / 9 * 100 + rand(-8, 8)).toFixed(0)}%;--s:${rand(45, 95).toFixed(0)}vmax;--t:${(j * .055 + rand(0, .05)).toFixed(2)}s"></i>`).join('');
+  const bubs = Array.from({ length: 11 }, () => `<i class="rw-b" style="--x:${rand(-8, 92).toFixed(0)}%;--s:${rand(3, 8.5).toFixed(1)}rem;--du:${rand(7, 13).toFixed(1)}s;--de:-${rand(0, 12).toFixed(1)}s;--w:${rand(-1.5, 1.5).toFixed(1)}rem">${ico(RW_ICO[l.k])}</i>`).join('');
+  const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`
+    : left ? `<button class="rw-ok" id="chNext">coffre suivant · ${left}</button><button class="rw-later" id="chLater">plus tard</button>`
+    : `<button class="rw-ok" id="chOk">continuer</button>`;
+  body.insertAdjacentHTML('beforeend', `
+    <section class="rw lk-${l.k}${i ? '' : ' first'}" aria-live="polite">
+      <div class="rw-wipe">${wipe}</div><div class="rw-bg"></div><div class="rw-bubs">${bubs}</div>
+      <div class="rw-in"><div class="rw-art">${rwArt(l)}</div><b class="rw-val">${val}</b><p class="rw-txt">${txt}</p></div>
+      <div class="rw-btns">${btns}</div>
+    </section>`);
+  const old = [...body.querySelectorAll('.rw')].slice(0, -1), fast = calm.matches;
+  chT.push(setTimeout(() => old.forEach(x => x.remove()), fast ? 0 : 1300));
+  sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('light');
+  chT.push(setTimeout(() => { if (ch) { sfx('bubbles'); haptic('success'); } }, fast ? 0 : i ? 0 : 380));
 }
 function bindChest() {
   const dlg = $('#dlgChest'), body = $('#chestBody');
   body.addEventListener('click', e => {
-    if (e.target.closest('#chNext')) return openChest();
+    if (e.target.closest('#rwNext')) { if (ch && ch.i < ch.loot.length - 1) { sfx('next'); showReward(ch.i + 1); } return; }
+    if (e.target.closest('#chNext')) { sfx('next'); return openChest(); }
     if (e.target.closest('#chOk, #chLater')) return dlg.close();
-    if (ch && !ch.open) tapChest();                      // toucher n'importe où frappe le coffre
+    if (ch && !ch.open) tapChest();                      // toucher n'importe où ouvre le coffre
   });
   dlg.addEventListener('keydown', e => { if (ch && !ch.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapChest(); } });
   dlg.addEventListener('close', () => {
