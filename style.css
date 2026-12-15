@@ -1259,6 +1259,8 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch.low .ch-sp { opacity: 0 !important; transition: opacity .3s; }
 .ch.low .ch-beam { opacity: .55; }
 .ch.give .ch-bob { animation: ch-give .4s cubic-bezier(.3, 1.6, .5, 1); }
+.ch.drop .ch-stage { transform: translateY(calc(var(--dy, 0px) + 70vh)) scale(.8); transition: transform .7s cubic-bezier(.5, -.45, .85, .6); }
+.ch.drop .ch-rays, .ch.drop .ch-glow, .ch.drop .ch-beam { opacity: 0 !important; transition: opacity .3s; }
 @keyframes ch-give { 0% { transform: translateY(.3rem) scale(1.08, .9); } 45% { transform: translateY(-.5rem) scale(.96, 1.05); } }
 
 /* ---- Récompenses : derrière le coffre, des bulles à la couleur du lot montent du bas et recouvrent l'écran, qui prend

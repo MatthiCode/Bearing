@@ -3153,6 +3153,7 @@ function crackChest() {
 const chAt = (ms, fn) => chT.push(setTimeout(() => { if (ch) fn(); }, calm.matches ? 0 : ms));
 // Une récompense : des bulles à sa couleur montent du bas et recouvrent l'écran, puis le lot sort du coffre (caché
 // derrière sa façade tant qu'il est dedans), monte jusqu'en haut, et son chiffre et sa phrase apparaissent dessous.
+// Une fois le dernier lot sorti, le coffre vide prend un petit élan et quitte la page par le bas.
 // D'autres bulles, avec son icône, montent ensuite doucement derrière.
 function showReward(i) {
   const body = $('#chestBody'), l = ch.loot[i];
@@ -3179,6 +3180,7 @@ function emerge(l, i) {
     burst(body.querySelector('.rw-fly:not(.gone) .rw-art'), { color: '#fff', n: 18, dist: 6, stars: .6 });
     sfx(l.k === 'coins' ? 'harvest' : 'xp'); haptic('success');
   });
+  if (i === ch.loot.length - 1) chAt(1050, () => { body.classList.add('drop'); sfx('jump', false); haptic('light'); });   // vide : il quitte la page par le bas
   chAt(380, () => {
     const [val, txt] = rwInfo(l), last = i === ch.loot.length - 1, left = S.chests.length;
     const btns = !last ? `<button class="rw-ok" id="rwNext">continuer</button>`
