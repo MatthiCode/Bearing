@@ -4149,7 +4149,7 @@ function renderShop() {
       right: S.premium ? '<span class="sh-price free">∞</span>' : full ? '<span class="sh-price max">max</span>' : price(FREEZE_PRICE) })}
 
     <h2 class="sh-sec">quêtes à deux</h2>
-    ${card({ buy: 'reroll', art: SHOP_ART.reroll, name: 'relance de quête', meta: S.premium ? 'change la quête du jour' : `${S.rerolls}/${REROLL_MAX} · change la quête du jour`, off: S.premium || S.rerolls >= REROLL_MAX,
+    ${card({ buy: 'reroll', art: SHOP_ART.reroll, name: 'relance de quête', meta: S.premium ? '' : `${S.rerolls}/${REROLL_MAX}`, off: S.premium || S.rerolls >= REROLL_MAX,
       right: S.premium ? '<span class="sh-price free">∞</span>' : S.rerolls >= REROLL_MAX ? '<span class="sh-price max">max</span>' : price(REROLL_PRICE) })}
 
     <h2 class="sh-sec">couleurs</h2>
@@ -4907,17 +4907,24 @@ function questsHTML(u) {
 // Proposition du jour : un ami et une quête tirés au hasard, parmi ce qui est libre (pas déjà une quête de cette sorte).
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function questHour(d) { let h = 0; for (const c of d + (acct ? acct.id : '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 10 + h % 10; }
-function rollQuest() {
+// same : quête à éviter (relance) ; on retombe dessus seulement s'il n'y a rien d'autre.
+function rollQuest(same) {
   const friends = ((FR && FR.friends) || []).filter(f => f.id);
   const free = (f, k) => !((f.duo && f.duo.q) || []).some(q => q.k === k && !q.done);
-  const kinds = Math.random() < 1 / 3 ? ['goal', 'same'] : ['same', 'goal'];
-  for (const k of kinds) {
-    const ok = friends.filter(f => free(f, k));
-    if (!ok.length) continue;
-    const f = pick(ok);
-    return k === 'goal' ? { f, q: { k, cat: '', n: pick(Q_GOAL) } } : { f, q: { k, cat: pick(CATS).id, n: pick(Q_SAME) } };
-  }
-  return null;
+  const one = () => {
+    const kinds = Math.random() < 1 / 3 ? ['goal', 'same'] : ['same', 'goal'];
+    for (const k of kinds) {
+      const ok = friends.filter(f => free(f, k));
+      if (!ok.length) continue;
+      const f = pick(ok);
+      return k === 'goal' ? { f, q: { k, cat: '', n: pick(Q_GOAL) } } : { f, q: { k, cat: pick(CATS).id, n: pick(Q_SAME) } };
+    }
+    return null;
+  };
+  const key = r => r && [r.f.id, r.q.k, r.q.cat, r.q.n].join('|');
+  let r = one();
+  for (let i = 0; same && r && key(r) === key(same) && i < 20; i++) r = one();
+  return r;
 }
 let qpBusy = false;
 async function maybeQuestPop(force = false) {
@@ -4936,25 +4943,43 @@ async function maybeQuestPop(force = false) {
     openQuestPop(r.f, r.q);
   } finally { qpBusy = false; }
 }
+const REROLL_ICO = '<svg class="re-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>';
 function openQuestPop(f, q) {
   S.questPop = today(); save();
-  const dlg = $('#dlgAcct'), c = CAT[q.cat];
+  const dlg = $('#dlgAcct');
+  let cur = { f, q };
   const me = { avatar: S.profile.avatar || '', name: S.profile.name || 'toi', color: S.profile.bannerColor || '' };
-  $('#acctBody').innerHTML = `
-    <div class="qp"${c ? ` style="--qc:${c.color}"` : ''}>
+  const reBtn = () => S.premium || S.rerolls > 0
+    ? `<button class="qp-re" type="button" id="qpRe">${REROLL_ICO}relancer${S.premium ? '' : ` <b>${S.rerolls}</b>`}</button>`
+    : `<button class="qp-re buy" type="button" id="qpBuy">${REROLL_ICO}relancer <span>${ico('Coin')}${REROLL_PRICE}</span></button>`;
+  const draw = spin => {
+    const { f, q } = cur, c = CAT[q.cat];
+    $('#acctBody').innerHTML = `
+    <div class="qp ${spin ? 'spin' : ''}"${c ? ` style="--qc:${c.color}"` : ''}>
       <div class="qp-avs">${avHTML(me, 'qp-av')}<span class="qp-ico">${ico(q.k === 'goal' ? 'Tasks' : c ? c.ico : 'Calendar')}</span>${avHTML(f, 'qp-av')}</div>
       <small class="qp-k">${q.k === 'goal' ? 'objectif commun' : 'nouvelle quête'} avec ${esc(frName(f))}</small>
       <h3 class="qp-t">${q.k === 'goal' ? `commencer un objectif commun de ${q.n} tâches` : esc(questName(q))}</h3>
       <p class="qp-d">${questDesc(q, frName(f))}</p>
       <p class="qp-r">${ico('Xp')}+${QUEST_XP} xp ${ico('ChestEpic')}un coffre <span>chacun</span></p>
       <button class="primary" id="qpGo">${ico('Sparkles')}commencer</button>
-      <button class="ghost" type="button" id="qpNo">plus tard</button>
+      <div class="qp-foot"><button class="ghost" type="button" id="qpNo">plus tard</button>${reBtn()}</div>
     </div>`;
+  };
+  const reroll = () => {
+    const r = rollQuest(cur);
+    if (!r) { nope('pas d’autre quête possible'); return; }
+    if (!S.premium) S.rerolls--;
+    save(); cur = r; draw(true); haptic('medium'); sfx('pick');
+  };
+  draw(false);
   dlg.oncancel = null;
   dlg.onclick = async e => {
     if (e.target.closest('#qpNo')) { dlg.close(); haptic('light'); return; }
+    if (e.target.closest('#qpRe')) { reroll(); return; }
+    if (e.target.closest('#qpBuy')) { buyReroll(() => setTimeout(() => { if (dlg.open) draw(false); }, 0)); return; }
     const go = e.target.closest('#qpGo'); if (!go) return;
     go.disabled = true;
+    const { f, q } = cur;
     try {
       const { s, j } = await api('/duo/start', { id: f.id, k: q.k, cat: q.cat, n: q.n });
       if (s !== 200) { nope(j.error || 'impossible'); go.disabled = false; return; }
