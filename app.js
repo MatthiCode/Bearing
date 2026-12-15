@@ -2675,6 +2675,7 @@ function tickBoost() {
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
 // Icône d'un coffre, selon sa rareté (commun = rare, rare = épique, epique = légendaire).
 const CHEST_ICO = { commun: 'ChestRare', rare: 'ChestEpic', epique: 'ChestLegend' };
+const CHEST_COL = { commun: ['#ffd98a', '#e0963a', '#9a5a26'], rare: ['#f4f8fc', '#a9b6c4', '#5f6b79'], epique: ['#ffc4f2', '#b06dff', '#4f22a0'] };   // dégradé de chaque rareté
 const chestIco = (cls = '', rar = 'commun') => ico(CHEST_ICO[rar] || CHEST_ICO.commun, ('chest-ico ' + cls).trim());
 let chestAuto = false, dayAuto = false, ch = null, chT = [];
 // Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
@@ -3005,12 +3006,29 @@ function lootHTML(l, i) {
   return `<div class="loot lk-${l.k}" style="--i:${i}"><i>${ico(icon)}</i><span><b>${title}</b><small>${note}</small></span></div>`;
 }
 
+// Le coffre de l'écran d'ouverture, tiré de l'icône de sa rareté : la caisse, le couvercle (à part, pour qu'il se
+// soulève), la serrure plus claire, une lueur entre les deux qui monte avec les coups, et un reflet en haut.
+function chestSvg(rar) {
+  const raw = self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun], tf = (raw.match(/transform="([^"]+)"/) || [])[1] || '';
+  const ds = [...raw.matchAll(/ d="([^"]+)"/g)].map(m => m[1]), [body, lid] = ds[0].split(/Z(?=M)/i);
+  const c = CHEST_COL[rar] || CHEST_COL.commun, g = `<g transform="${tf}">`;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>
+      <linearGradient id="chsF" x1="0" y1="0" x2="0" y2="1">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient>
+      <linearGradient id="chsL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>
+      <radialGradient id="chsG"><stop offset="0" stop-color="#fff"/><stop offset=".45" style="stop-color:var(--glow)" stop-opacity=".9"/><stop offset="1" style="stop-color:var(--glow)" stop-opacity="0"/></radialGradient>
+      <clipPath id="chsC">${g}<path d="${body}Z"/></g></clipPath><clipPath id="chsD">${g}<path d="${lid}"/></g></clipPath></defs>
+    ${g}<path d="${body}Z" fill="url(#chsF)"/></g>
+    <rect x="0" y="9" width="24" height="3.4" fill="#fff" opacity=".18" clip-path="url(#chsC)"/>
+    ${g}<path d="${ds[1] || ''}" fill="url(#chsL)"/></g>
+    <ellipse class="chs-in" cx="12" cy="8.7" rx="10" ry="3" fill="url(#chsG)"/>
+    <g class="chs-lid">${g}<path d="${lid}" fill="url(#chsF)"/></g><rect x="0" y="0" width="24" height="3.2" fill="#fff" opacity=".22" clip-path="url(#chsD)"/></g>
+  </svg>`;
+}
 function openChest() {
   if (!S.chests.length) return;
   const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // rare au départ, sauf un coffre acheté épique ou légendaire
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
-  const face = cls => `<i class="${cls}"></i>`;
   const sparks = Array.from({ length: 10 }, (_, i) => `<i class="ch-sp" style="--a:${i * 36 + 12}deg;--r:${7 + (i % 3) * 1.6}rem;--t:${(i * .37) % 2}s"></i>`).join('');
   body.innerHTML = `
     <div class="ch-top">
@@ -3019,10 +3037,7 @@ function openChest() {
     </div>
     <div class="ch-stage" id="chStage" role="button" tabindex="0" aria-label="Ouvrir le coffre">
       <i class="ch-rays"></i><i class="ch-glow"></i><i class="ch-aura"></i>${sparks}
-      <div class="ch-bob"><div class="ch-tilt"><div class="chest" id="chChest">
-        <div class="cb">${face('fr')}${face('bk')}${face('sl')}${face('sr')}${face('bt')}${face('in')}<i class="lock"></i></div>
-        <div class="cl">${face('fr')}${face('bk')}${face('sl')}${face('sr')}<i class="tp"><b class="emb"></b></i>${face('un')}</div>
-      </div></div></div>
+      <div class="ch-bob"><div class="ch-tilt"><div class="chest" id="chChest">${chestSvg(rar)}</div></div></div>
       <i class="ch-beam"></i><i class="ch-shadow"></i>
     </div>
     <p class="ch-hint" id="chHint">touche pour ouvrir</p>
@@ -3056,6 +3071,7 @@ function upgradeChest(more) {
   ch.rar = CHEST_NEXT[ch.rar];
   body.classList.remove('hit', 'up', 'commun', 'rare', 'epique'); void body.offsetWidth;
   body.classList.add(ch.rar, 'up');
+  $('#chChest').innerHTML = chestSvg(ch.rar);
   $('#chRar').textContent = CHEST[ch.rar].name;
   $('#chHint').textContent = `coffre ${CHEST[ch.rar].name} ! · ${more}`;
   haptic('success'); sfx('up', ch.rar === 'epique');
@@ -3882,9 +3898,8 @@ const SHOP_ART = (() => {
 
   // Coffres : l'icône de la rareté (rare, épique, légendaire) en grand, remplie d'un dégradé à sa couleur, avec un
   // reflet clair en haut ; un halo et des étoiles pour l'épique et le légendaire.
-  const CH_COL = { commun: ['#ffd98a', '#e0963a', '#9a5a26'], rare: ['#f4f8fc', '#a9b6c4', '#5f6b79'], epique: ['#ffc4f2', '#b06dff', '#4f22a0'] };
   const chest = (r = 'commun') => {
-    const c = CH_COL[r] || CH_COL.commun, k = 'sc' + r, art = self.ICONS[CHEST_ICO[r] || CHEST_ICO.commun];
+    const c = CHEST_COL[r] || CHEST_COL.commun, k = 'sc' + r, art = self.ICONS[CHEST_ICO[r] || CHEST_ICO.commun];
     const aura = r === 'epique' ? `<circle cx="32" cy="31" r="30" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="31" r="28" fill="url(#${k}a)"/>` : '';
     const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#b57bff" stop-opacity=".6"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>`
       : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#cfe6ff" stop-opacity=".3"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient>` : '';

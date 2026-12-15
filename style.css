@@ -1136,122 +1136,41 @@ dialog.chest-full { position: fixed; inset: 0; width: 100%; height: 100%; margin
 dialog.chest-full::backdrop { background: var(--bg); }
 dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch {
-  /* Couleurs par rareté : face avant, côtés, fond, dessus, ferrures */
-  --c1: #3b3b3b; --c2: #2b2b2b; --c3: #1c1c1c; --ct: #4a4a4a; --band: #a6a6a6; --glow: #fff;
-  --w: 10rem; --h: 5.4rem; --d: 6.8rem; --lh: 2.7rem;
+  --glow: #fff; --w: 10rem;   /* lumière et largeur du coffre, selon la rareté */
   position: relative; height: 100%; display: flex; flex-direction: column; align-items: center;
   padding: max(env(safe-area-inset-top), 2rem) 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); text-align: center;
   user-select: none; -webkit-user-select: none; overflow: hidden; touch-action: manipulation; color: var(--text);
 }
-/* Trois coffres bien distincts : bois cerclé de fer (commun), acier riveté (rare), obsidienne aux ferrures lumineuses (épique) */
-.ch.commun { --c1: #7b5333; --c2: #5e3f26; --c3: #3a2616; --ct: #8c603b; --band: #34302c; --glow: #ffd79e; --w: 9rem; --h: 5rem; --d: 6.2rem; --lh: 2.3rem; }
-.ch.rare { --c1: #9aa6b2; --c2: #77838f; --c3: #47505a; --ct: #b3bfca; --band: #39424c; --glow: #d6ebff; --gem: var(--accent); }
-.ch.epique { --c1: #171717; --c2: #0f0f0f; --c3: #080808; --ct: #1f1f1f; --band: var(--accent); --glow: var(--accent); --gem: var(--accent); --w: 11rem; --h: 5.9rem; --d: 7.3rem; --lh: 3rem; }
+/* Trois coffres : rare (doré), épique (argenté), légendaire (violet), de plus en plus grands */
+.ch.commun { --glow: #ffd79e; --w: 9.5rem; }
+.ch.rare { --glow: #d6ebff; --w: 10.5rem; }
+.ch.epique { --glow: #d39bff; --w: 12rem; }
 .ch-top { margin-top: 2.5vh; display: flex; flex-direction: column; align-items: center; gap: .55rem; transition: transform .5s var(--ease); }
 .ch-rar { font-size: .82rem; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; padding: .45rem 1rem .45rem 1.28rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
-.ch.commun .ch-rar { background: #2a1c11; color: #e9c08f; border-color: #5a3c22; }
+.ch.commun .ch-rar { background: linear-gradient(180deg, #ffe7a6, #e0963a); color: #4a2a08; border-color: transparent; box-shadow: 0 0 1rem rgba(255, 196, 90, .25); }
 .ch.rare .ch-rar { background: linear-gradient(180deg, #e6ecf1, #9aa6b2); color: #1b2128; border-color: transparent; box-shadow: 0 0 1rem rgba(214, 235, 255, .25); }
-.ch.epique .ch-rar { background: #000; color: var(--accent); border-color: var(--accent); box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent) 45%, transparent); }
+.ch.epique .ch-rar { background: linear-gradient(180deg, #f0d2ff, #a35cff); color: #2a0b52; border-color: transparent; box-shadow: 0 0 1.2rem rgba(190, 120, 255, .45); }
 .ch-sub { font-size: .85rem; color: var(--muted); }
 
-.ch-stage { position: relative; flex: 1; width: 100%; max-height: 24rem; min-height: 15rem; display: grid; place-items: center; perspective: 42rem; cursor: pointer; outline: none; transition: flex .6s var(--ease); }
-.ch-bob, .ch-tilt, .chest, .cb, .cl { transform-style: preserve-3d; }
+.ch-stage { position: relative; flex: 1; width: 100%; max-height: 24rem; min-height: 15rem; display: grid; place-items: center; cursor: pointer; outline: none; transition: flex .6s var(--ease); }
 .ch-bob { animation: ch-bob 2.6s ease-in-out infinite; }
 @keyframes ch-bob { 50% { transform: translateY(-.55rem); } }
-.ch-tilt { transform: rotateX(-22deg) rotateY(-30deg); animation: ch-sway 5s ease-in-out infinite; }
-@keyframes ch-sway { 50% { transform: rotateX(-22deg) rotateY(-14deg); } }
-.chest { position: relative; width: var(--w); height: calc(var(--h) + var(--lh)); }
-.cb, .cl { position: absolute; left: 0; width: var(--w); }
-.cb { bottom: 0; height: var(--h); }
-.cl { top: 0; height: var(--lh); transform-origin: 50% 100% calc(var(--d) / -2); transition: transform .7s cubic-bezier(.25, 1.6, .45, 1); }
-.chest i { position: absolute; display: block; }
-/* Faces : planches (lignes fines), deux ferrures verticales, bord métallique */
-.chest .fr, .chest .bk { left: 0; top: 0; width: 100%; height: 100%; }
-.cb .fr, .cl .fr { transform: translateZ(calc(var(--d) / 2)); }
-.cb .bk, .cl .bk { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
-.chest .sl, .chest .sr { top: 0; height: 100%; width: var(--d); left: calc((var(--w) - var(--d)) / 2); }
-.chest .sl { transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
-.chest .sr { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
-.cb .bt, .cb .in { left: 0; width: 100%; height: var(--d); top: calc((var(--h) - var(--d)) / 2); }
-.cb .bt { transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); background: var(--c3); }
-.cb .in { transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 1.1rem)); background: radial-gradient(closest-side, #fff, var(--glow) 45%, color-mix(in srgb, var(--glow) 30%, #000)); opacity: 0; transition: opacity .3s; }
-.cl .tp, .cl .un { left: 0; width: 100%; height: var(--d); top: calc((var(--lh) - var(--d)) / 2); }
-.cl .tp { transform: rotateX(90deg) translateZ(calc(var(--lh) / 2)); }
-.cl .un { transform: rotateX(-90deg) translateZ(calc(var(--lh) / 2)); background: var(--c3); }
-.chest .fr, .chest .bk, .cl .tp {
-  background:
-    linear-gradient(90deg, transparent 15%, var(--band) 15% 25%, transparent 25% 75%, var(--band) 75% 85%, transparent 85%),
-    repeating-linear-gradient(0deg, transparent 0 1.05rem, rgba(0, 0, 0, .22) 1.05rem 1.15rem),
-    var(--c1);
-  box-shadow: inset 0 0 0 .24rem var(--band);
-}
-.chest .bk { background-color: var(--c3); }
-.cl .tp { background-color: var(--ct); }
-.chest .sl, .chest .sr { background: repeating-linear-gradient(0deg, transparent 0 1.05rem, rgba(0, 0, 0, .25) 1.05rem 1.15rem), var(--c2); box-shadow: inset 0 0 0 .24rem var(--band); }
-.cl .fr { border-radius: .35rem .35rem 0 0; }
-/* Serrure : sur la face avant, à cheval sur le couvercle */
-.cb .lock { left: calc(50% - 1.05rem); top: -1.15rem; width: 2.1rem; height: 2.5rem; border-radius: .45rem .45rem .7rem .7rem; transform: translateZ(calc(var(--d) / 2 + 2px)); background: linear-gradient(160deg, color-mix(in srgb, var(--band) 70%, #fff), var(--band)); box-shadow: 0 .15rem .3rem rgba(0, 0, 0, .45); }
-.cb .lock::after { content: ""; position: absolute; left: 50%; top: 42%; width: .42rem; height: .8rem; margin-left: -.21rem; border-radius: .21rem .21rem .08rem .08rem; background: var(--c3); }
-.ch.epique .chest .fr, .ch.epique .chest .sl, .ch.epique .chest .sr, .ch.epique .cl .tp { box-shadow: inset 0 0 0 .24rem var(--band), inset 0 0 1.4rem color-mix(in srgb, var(--accent) 22%, transparent); }
-/* Commun : planches de bois veinées, deux fines lanières de fer, cadre de bois sombre, petite serrure */
-.ch.commun .chest .fr, .ch.commun .chest .bk, .ch.commun .cl .tp {
-  background:
-    linear-gradient(90deg, transparent 12%, var(--band) 12% 19%, transparent 19% 81%, var(--band) 81% 88%, transparent 88%),
-    repeating-linear-gradient(0deg, transparent 0 .95rem, rgba(0, 0, 0, .42) .95rem 1.07rem),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 .25rem, transparent .25rem .8rem, rgba(0, 0, 0, .06) .8rem 1.1rem),
-    var(--c1);
-  box-shadow: inset 0 0 0 .2rem #2c1c10;
-}
-.ch.commun .chest .bk { background-color: var(--c3); }
-.ch.commun .cl .tp { background-color: var(--ct); }
-.ch.commun .chest .sl, .ch.commun .chest .sr { background: repeating-linear-gradient(0deg, transparent 0 .95rem, rgba(0, 0, 0, .42) .95rem 1.07rem), var(--c2); box-shadow: inset 0 0 0 .2rem #2c1c10; }
-.ch.commun .cb .lock { left: calc(50% - .8rem); top: -.8rem; width: 1.6rem; height: 1.9rem; border-radius: .3rem; background: linear-gradient(160deg, #6d6863, #3b3733); }
-/* Rare : plaques d'acier brossé, trois bandes, rivets aux coins, gemme sur la serrure, médaillon sur le couvercle */
-.ch.rare .chest .fr, .ch.rare .chest .bk, .ch.rare .cl .tp, .ch.rare .chest .sl, .ch.rare .chest .sr {
-  background:
-    radial-gradient(.14rem circle at .7rem .7rem, #eef3f7 85%, transparent),
-    radial-gradient(.14rem circle at calc(100% - .7rem) .7rem, #eef3f7 85%, transparent),
-    radial-gradient(.14rem circle at .7rem calc(100% - .7rem), #eef3f7 85%, transparent),
-    radial-gradient(.14rem circle at calc(100% - .7rem) calc(100% - .7rem), #eef3f7 85%, transparent),
-    linear-gradient(90deg, transparent 10%, var(--band) 10% 17%, transparent 17% 46.5%, var(--band) 46.5% 53.5%, transparent 53.5% 83%, var(--band) 83% 90%, transparent 90%),
-    linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .2)),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px),
-    var(--c1);
-  box-shadow: inset 0 0 0 .3rem var(--band), inset 0 0 0 .38rem rgba(255, 255, 255, .18);
-}
-.ch.rare .chest .sl, .ch.rare .chest .sr { background-color: var(--c2); }
-.ch.rare .chest .bk { background-color: var(--c3); }
-.ch.rare .cl .tp { background-color: var(--ct); }
-.ch.rare .cb .lock { background: linear-gradient(160deg, #e6ecf1, #8995a1); }
-/* Épique : obsidienne, coins ouvragés et bandes à la couleur de l'app qui brillent, reflet qui passe, gemme, emblème, aura au sol */
-.ch.epique .chest .fr, .ch.epique .chest .bk, .ch.epique .cl .tp, .ch.epique .chest .sl, .ch.epique .chest .sr {
-  background:
-    linear-gradient(135deg, var(--band) 0 .95rem, transparent .95rem), linear-gradient(225deg, var(--band) 0 .95rem, transparent .95rem),
-    linear-gradient(45deg, var(--band) 0 .95rem, transparent .95rem), linear-gradient(315deg, var(--band) 0 .95rem, transparent .95rem),
-    linear-gradient(90deg, transparent 22%, var(--band) 22% 27%, transparent 27% 73%, var(--band) 73% 78%, transparent 78%),
-    linear-gradient(135deg, rgba(255, 255, 255, .09), transparent 45%),
-    var(--c1);
-}
-.ch.epique .chest .sl, .ch.epique .chest .sr { background-color: var(--c2); }
-.ch.epique .chest .bk { background-color: var(--c3); }
-.ch.epique .cl .tp { background-color: var(--ct); }
-.ch.epique .cb .fr::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%) no-repeat; background-size: 250% 100%; animation: ch-sheen 3.2s ease-in-out infinite; }
-@keyframes ch-sheen { 0%, 40% { background-position: 150% 0; } 100% { background-position: -150% 0; } }
-.ch.epique .cb .lock { width: 2.5rem; height: 2.9rem; left: calc(50% - 1.25rem); top: -1.35rem; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 55%, #fff), var(--accent)); box-shadow: 0 0 1rem color-mix(in srgb, var(--accent) 60%, transparent); }
-/* Gemme de la serrure (rare et épique) */
-.ch.rare .cb .lock::before, .ch.epique .cb .lock::before {
-  content: ""; position: absolute; left: 50%; top: .3rem; width: .62rem; height: .62rem; margin-left: -.31rem; transform: rotate(45deg); border-radius: .12rem;
-  background: linear-gradient(135deg, #fff, var(--gem) 55%, color-mix(in srgb, var(--gem) 60%, #000)); box-shadow: 0 0 .5rem var(--gem);
-}
-.ch.rare .cb .lock::after, .ch.epique .cb .lock::after { top: 55%; }
-.ch.epique .cb .lock::before { width: .8rem; height: .8rem; margin-left: -.4rem; background: linear-gradient(135deg, #fff, var(--gem) 50%, color-mix(in srgb, var(--gem) 45%, #000)); box-shadow: 0 0 .8rem var(--gem); animation: ch-gem 1.6s ease-in-out infinite; }
-@keyframes ch-gem { 50% { box-shadow: 0 0 1.3rem .2rem var(--gem); } }
-/* Emblème sur le couvercle */
-.cl .tp .emb { position: absolute; left: 50%; top: 50%; display: none; }
-.ch.rare .cl .tp .emb { display: block; width: 1.7rem; height: 1.7rem; margin: -.85rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #9aa6b2 45%, #39424c); box-shadow: 0 0 0 .2rem var(--band); }
-.ch.epique .cl .tp .emb { display: block; width: 1.9rem; height: 1.9rem; margin: -.95rem; transform: rotate(45deg); border-radius: .25rem; background: linear-gradient(135deg, #fff, var(--accent) 50%); box-shadow: 0 0 1.2rem var(--accent), 0 0 0 .22rem #000, 0 0 0 .38rem var(--accent); }
+.ch-tilt { animation: ch-sway 5s ease-in-out infinite; }
+@keyframes ch-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+/* Le coffre : l'icône de sa rareté en grand (caisse, couvercle et serrure séparés), remplie d'un dégradé à sa couleur,
+   avec un reflet clair en haut. Le couvercle se soulève un peu à chaque coup (la lumière filtre par la fente), puis
+   bascule à l'ouverture et la lumière jaillit de l'intérieur. */
+.chest { position: relative; width: var(--w); aspect-ratio: 24 / 23; filter: drop-shadow(0 .6rem 1.2rem rgba(0, 0, 0, .5)); }
+.chest svg { display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
+.chs-lid { transform-box: view-box; transform-origin: 4% 36%; transition: transform .7s cubic-bezier(.25, 1.6, .45, 1); }
+.chs-in { opacity: calc(var(--k) * .85); transition: opacity .25s; }
+.chs-shine { mix-blend-mode: soft-light; }
+.ch.hit .chs-lid { animation: chs-lid .38s ease-out; }
+@keyframes chs-lid { 30% { transform: translateY(calc(var(--k) * -1.4px)) rotate(calc(var(--k) * -9deg)); } }
+.ch.open .chs-lid { transform: translateY(-.8px) rotate(-38deg); }
+.ch.open .chs-in { opacity: 1; }
 /* Aura au sol de l'épique */
-.ch-aura { position: absolute; pointer-events: none; display: none; bottom: calc(50% - 7rem); width: 15rem; height: 3.4rem; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 1.4rem color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 1.4rem color-mix(in srgb, var(--accent) 45%, transparent); animation: ch-aura 2.6s ease-in-out infinite; }
+.ch-aura { position: absolute; pointer-events: none; display: none; bottom: calc(50% - 7rem); width: 15rem; height: 3.4rem; border-radius: 50%; border: 2px solid var(--glow); box-shadow: 0 0 1.4rem color-mix(in srgb, var(--glow) 60%, transparent), inset 0 0 1.4rem color-mix(in srgb, var(--glow) 45%, transparent); animation: ch-aura 2.6s ease-in-out infinite; }
 .ch.epique .ch-aura { display: block; }
 @keyframes ch-aura { 50% { transform: scale(1.08); opacity: .55; } }
 .ch.epique .ch-rays { background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--glow) 40%, transparent) 0 5deg, transparent 5deg 14deg); }
@@ -1292,11 +1211,6 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch.commun .ch-dots i.on { background: var(--text); }
 .ch-glow { opacity: calc(.55 + var(--k) * .45); transform: scale(calc(1 + var(--k) * .3)); }
 .ch.commun .ch-glow { opacity: calc(.25 + var(--k) * .55); }
-.cb .fr::before {   /* fente de lumière entre la caisse et le couvercle */
-  content: ""; position: absolute; left: .3rem; right: .3rem; top: -.05rem; height: .2rem; border-radius: 999px;
-  background: #fff; box-shadow: 0 0 .6rem .2rem var(--glow), 0 0 1.6rem .4rem color-mix(in srgb, var(--glow) 60%, transparent);
-  opacity: var(--k); transition: opacity .25s;
-}
 .ch.hit .chest { animation: ch-hit .38s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes ch-hit {
   0% { transform: translateY(.25rem) scale(calc(1 + var(--k) * .08), calc(1 - var(--k) * .08)); }
@@ -1304,11 +1218,9 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   60% { transform: rotateZ(calc(var(--k) * 7deg)); }
   100% { transform: none; }
 }
-.ch.hit .cl { animation: ch-lid .38s ease-out; }
-@keyframes ch-lid { 30% { transform: rotateX(calc(var(--k) * 22deg)); } }
 /* Montée de rareté : éclair, anneau de lumière, le coffre jaillit dans sa nouvelle matière, la pastille saute */
 .ch.up .chest { animation: ch-up .65s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes ch-up { 0% { transform: scale(.6) rotateY(-50deg); } 55% { transform: scale(1.14) rotateY(8deg); } 100% { transform: none; } }
+@keyframes ch-up { 0% { transform: scale(.6) rotate(-12deg); } 55% { transform: scale(1.14) rotate(4deg); } 100% { transform: none; } }
 .ch.up .ch-rar { animation: rar-pop .6s cubic-bezier(.2, 1.8, .4, 1); }
 @keyframes rar-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.25); } }
 .ch.up .ch-stage::before { content: ""; position: absolute; left: 50%; top: 50%; width: 5rem; height: 5rem; margin: -2.5rem; border-radius: 50%; border: .3rem solid var(--glow); box-shadow: 0 0 1.5rem var(--glow); pointer-events: none; opacity: 0; animation: ch-ring .8s ease-out; }
@@ -1325,8 +1237,6 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch.open .ch-dots { opacity: 0; }
 .ch.open .chest { animation: ch-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes ch-pop { 0% { transform: translateY(.3rem) scale(1.12, .9); } 100% { transform: none; } }
-.ch.open .cl { transform: rotateX(118deg); }
-.ch.open .cb .in { opacity: 1; }
 .ch.open .ch-rays { opacity: 1; transform: scale(1); animation: ch-spin 14s linear infinite; }
 @keyframes ch-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 .ch.open .ch-glow { opacity: 1; transform: scale(1.25); }
@@ -1353,8 +1263,8 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-btns .ghost { justify-self: center; animation: sf-in .4s .5s both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.hit .chest, .ch.hit .cl, .ch.up .chest, .ch.up .ch-rar, .ch.up .ch-stage::before, .ch.up .ch-hint, .ch-aura, .ch.epique .cb .fr::after, .ch.epique .cb .lock::before, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
-  .cl { transition: none; }
+  .ch-bob, .ch-tilt, .ch-shadow, .ch-hint, .ch-sp, .ch.hit .chest, .ch.hit .chs-lid, .ch.up .chest, .ch.up .ch-rar, .ch.up .ch-stage::before, .ch.up .ch-hint, .ch-aura, .ch.open .ch-rays, .ch.shake .chest, .ch.open .chest, .loot, .ch-btns > *, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .chs-lid { transition: none; }
 }
 
 /* Invitation « ajoute bearing à ton écran d'accueil » */
