@@ -1506,6 +1506,7 @@ function claim(scope, el) {
   const after = rankIndex(S.xp);
   if (after > before) setTimeout(() => showRankUp(after, before), 900);
   achv(after > before ? 1800 : 1200);
+  lbSoon();
 }
 
 /* ============================== Navigation : barre flottante ============================== */
@@ -2918,6 +2919,7 @@ function bindXp() {
     const x = xr; xr = null; $('#xpBody').className = 'xr';
     if (!x) return;
     if (x.phase === 'fly' || x.phase === 'done') {
+      lbSoon();                                                  // xp récoltée : peut-être un rappel du classement
       if (x.ri2 > x.ri) {                                       // nouveau rang : son écran d'abord, puis la suite (série, journée…)
         setTimeout(() => { showRankUp(x.ri2, x.ri); $('#dlgRankUp').addEventListener('close', () => x.then(), { once: true }); }, calm.matches ? 0 : 250);
         return;
@@ -4623,8 +4625,9 @@ function renderFriends() {
     return;
   }
   const F = FR || { friends: [], reqIn: [], reqOut: [], news: [] }, td = today();
-  const meRow = { id: acct.id, handle: acct.handle, name: S.profile.name, avatar: S.profile.avatar || '', color: S.profile.bannerColor, wk: myWeekXp(), me: true };
-  const board = [meRow, ...F.friends].sort((a, c) => c.wk - a.wk || (a.me ? -1 : c.me ? 1 : 0));
+  // Un 2ᵉ rendu juste après (liste d'amis reçue) reprend l'animation là où elle en est, au lieu de la couper.
+  const board = lbBoard(), going = lbAnim && Date.now() - lbAnim.at < 3000 && lbAnim.key === board.map(lbId).join();
+  const lbPrev = going ? lbAnim.prev : lbSeen(), lbD = lbDelta(board, lbPrev);
   const series = [...F.friends].sort((a, c) => c.fs.n - a.fs.n || c.fs.lit - a.fs.lit);
   const seen = +localStorage.getItem(SEEN_KEY) || 0, news = newsNow(F).slice(0, 8);
   const daysLeft = 6 - ((parse(td).getDay() + 6) % 7);
@@ -4644,11 +4647,7 @@ function renderFriends() {
           ${avHTML(f, 'fs-av')}<span class="fs-n">${flameIco(f.duo)}<b>${f.fs.n}</b></span><small>${esc(frName(f))}</small>
         </button>`).join('')}</div>
       <h2 class="sh-sec lb-h"><span>classement</span><small>${daysLeft ? `encore ${daysLeft} j` : 'dernier jour'}</small></h2>
-      <div class="lb">${board.map((u, i) => `
-        <button class="lb-row ${u.me ? 'lb-me' : ''} ${i < 3 && u.wk ? 't' + (i + 1) : ''}" ${u.me ? 'data-me' : `data-prof="${esc(u.handle)}"`} style="--i:${i}">
-          <i class="lb-pos">${i === 0 && u.wk ? ico('Crown') : i + 1}</i>${avHTML(u)}
-          <b class="lb-name">${u.me ? 'toi' : esc(frName(u))}</b><span class="lb-xp"><b>${u.wk.toLocaleString('fr-FR')}</b> xp</span>
-        </button>`).join('')}</div>`
+      <div class="lb" ${going ? `style="--el:${((Date.now() - lbAnim.at) / 1000).toFixed(2)}s"` : ''}>${lbRows(board, lbPrev)}</div>`
     : `${mzRow('happy', 'fr-mz')}<button class="primary fr-big" id="frInvite2">${ico('Link')}inviter un ami</button>`}
     ${news.length ? `<h2 class="sh-sec">nouvelles</h2><div class="fr-news">${news.map(n => `
       <button class="fr-new ${n.at > seen ? 'new' : ''}" data-prof="${esc(n.who.handle)}">${avHTML(n.who)}<span><b>${esc(frName(n.who))}</b> ${NEWS[n.k] || ''}${n.title ? ` « ${esc(n.title)} »` : ''}</span><small>${ago(n.at)}</small></button>`).join('')}</div>` : ''}
@@ -4659,6 +4658,108 @@ function renderFriends() {
       <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>@${esc(u.handle)}</small></span></button><span class="fr-wait">${ico('Clock')}</span></div>`).join('')}</div>` : ''}`;
   if (!F.friends.length) { const r = b.querySelector('.mz-row'); if (frSaid) { r.classList.add('in'); mascotSay(r.querySelector('.mz-say'), 'invite un ami : vos séries avancent ensemble.'); } else { frSaid = true; mzShow(r, 'invite un ami : vos séries avancent ensemble.', 250); } }
   if (news.length) setTimeout(() => { localStorage.setItem(SEEN_KEY, String(Math.max(seen, ...news.map(n => n.at)))); frDot(); }, 1500);
+  if (F.friends.length) {                                   // place gagnée ou perdue depuis la dernière fois : on la joue une fois
+    if (!going && lbPrev && lbPrev.ids.join() !== board.map(lbId).join()) lbAnim = { prev: lbPrev, at: Date.now(), key: board.map(lbId).join() };
+    lbMark(board);
+    if (lbD.d && !going) setTimeout(() => { haptic(lbD.d > 0 ? 'success' : 'light'); if (lbD.d > 0) sfx('up', false); }, calm.matches ? 0 : 500);
+  }
+}
+/* ---- Classement de la semaine : places gagnées ou perdues, rappel après une tâche
+   On garde l'ordre vu la dernière fois (cette semaine). Au rendu suivant, les lignes qui ont bougé glissent de leur
+   ancienne place à la nouvelle, et la tienne porte « ▲ 1 » ou « ▼ 1 ». Après une récolte d'xp, une petite fenêtre
+   montre le classement : toujours si tu viens de prendre ou de perdre une place, sinon de temps en temps (au hasard,
+   2 fois par jour au plus, 2 h d'écart au moins). */
+const LB_KEY = 'bearing:lb', LBP_KEY = 'bearing:lbPop';
+let lbAnim = null;                                           // animation du classement en cours : ordre d'avant, début
+function lbBoard() {
+  const F = FR || { friends: [] };
+  const meRow = { id: acct ? acct.id : '', handle: acct ? acct.handle : '', name: S.profile.name, avatar: S.profile.avatar || '', color: S.profile.bannerColor, wk: myWeekXp(), me: true };
+  return [meRow, ...(F.friends || [])].sort((a, c) => c.wk - a.wk || (a.me ? -1 : c.me ? 1 : 0));
+}
+const lbId = u => u.me ? 'me' : u.id;
+const lbSeen = () => { const v = readJ(LB_KEY); return v && v.wk === weekStart() && Array.isArray(v.ids) ? v : null; };
+const lbMark = board => { try { localStorage.setItem(LB_KEY, JSON.stringify({ wk: weekStart(), ids: board.map(lbId) })); } catch {} };
+// Places gagnées (amis passés derrière toi) moins places perdues (amis passés devant), parmi ceux déjà là la dernière fois.
+function lbDelta(board, prev) {
+  if (!prev) return { d: 0, won: [], lost: [] };
+  const was = prev.ids, me0 = was.indexOf('me'), me1 = board.findIndex(u => u.me);
+  if (me0 < 0) return { d: 0, won: [], lost: [] };
+  const won = [], lost = [];
+  board.forEach((u, i) => {
+    if (u.me) return;
+    const o = was.indexOf(u.id); if (o < 0) return;
+    if (o < me0 && i > me1) won.push(u); else if (o > me0 && i < me1) lost.push(u);
+  });
+  return { d: won.length - lost.length, won, lost };
+}
+// Lignes du classement (de from à to) ; div : pas de toucher (dans la fenêtre de rappel).
+function lbRows(board, prev, from = 0, to = board.length, div = false) {
+  const was = prev ? prev.ids : null, dl = lbDelta(board, prev).d;
+  return board.slice(from, to).map((u, j) => {
+    const i = from + j, o = was ? was.indexOf(lbId(u)) : -1;
+    const off = o >= 0 && o !== i ? clamp(o, from, to - 1) - i : 0;
+    const cls = ['lb-row', u.me && 'lb-me', i < 3 && u.wk && 't' + (i + 1), off && 'moved', u.me && dl > 0 && 'up', u.me && dl < 0 && 'down'].filter(Boolean).join(' ');
+    const tag = div ? 'div' : 'button', act = div ? '' : u.me ? 'data-me' : `data-prof="${esc(u.handle)}"`;
+    const badge = u.me && dl ? `<em class="lb-dl ${dl > 0 ? 'up' : 'down'}">${ico(dl > 0 ? 'ArrowUp' : 'ArrowDown')}${Math.abs(dl)}</em>` : '';
+    return `<${tag} class="${cls}" ${act} style="--i:${j};--from:${off}">
+          <i class="lb-pos">${i === 0 && u.wk ? ico('Crown') : i + 1}</i>${avHTML(u)}
+          <b class="lb-name">${u.me ? 'toi' : esc(frName(u))}</b>${badge}<span class="lb-xp"><b>${u.wk.toLocaleString('fr-FR')}</b> xp</span>
+        </${tag}>`;
+  }).join('');
+}
+const ordinal = n => n + 'ᵉ';                                 // la 1re place s'écrit « en tête »
+// Après une récolte : attendre que les autres fenêtres (série, coffre, rang…) soient fermées, puis peut-être le rappel.
+let lbWait = null;
+function lbSoon() {
+  clearInterval(lbWait);
+  let k = 0;
+  lbWait = setInterval(() => {
+    if (++k > 40) { clearInterval(lbWait); return; }
+    if (document.querySelector('dialog[open]') || xr || splashOn || document.hidden) return;
+    clearInterval(lbWait); setTimeout(() => maybeLbPop(), 700);
+  }, 500);
+}
+async function maybeLbPop(force = false) {
+  if (!acct || S.tuto !== 1 || !FR || !(FR.friends || []).length) return;
+  if (Date.now() - frAt > 2 * 60e3) await loadFriends();         // l'xp des amis à jour
+  if (document.querySelector('dialog[open]') || xr || tab === 'friends') return;   // déjà sous les yeux dans l'onglet amis
+  const board = lbBoard(), prev = lbSeen(), dl = lbDelta(board, prev);
+  const td = today(), st = readJ(LBP_KEY) || {}, n = st.d === td ? st.n || 0 : 0;
+  const random = n < 2 && Date.now() - (st.at || 0) > 2 * 3600e3 && Math.random() < .3;
+  if (!force && !dl.d && !random) { if (!prev) lbMark(board); return; }
+  try { localStorage.setItem(LBP_KEY, JSON.stringify({ d: td, n: n + 1, at: Date.now() })); } catch {}
+  openLbPop(board, prev, dl);
+}
+function openLbPop(board, prev, dl) {
+  const me = board.findIndex(u => u.me), N = board.length;
+  const from = N <= 5 ? 0 : clamp(me - 2, 0, N - 5), to = Math.min(N, from + 5);
+  const above = board[me - 1], below = board[me + 1];
+  const title = dl.d > 0 ? (me === 0 ? 'tu passes en tête !' : `tu passes ${ordinal(me + 1)} !`) : dl.d < 0 ? `${esc(frName(dl.lost[0]))} vient de te doubler` : me === 0 ? 'tu es en tête !' : `tu es ${ordinal(me + 1)} cette semaine`;
+  const sub = dl.d > 0 ? `tu viens de doubler ${esc(frName(dl.won[dl.won.length - 1]))}.` : dl.d < 0 ? `tu es ${ordinal(me + 1)} : une tâche ou deux pour reprendre ta place ?` : '';
+  const gap = above ? `encore <b>${nfr(above.wk - board[me].wk + 1)} xp</b> pour passer devant ${esc(frName(above))}`
+    : below ? `<b>${nfr(board[me].wk - below.wk)} xp</b> d’avance sur ${esc(frName(below))}` : '';
+  const days = 6 - ((parse(today()).getDay() + 6) % 7);
+  $('#acctBody').innerHTML = `
+    <div class="lbp ${dl.d > 0 ? 'up' : dl.d < 0 ? 'down' : ''}">
+      <small class="lbp-k">classement de la semaine · ${days ? `encore ${days} j` : 'dernier jour'}</small>
+      <h3 class="lbp-t">${title}</h3>
+      ${sub ? `<p class="lbp-s">${sub}</p>` : ''}
+      <div class="lb lbp-lb">${lbRows(board, prev, from, to, true)}</div>
+      ${gap ? `<p class="lbp-gap">${gap}</p>` : ''}
+      <button class="primary" id="lbpGo">${ico('Users')}voir le classement</button>
+      <button class="ghost" type="button" id="lbpNo">continuer</button>
+    </div>`;
+  lbMark(board);
+  const dlg = $('#dlgAcct');
+  dlg.oncancel = null;
+  dlg.onclick = e => {
+    if (e.target.closest('#lbpNo')) dlg.close();
+    else if (e.target.closest('#lbpGo')) { dlg.close(); setTab('friends'); }
+  };
+  dlg.showModal();
+  if (dl.d > 0) { haptic('party'); setTimeout(() => sfx('up', false), calm.matches ? 0 : 900); }
+  else haptic(dl.d < 0 ? 'light' : 'medium');
+  if (dl.d > 0 && !calm.matches) setTimeout(() => { const r = $('#acctBody .lb-me'); if (r && dlg.open) burst(r, { color: '#ffc83d', n: 16, dist: 4, stars: .5 }); }, 1150);
 }
 let qT = null;
 async function searchFriends(q) {
