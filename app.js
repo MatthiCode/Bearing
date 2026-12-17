@@ -2745,109 +2745,15 @@ function vortexOf(n) {
   return !c ? null : y ? { ...c, ms: Math.min(2800, c.ms + y * 150), n: Math.min(320, c.n + y * 25) } : c;
 }
 const VX_OUT = 700;                                // l'explosion finale, après le tourbillon
-// Couleurs : celles de la flamme d'avant, puis celles de la nouvelle (to : sa forme), vers lesquelles elles passent.
-function vxPal(flame, to) {
-  const pal = el => { const c = getComputedStyle(el); return [c.getPropertyValue('--accent').trim() || '#fff', c.getPropertyValue('--flame-core').trim() || '#fff']; };
-  const probe = document.createElement('i'); probe.dataset.ft = to; flame.appendChild(probe);
-  const out = [pal(flame), pal(probe)]; probe.remove(); return out;
-}
-/* ---- Deuxième apparition : la flamme en morceaux ----
-   (tirée au hasard, une fois sur deux, à la place du tourbillon). À l'impact, la flaque éclate en morceaux de flamme :
-   ils traversent tout l'écran sur des courbes qui se croisent, en tournant et en grossissant comme s'ils passaient
-   devant nous, pendant que de petites flammes filent dans tous les sens (pointe dans le sens de la course) ; puis
-   chacun revient à sa place, du bas vers le haut, et la flamme se reforme pièce par pièce. Plus la forme est haute,
-   plus il y a de morceaux et de petites flammes. */
-const SHARD_GRID = [null, [2, 3], [3, 3], [3, 4], [4, 5], [5, 6], [6, 7]];
-const ease3 = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-const bez = (a, b, c, d, t) => { const m = 1 - t; return m * m * m * a + 3 * m * m * t * b + 3 * m * t * t * c + t * t * t * d; };
-// Courbe lisse qui passe par tous les points donnés (Catmull-Rom), t de 0 à 1.
-function thru(pts, t) {
-  const n = pts.length - 1, f = Math.min(n - 1e-9, Math.max(0, t * n)), i = Math.floor(f), u = f - i;
-  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
-  return [0, 1].map(k => .5 * (2 * p1[k] + (p2[k] - p0[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * u * u * u));
-}
-function runShards(cv, flame, cfg, to) {
-  const dpr = Math.min(2, devicePixelRatio || 1), rc = cv.getBoundingClientRect(), rf = flame.getBoundingClientRect();
-  cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
-  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, sc = rf.height / 120 * dpr;
-  const ox = (rf.left - rc.left) * dpr + (rf.width * dpr - 100 * sc) / 2, oy = (rf.top - rc.top) * dpr;
-  const home = (u, v) => [ox + u * sc, oy + v * sc], [[acc, core], [acc2, core2]] = vxPal(flame, to);
-  const outP = new Path2D(flamePath(FLAME.out)), coreP = new Path2D(flamePath(FLAME.core)), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a);
-  // Les morceaux : une grille de triangles un peu de travers, posée sur la flamme ; on garde ceux qui la touchent.
-  const [gc, gr] = SHARD_GRID[to] || SHARD_GRID[1], pts = [];
-  for (let j = 0; j <= gr; j++) for (let i = 0; i <= gc; i++) {
-    const edge = !i || !j || i === gc || j === gr;
-    pts.push([8 + 84 * i / gc + (edge ? 0 : rnd(-.25, .25) * 84 / gc), 3 + 113 * j / gr + (edge ? 0 : rnd(-.25, .25) * 113 / gr)]);
-  }
-  const P = (i, j) => pts[j * (gc + 1) + i], tris = [];
-  for (let j = 0; j < gr; j++) for (let i = 0; i < gc; i++) {
-    const a = P(i, j), b = P(i + 1, j), c = P(i, j + 1), d = P(i + 1, j + 1);
-    (Math.random() < .5 ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]]).forEach(t => tris.push(t));
-  }
-  const V = cfg.ms, P0 = home(50, 108);
-  const shards = tris.filter(t => [...t, [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3]].some(([u, v]) => ctx.isPointInPath(outP, u, v))).map(t => {
-    const hu = (t[0][0] + t[1][0] + t[2][0]) / 3, hv = (t[0][1] + t[1][1] + t[2][1]) / 3, tri = new Path2D();
-    t.forEach(([u, v], i) => tri[i ? 'lineTo' : 'moveTo'](hu + (u - hu) * 1.07, hv + (v - hv) * 1.07));   // un peu plus grands : pas de jour entre eux
-    tri.closePath();
-    const A = [rnd(.06, .94) * W, rnd(.06, .8) * H], B = [W - A[0] + rnd(-.15, .15) * W, H * .85 - A[1] + rnd(-.1, .1) * H];   // B à l'opposé de A : les courbes se croisent
-    const land = V * (.62 + .3 * (114 - hv) / 108 + rnd(-.04, .04)), d0 = rnd(0, .18) * V;               // le bas se pose en premier
-    return { tri, hu, hv, A, B, H3: home(hu, hv), d0, land, r0: rnd(1.5, 3.5) * (Math.random() < .5 ? -1 : 1) * TAU, mix: rnd(.3, .8), hue: rnd(0, 360), done: false };
-  });
-  // Les petites flammes : elles entrent par un bord, traversent l'écran en se croisant et se fondent dans la flamme.
-  const edgePt = () => { const s = Math.floor(Math.random() * 4), r = Math.random(); return s === 0 ? [r * W, -H * .05] : s === 1 ? [W * 1.05, r * H] : s === 2 ? [r * W, H * 1.05] : [-W * .05, r * H]; };
-  const ctr = home(50, 72), sprites = Array.from({ length: Math.round(cfg.n / 6) }, () => {
-    const s0 = edgePt(); return { s0, c1: [rnd(0, 1) * W, rnd(0, .9) * H], c2: [rnd(0, 1) * W, rnd(0, .9) * H], d0: rnd(0, .45) * V, dur: rnd(.45, .6) * V, z: rnd(.12, .3), drop: Math.random() < .35, star: cfg.stars && Math.random() < .25, hue: rnd(0, 360), mix: rnd(.2, .8) };
-  });
-  const t0 = performance.now(), N = shards.length;
-  let landed = 0, lastTick = 0, whoosh = 0;
-  const colorOf = (o, u, fallback, next) => cfg.rainbow && u < .85 ? `hsl(${(o.hue + u * 240) % 360} 100% 66%)` : u > o.mix ? next : fallback;
-  const draw = now => {
-    const e = now - t0;
-    if (!sf || e > V + 450) { ctx.clearRect(0, 0, W, H); return; }
-    if (cfg.trail && e < V) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
-    else ctx.clearRect(0, 0, W, H);
-    if (whoosh < 2 && e > whoosh * V * .42) { sfx(whoosh ? 'undo' : 'later'); whoosh++; }
-    // petites flammes (lumière qui s'additionne)
-    ctx.globalCompositeOperation = 'lighter';
-    for (const o of sprites) {
-      const u = (e - o.d0) / o.dur; if (u <= 0 || u >= 1) continue;
-      const k = ease3(u), x = bez(o.s0[0], o.c1[0], o.c2[0], ctr[0], k), y = bez(o.s0[1], o.c1[1], o.c2[1], ctr[1], k);
-      const k2 = ease3(Math.min(1, u + .02)), dx = bez(o.s0[0], o.c1[0], o.c2[0], ctr[0], k2) - x, dy = bez(o.s0[1], o.c1[1], o.c2[1], ctr[1], k2) - y;
-      const z = o.z * sc * (u > .8 ? (1 - u) / .2 : 1) * (1 + .6 * Math.sin(Math.PI * u));
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2); ctx.scale(z, z); ctx.translate(-50, -60);
-      ctx.globalAlpha = .85; ctx.fillStyle = colorOf(o, u, acc, acc2);
-      if (o.star) { ctx.beginPath(); for (let q = 0; q < 8; q++) { const rr = q % 2 ? 12 : 42, an = q * Math.PI / 4; ctx.lineTo(50 + Math.cos(an) * rr, 60 + Math.sin(an) * rr); } ctx.fill(); }
-      else if (o.drop) { ctx.beginPath(); ctx.ellipse(50, 70, 20, 34, 0, 0, TAU); ctx.fill(); }
-      else { ctx.fill(outP); ctx.fillStyle = colorOf(o, u, core, core2); ctx.fill(coreP); }
-      ctx.restore();
-    }
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    // morceaux de la flamme
-    for (const o of shards) {
-      const u = Math.max(0, Math.min(1, (e - o.d0) / (o.land - o.d0)));
-      const k = ease3(u), [x, y] = thru([P0, o.A, o.B, o.H3], k);
-      const settle = e > o.land ? Math.max(0, 1 - (e - o.land) / 140) : 0;
-      const z = sc * (u < 1 ? (.25 + .75 * Math.min(1, u * 6)) * (1 + 1.3 * Math.sin(Math.PI * u) ** 2) : 1 + .12 * settle);
-      if (u >= 1 && !o.done) {                                  // il se pose : un tic, une note de plus en plus haute
-        o.done = true; landed++;
-        if (now - lastTick > 55) { lastTick = now; haptic([4]); sfx('pass', Math.round(landed / N * 8)); }
-      }
-      ctx.save(); ctx.translate(x, y); ctx.rotate(o.r0 * (1 - k) ** 2); ctx.scale(z, z); ctx.translate(-o.hu, -o.hv);
-      ctx.clip(o.tri);
-      ctx.fillStyle = colorOf(o, u, acc, acc2); ctx.fill(outP);
-      ctx.fillStyle = colorOf(o, u, core, core2); ctx.fill(coreP);
-      ctx.restore();
-    }
-    requestAnimationFrame(draw);
-  };
-  requestAnimationFrame(draw);
-}
 function runVortex(cv, flame, cfg, to) {
   const dpr = Math.min(2, devicePixelRatio || 1), rc = cv.getBoundingClientRect(), rf = flame.getBoundingClientRect();
   cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = rf.width * dpr, FH = S * .9;
   const cx = (rf.left + rf.width / 2 - rc.left) * dpr, by = (rf.top + rf.height * .95 - rc.top) * dpr;   // le pied de la flamme
-  const [[acc, core], [acc2, core2]] = vxPal(flame, to);
+  // Couleurs : celles de la flamme d'avant, qui passent peu à peu à celles de la nouvelle (to : sa forme) pendant le tourbillon.
+  const pal = el => { const c = getComputedStyle(el); return [c.getPropertyValue('--accent').trim() || '#fff', c.getPropertyValue('--flame-core').trim() || '#fff']; };
+  const [acc, core] = pal(flame), probe = document.createElement('i'); probe.dataset.ft = to; flame.appendChild(probe);
+  const [acc2, core2] = pal(probe); probe.remove();
   const TAU = Math.PI * 2, P = Array.from({ length: cfg.n }, (_, i) => ({
     a: Math.random() * TAU, s: Math.random() * .45, hm: (.12 + .88 * Math.random() ** .7) * cfg.h, sp: .75 + Math.random() * .5,
     sz: .7 + Math.random() * 1.1, c: i % 5 === 0 ? '#fff' : i % 3 === 0 ? core : acc, c2: i % 5 === 0 ? '#fff' : i % 3 === 0 ? core2 : acc2, mix: .15 + Math.random() * .7, star: cfg.stars && i % 9 === 0, x: 0, y: 0, px: null, py: null,
@@ -2901,8 +2807,7 @@ function runVortex(cv, flame, cfg, to) {
 let streakT, sf = null;
 function showStreakUp(prev, n) {
   const got = reachGoals(n), evolve = flameEvolves(prev, n), fl = flameOf(n), milestone = R.MILESTONES.includes(n) || got.length || evolve;
-  const v0 = calm.matches ? null : vortexOf(n);
-  const vx = v0 && (Math.random() < .5 ? { ...v0, mode: 'swirl' } : { ...v0, mode: 'shards', ms: v0.ms + 550 });   // tourbillon ou morceaux, au hasard
+  const vx = calm.matches ? null : vortexOf(n);
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'reviens demain pour faire grandir ta flamme.' : 'reviens demain, sinon ta série repart à zéro.';
   const goal = got.length
@@ -2935,7 +2840,7 @@ function showStreakUp(prev, n) {
         ${evoCard}${goal}
       </div>
     </div>
-    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}${vx ? '<canvas class="sf-shards" aria-hidden="true"></canvas>' : ''}${vx && vx.flash ? '<i class="sf-flash"></i>' : ''}`;
+    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}${vx && vx.flash ? '<i class="sf-flash"></i>' : ''}`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
@@ -2977,17 +2882,16 @@ function sfPlay() {
     sfAt(SF_HIT, () => {                                   // impact : l'animation s'arrête sur la flaque, qui se met à tourbillonner
       try { svg.pauseAnimations(); svg.setCurrentTime(st0 + SF_HIT / 1000); } catch {}
       body.classList.add('vx'); sfx('knock', 0); haptic([10]);
-      if (vx.mode === 'shards') { body.classList.add('vxs'); runShards(body.querySelector('.sf-shards'), body.querySelector('.sf-flame'), vx, flameOf(sf.n).k); }
-      else runVortex(body.querySelector('.sf-vx'), body.querySelector('.sf-flame'), vx, flameOf(sf.n).k);
+      runVortex(body.querySelector('.sf-vx'), body.querySelector('.sf-flame'), vx, flameOf(sf.n).k);
     });
-    const N = vx.mode === 'shards' ? 0 : Math.max(4, Math.round(V / 85));   // tourbillon : des tics de plus en plus serrés, un son qui monte
+    const N = Math.max(4, Math.round(V / 85));             // il accélère : des tics de plus en plus serrés, un son qui monte
     for (let i = 1; i <= N; i++) {
       const at = SF_HIT + V * (i / N) ** .6;
       sfHx(at, [3 + Math.round(9 * i / N)]);
       if (i % 2 === 0) sfAt(at, () => sfx('rise', i / N));
     }
     sfAt(SF_HIT + V, () => {                               // il s'effondre : explosion, la flamme jaillit de la flaque
-      try { if (vx.mode === 'shards') svg.setCurrentTime(st0 + MORPH.end / 1000); svg.unpauseAnimations(); } catch {}   // morceaux : la flamme est déjà formée
+      try { svg.unpauseAnimations(); } catch {}
       body.classList.remove('vx'); body.classList.add('boom');
       if (flameOf(sf.n).k >= 4) { sfx('slam'); sfHx(120, 'heavy'); }
       boom();
