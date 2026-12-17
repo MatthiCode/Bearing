@@ -1119,6 +1119,12 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 svg.ff, svg.ff path { stroke: none; }
 .ff .ff-o { fill: currentColor; }
 .ff .ff-c { fill: #3a3a3d; }
+.ff .ff-l { fill: currentColor; }
+svg.ff { overflow: visible; }
+/* En haut de l'écran et dans le profil : la même flamme vivante, son cœur plus clair quand elle est allumée */
+.hstat.lit .ff .ff-c { fill: var(--flame-core); }
+.streak.lit .ff .ff-o { fill: var(--on-accent); }
+.streak.lit .ff .ff-c { fill: color-mix(in srgb, var(--on-accent) 45%, var(--accent)); }
 .sp-hero.lit .ff .ff-c { fill: var(--flame-core); }
 .sp-num { display: flex; flex-direction: column; }
 .sp-num b { font-size: 4rem; font-weight: 700; letter-spacing: -.05em; line-height: .95; font-variant-numeric: tabular-nums; }

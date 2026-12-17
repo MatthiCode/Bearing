@@ -627,6 +627,7 @@ function renderStats() {
   $('#homeStreak').setAttribute('aria-label', `Série : ${plural(cur, 'jour', 'jours')}`);
   $('#statStreak').title = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
   setFt($('#homeStreak'), cur); setFt($('#statStreak'), cur);
+  ['#homeStreak', '#statStreak'].forEach(id => { const o = $(id + ' svg.pi'); if (o && !o.classList.contains('ff')) o.outerHTML = flameSvg('pi flame'); });
 }
 
 function renderHarvest() {
@@ -2571,7 +2572,74 @@ const FLAME = {
   core: [53, 60, 62, 74, 70, 84, 70, 94, 70, 104, 61, 110, 50, 110, 39, 110, 30, 104, 30, 94, 30, 86, 34, 80, 39, 74, 43, 70, 47, 66, 50, 62, 51, 61, 52, 60, 53, 60],
 };
 const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
-const flameSvg = (cls = '') => `<svg class="ff ${cls}" viewBox="0 0 100 120" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
+const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/><path class="ff-l" d="M0 0"/></svg>`;
+
+/* ---- Flammes vivantes ----
+   Chaque flamme allumée à l'écran (.fl-live) est redessinée à chaque image, comme un vrai feu : le pied reste posé, et
+   plus on monte, plus ça bouge. Tout est indépendant : la grande pointe lèche vers le haut par à-coups, la petite
+   pointe a son propre rythme, des ondulations remontent le long des flancs, le cœur bouge en décalé, et de temps en
+   temps une petite langue de feu se détache de la pointe et s'envole. Le mouvement mélange des sinusoïdes de
+   fréquences sans rapport entre elles : il ne se répète jamais. Chaque flamme a sa graine, deux flammes ne bougent pas
+   ensemble. Une flamme éteinte ne bouge pas ; rien ne bouge si l'appareil demande moins d'animations. */
+const LIVE = (() => {
+  const N = (t, s) => Math.sin(t * 1.9 + s) * .45 + Math.sin(t * 3.3 + s * 1.7) * .33 + Math.sin(t * 5.9 + s * 2.9) * .22;
+  const near = (x, y, c, r2) => c ? Math.exp(-((x - c[0]) ** 2 + (y - c[1]) ** 2) / r2) : 0;
+  // a : tracé de base ; big / small : centres des pointes (la petite pointe n'existe que sur le contour).
+  function bend(a, t, k, sd, big, small) {
+    const sway = N(t * .8, sd) * 8 * k, lean = N(t * 1.3, sd + 30) * .05 * k;          // le haut se balance, s'élargit
+    const stretch = N(t * 1.6, sd + 4) * 5 * k;                                          // s'allonge, se tasse
+    const lick = Math.max(0, N(t * 2.7, sd + 9)) * 11 * k;                               // la pointe lèche vers le haut
+    const smX = N(t * 2.2, sd + 13) * 7 * k, smY = N(t * 3.1, sd + 17) * 5 * k;          // la petite pointe, à son rythme
+    const out = new Array(a.length);
+    for (let i = 0; i < a.length; i += 2) {
+      const x = a[i], y = a[i + 1], h = Math.max(0, (114 - y) / 108), h2 = h * h;
+      const ripple = N(t * 2.4 - y * .045, sd + 21) * 3.8 * k * h;                       // l'onde monte le long des flancs
+      const dB = near(x, y, big, 450), dS = near(x, y, small, 220);
+      out[i] = x + sway * h2 + ripple + smX * dS + (x - 50) * h * lean;
+      out[i + 1] = y - stretch * h2 - lick * dB - smY * dS;
+    }
+    return out;
+  }
+  const drop = (x, y, r) => { const f = v => +v.toFixed(1);
+    return `M${f(x)},${f(y - 2.2 * r)}C${f(x + .4 * r)},${f(y - 1.2 * r)} ${f(x + r)},${f(y - .5 * r)} ${f(x + r)},${f(y + .1 * r)}C${f(x + r)},${f(y + .7 * r)} ${f(x + .55 * r)},${f(y + r)} ${f(x)},${f(y + r)}C${f(x - .55 * r)},${f(y + r)} ${f(x - r)},${f(y + .7 * r)} ${f(x - r)},${f(y + .1 * r)}C${f(x - r)},${f(y - .5 * r)} ${f(x - .4 * r)},${f(y - 1.2 * r)} ${f(x)},${f(y - 2.2 * r)}Z`; };
+  let els = [], dirty = true, raf = 0;
+  const lit = el => el.closest('.lit, .sp-evo.on, .sf');
+  function frame(now) {
+    raf = 0;
+    if (dirty) { els = [...document.querySelectorAll('.fl-live')]; dirty = false; }
+    if (calm.matches || document.hidden || !els.length) return;
+    const t = now / 1000;
+    for (const el of els) {
+      const o = el.querySelector('.ff-o'), c = el.querySelector('.ff-c'), l = el.querySelector('.ff-l');
+      if (!o || !c) continue;
+      const box = el.getBoundingClientRect();
+      if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;            // pas à l'écran : on ne dessine pas
+      if (!lit(el)) {                                                                  // éteinte : posée, immobile
+        if (el._lv) { o.setAttribute('d', flamePath(FLAME.out)); c.setAttribute('d', flamePath(FLAME.core)); if (l) l.setAttribute('d', 'M0 0'); el._lv = null; }
+        continue;
+      }
+      const v = el._lv || (el._lv = { sd: Math.random() * 100, born: t, next: t + .6 + Math.random() * 1.5, fly: null });
+      const k = Math.min(1, (t - v.born) / .45), tt = t + v.sd;                      // la flamme s'éveille en douceur
+      const out = bend(FLAME.out, tt, k, v.sd, [60, 6], [25, 38]);
+      o.setAttribute('d', flamePath(out));
+      c.setAttribute('d', flamePath(bend(FLAME.core, tt * 1.12 + .7, k * .8, v.sd + 50, [53, 60], null)));
+      if (!l) continue;
+      if (box.width < 40) { if (v.fly !== 0) { l.setAttribute('d', 'M0 0'); v.fly = 0; } continue; }   // trop petite pour ça
+      if (!v.fly && t >= v.next) v.fly = { t0: t, x: out[0], y: out[1], dx: (Math.random() - .5) * 10, du: .5 + Math.random() * .3, r: 3.5 + Math.random() * 2 };
+      if (v.fly) {                                                                     // une langue de feu s'envole
+        const p = (t - v.fly.t0) / v.fly.du;
+        if (p >= 1) { l.setAttribute('d', 'M0 0'); v.fly = null; v.next = t + .9 + Math.random() * 2.2; }
+        else { l.setAttribute('d', drop(v.fly.x + v.fly.dx * p, v.fly.y + 6 - 28 * p, v.fly.r * (1 - .75 * p))); l.style.opacity = (1 - p) ** 1.5; }
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  new MutationObserver(() => { dirty = true; go(); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('visibilitychange', go);
+  calm.addEventListener?.('change', go);
+  return { go };
+})();
 // Formes de la transformation (viewBox de la flamme, 100 × 120, sol à y = 114) : flamme grise → sa pointe plie → elle
 // fond → galet (il prend la couleur) → boule qui décolle → goutte → elle flotte → chute étirée → flaque à l'impact →
 // la flamme pointe → elle jaillit étirée, s'écrase, se pose. Les formes à 4 courbes sont recoupées en 6 (sans changer
@@ -2647,23 +2715,13 @@ const MORPH = (() => {
   let END_L = 0;
   const frames = (keys, col, dur, fps, loop) => { const out = [], N = Math.round(dur / 1000 * fps); END_L = loop ? dur : 0;
     for (let f = 0; f <= N; f++) out.push(flamePath(sample(keys, col, f / N * dur, loop))); return out.join(';'); };
-  // Après : la flamme ondule en boucle (pointes qui se balancent, corps qui respire), sans jamais s'arrêter.
-  const IDLE = 2600;
-  const LOOP = [
-    [0, F, FC],
-    [650, lean(sq(F, .985, 1.03), 6), lean(sq(FC, .99, 1.02), 3)],
-    [1300, sq(F, 1.015, .975), sq(FC, 1.01, .985)],
-    [1950, lean(sq(F, .99, 1.025), -6), lean(sq(FC, .99, 1.02), -3)],
-    [2600, F, FC],
-  ];
   const main = col => `<animate class="mo-a" attributeName="d" values="${frames(KEYS, col, END, 60)}" dur="${END / 1000}s" begin="indefinite" fill="freeze"/>`;
-  const idle = col => `<animate class="mo-i" attributeName="d" values="${frames(LOOP, col, IDLE, 60, true)}" dur="${IDLE / 1000}s" begin="indefinite" repeatCount="indefinite"/>`;
   const p = (sh, attr, anim) => `<path d="${flamePath(sh)}" ${attr}>${anim}</path>`;
   return {
     end: END,
     svg: () => `<svg class="sf-morph" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
     <g class="mo-gray">${p(F, 'fill="#3a3a3d"', main(1))}${p(FC, 'fill="#5c5c61"', main(2))}</g>
-    <g class="mo-col">${p(F, 'style="fill:var(--accent)"', main(1) + idle(1))}${p(FC, 'style="fill:var(--flame-core)"', main(2) + idle(2))}</g></svg>`,
+    <g class="mo-col">${p(F, 'class="ff-o" style="fill:var(--accent)"', main(1))}${p(FC, 'class="ff-c" style="fill:var(--flame-core)"', main(2))}<path class="ff-l" d="M0 0" style="fill:var(--accent)"/></g></svg>`,
   };
 })();
 let streakT, sf = null;
@@ -2722,7 +2780,10 @@ function sfPlay() {
   if (fast) { setFt(body, sf.n); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
   body.classList.add('play');
   body.querySelectorAll('.sf-morph .mo-a').forEach(a => { try { a.beginElement(); } catch {} });
-  body.querySelectorAll('.sf-morph .mo-i').forEach(a => { try { a.beginElementAt(MORPH.end / 1000); } catch {} });   // puis elle ondule sans fin
+  sfAt(MORPH.end, () => {                                   // posée : la flamme prend vie (dessinée en direct, LIVE)
+    body.querySelectorAll('.sf-morph .mo-col animate').forEach(a => a.remove());
+    const g = body.querySelector('.sf-morph .mo-col'); if (g) g.classList.add('fl-live');
+  });
   sfHx(0, [8]);                                            // elle fond
   sfHx(330, [6]);                                          // elle décolle
   sfAt(300, () => sfx('charge', .7));
