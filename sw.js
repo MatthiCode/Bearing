@@ -2,7 +2,7 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v173';
+const VERSION = 'bearing-v174';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
@@ -48,6 +48,13 @@ async function writeMeta(patch) {
 async function remind() {
   const meta = await readMeta();
   if (!meta.enabled || meta.push) return;                                // le serveur push s'en charge
+  // Rappels des tâches à heure fixe (une semaine, un jour, quelques heures ou minutes avant, à l'heure).
+  const sent = meta.sentT || {}, timed = R.timedDue(meta.timed, R.localMin(new Date()), sent);
+  if (timed.length) {
+    timed.forEach(t => t.keys.forEach(k => { sent[k] = 1; }));
+    await writeMeta({ sentT: R.pruneSent(sent, R.ymd(new Date())) });
+    for (const t of timed) await self.registration.showNotification(t.msg.title, { body: t.msg.body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: t.msg.tag });
+  }
   const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (open.some(c => c.visibilityState === 'visible')) return;          // tu es déjà dans l'app
   // Dimanche à partir de midi : le récap de la semaine est prêt (une fois par dimanche).

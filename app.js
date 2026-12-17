@@ -289,6 +289,7 @@ function cleanTask(t) {
     id: str(t.id, 32) || uid(), title: str(t.title, 120),
     freq: ['once', 'daily', 'weekly', 'monthly'].includes(t.freq) ? t.freq : 'once',
     time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '',
+    rem: R.remList(t.rem),                         // rappels, en minutes avant l'heure (0 = à l'heure)
     date: isDate(t.date) ? t.date : today(),
     days: Array.isArray(t.days) ? [...new Set(t.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [],
     subs: [], done: {}, subDone: {}, created: Number(t.created) || Date.now(),
@@ -625,6 +626,7 @@ function renderStats() {
   $('#homeStreak').classList.toggle('lit', lit);
   $('#homeStreak').setAttribute('aria-label', `Série : ${plural(cur, 'jour', 'jours')}`);
   $('#statStreak').title = cur === 0 ? 'série' : lit ? plural(cur, 'jour de série', 'jours de série') : 'série à garder';
+  setFt($('#homeStreak'), cur); setFt($('#statStreak'), cur);
 }
 
 function renderHarvest() {
@@ -1177,7 +1179,7 @@ function slideRender(id) {
 // Jour d'une nouvelle tâche : celui qu'on regarde dans le calendrier (aujourd'hui s'il est passé), tant qu'on n'a pas
 // choisi soi-même une date dans « quand » (dateSet).
 const viewDate = () => { const td = today(); return view > td ? view : td; };
-const newDraft = () => ({ freq: 'once', time: '', date: viewDate(), dateSet: false, days: [], cat: null, link: '', qn: 1, qu: '' });   // cat null = devinée d'après le titre
+const newDraft = () => ({ freq: 'once', time: '', rem: [...R.REM_DEFAULT], date: viewDate(), dateSet: false, days: [], cat: null, link: '', qn: 1, qu: '' });   // cat null = devinée d'après le titre
 let draft = newDraft();
 function followView() {
   const d = viewDate();
@@ -1200,7 +1202,48 @@ function whenRows(d, p, min) {
   else when = `<div class="days">${DAY_ORDER.map(n => `<button type="button" data-day="${n}" class="${d.days.includes(n) ? 'on' : ''}" aria-pressed="${d.days.includes(n)}" aria-label="${DAY_SHORT[n]}">${DAY_INITIAL[n]}</button>`).join('')}</div>`;
   return `<div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="opt-row"><label class="lbl" for="${p}Time">heure</label><input type="time" id="${p}Time" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
+    ${remRow(d, p)}
     <div class="opt-row"><span class="lbl">quand</span>${when}</div>`;
+}
+// Ligne « rappels » : une semaine, un jour, quelques heures ou minutes avant l'heure de la tâche (plusieurs au choix),
+// plus « autre » pour un délai à soi (nombre + unité). Sans heure, rien à programmer.
+const REM_PRESETS = [0, 5, 15, 30, 60, 180, 1440, 10080];
+const REM_UNITS = [[1, 'min'], [60, 'h'], [1440, 'jours'], [10080, 'semaines']];
+const remOf = t => Array.isArray(t.rem) ? t.rem : R.REM_DEFAULT;
+const remAdd = { opt: false, tw: false };          // formulaire « autre » ouvert (création / modification)
+function remRow(d, p) {
+  if (!d.time) return `<div class="opt-row"><span class="lbl">rappels</span><span class="opt-note">choisis une heure pour être prévenu</span></div>`;
+  const cur = remOf(d), all = [...new Set([...REM_PRESETS, ...cur])].sort((a, b) => a - b);
+  const chips = all.map(o => { const on = cur.includes(o);
+    return `<button type="button" data-rem="${o}" class="${on ? 'on' : ''}" aria-pressed="${on}">${R.remLabel(o)}</button>`; }).join('');
+  const add = remAdd[p] ? `<div class="rem-add"><input type="number" class="inp" id="${p}RemN" inputmode="numeric" min="1" max="99" value="2" aria-label="Combien">
+      <select class="inp" id="${p}RemU" aria-label="Unité">${REM_UNITS.map(([v, l]) => `<option value="${v}"${v === 1440 ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="opt-note">avant</span><button type="button" class="pill solid" data-rem-ok>ajouter</button></div>` : '';
+  const off = !S.settings.notif && cur.length ? `<p class="rem-note">${ico('Bell')}<span>active les notifications pour recevoir ces rappels</span><button type="button" class="chip-x" data-rem-notif>activer</button></p>` : '';
+  return `<div class="opt-row rem-row"><span class="lbl">rappels</span><div class="rem-chips">${chips}<button type="button" data-rem-add class="rem-more${remAdd[p] ? ' on' : ''}" aria-expanded="${remAdd[p]}">${ico('Plus')}autre</button></div></div>${add}${off}`;
+}
+// Ajoute ou retire un rappel ; renvoie la nouvelle liste, ou null (refusé : trop de rappels, trop loin).
+function remToggle(list, o, el) {
+  if (list.includes(o)) return list.filter(x => x !== o);
+  if (o > R.REM_MAX) { nope('4 semaines avant, au plus', el); return null; }
+  if (list.length >= R.REM_COUNT) { nope(`${R.REM_COUNT} rappels au plus`, el); return null; }
+  return R.remList([...list, o]);
+}
+function remAddOk(p) {
+  const o = remCustom(p); if (o === null) return;
+  const t = p === 'tw' ? task(editing) : null, cur = t ? remOf(t) : draft.rem;
+  const l = cur.includes(o) ? cur : remToggle(cur, o, $(`#${p}RemN`));
+  if (!l) return;
+  remAdd[p] = false; haptic('tick');
+  if (t) { t.rem = l; save(); renderWhen(); } else { draft.rem = l; renderOpts(); }
+}
+document.addEventListener('keydown', e => {             // Entrée dans « autre » : ajoute le rappel
+  if (e.key === 'Enter' && /^(opt|tw)RemN$/.test(e.target.id)) { e.preventDefault(); remAddOk(e.target.id.slice(0, -4)); }
+});
+function remCustom(p) {
+  const n = Math.floor(+($(`#${p}RemN`) || {}).value), u = +($(`#${p}RemU`) || {}).value || 1;
+  if (!(n >= 1)) { nope('choisis un nombre', $(`#${p}RemN`)); return null; }
+  return n * u;
 }
 
 // Ligne « quantité » : combien de fois (− 10 +) et ce que vaut une fois (« 100 ml »). 1 fois = tâche simple.
@@ -1286,7 +1329,7 @@ function addTask(title) {
   if (found) { if (!d.link) d.link = found; title = title.replace(m[0], '').replace(/\s{2,}/g, ' ').trim() || linkHost(found); }
   const date = (d.freq === 'once' || d.freq === 'monthly') ? (isDate(d.date) && d.date >= td ? d.date : td) : td;
   const t = {
-    id: uid(), title, freq: d.freq, time: d.time, date,
+    id: uid(), title, freq: d.freq, time: d.time, rem: [...d.rem], date,
     days: d.freq === 'weekly' ? (d.days.length ? [...d.days].sort() : [parse(td).getDay()]) : [],
     subs: [], done: {}, subDone: {}, skip: {}, prog: {}, created: Date.now(),
     cat: d.cat !== null ? d.cat : (self.BearingSteps ? BearingSteps.category(title) : ''),
@@ -1304,7 +1347,7 @@ function addTask(title) {
     let d2 = td, k = 0; while (!occursOn(t, d2) && k++ < 400) d2 = addDays(d2, 1);
     toast(`ajoutée pour le ${fmtDay(d2)}`, 'voir', () => { view = d2; renderList(); });
   }
-  draft = newDraft(); optTab = 'when'; renderOpts();
+  draft = newDraft(); optTab = 'when'; remAdd.opt = false; renderOpts();
 }
 
 /* ============================== Gestes sur la liste ============================== */
@@ -2260,7 +2303,7 @@ let taskHist = false, taskPop = false;
 function openTask(id) {
   const d = $('#dlgTask');
   if (editing !== id) { $('#taskBody').innerHTML = ''; taskTab = 'subs'; }   // nouvelle tâche : on repart des étapes
-  editing = id;
+  editing = id; remAdd.tw = false;
   if (!d.open) { d.showModal(); d.scrollTop = 0; if (!taskHist) { taskHist = true; history.pushState({ tab, task: 1 }, ''); } }
   renderTaskDlg();                                        // après l'ouverture : les positions sont mesurables
 }
@@ -2374,6 +2417,11 @@ function bindTaskDlg() {
     if (qn) { haptic('tick'); editQty(t, (t.qty ? t.qty.n : 1) + +qn.dataset.qn, $('#tqQtyU').value); return; }
     if (dy) { const k = +dy.dataset.day; editWhen(t, { days: t.days.includes(k) ? t.days.filter(x => x !== k) : [...t.days, k] }, dy); return; }
     if (e.target.closest('#tWhen [data-clear-time]')) { editWhen(t, { time: '' }); return; }
+    const rq = e.target.closest('#tWhen [data-rem]');
+    if (rq) { const l = remToggle(remOf(t), +rq.dataset.rem, rq); if (l) { t.rem = l; haptic('tick'); save(); renderWhen(); } return; }
+    if (e.target.closest('#tWhen [data-rem-add]')) { remAdd.tw = !remAdd.tw; haptic('tick'); renderWhen(); if (remAdd.tw) $('#twRemN').select(); return; }
+    if (e.target.closest('#tWhen [data-rem-ok]')) { remAddOk('tw'); return; }
+    if (e.target.closest('#tWhen [data-rem-notif]')) { setNotif(true).then(renderWhen); return; }
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (e.target.closest('#tOk, #tBack')) dlg.close();
@@ -2478,6 +2526,29 @@ function weekRow(anim) {
   }).join('')}</div>`;
 }
 const nextGoal = n => GOALS.find(g => g.n > n);
+// Évolution de la flamme : elle change d'aspect à 7, 14, 30, 60, 120 et 365 jours de série, puis à chaque année de plus.
+// Chaque forme a sa couleur (data-ft, dans style.css) ; à partir du brasier un halo, de l'astrale des étoiles qui
+// scintillent, de l'or des rayons qui tournent, et l'éternelle passe par toutes les couleurs.
+const FLAMES = [
+  { n: 0, name: 'étincelle' }, { n: 7, name: 'flamme vive' }, { n: 14, name: 'brasier' }, { n: 30, name: 'flamme bleue' },
+  { n: 60, name: 'flamme astrale' }, { n: 120, name: 'flamme d’or' }, { n: 365, name: 'flamme éternelle' },
+];
+const FT_FX = [['ft-glow', 2], ['ft-stars', 4], ['ft-rays', 5], ['ft-rainbow', 6]];
+function flameOf(n) {
+  let k = 0; FLAMES.forEach((f, i) => { if (n >= f.n) k = i; });
+  const y = Math.floor(n / 365);
+  return { k, n: FLAMES[k].n, name: y >= 2 ? `${FLAMES[k].name} · ${y} ans` : FLAMES[k].name };
+}
+const flameEvolves = (prev, n) => n > prev && (flameOf(n).k > flameOf(prev).k || (n >= 730 && Math.floor(n / 365) > Math.floor(prev / 365)));
+const nextFlame = n => { const f = FLAMES.find(f => f.n > n); return f ? { n: f.n, name: f.name } : { n: (Math.floor(n / 365) + 1) * 365, name: `${FLAMES[6].name} · ${Math.floor(n / 365) + 1} ans` }; };
+const ftCls = k => FT_FX.filter(([, at]) => k >= at).map(([c]) => ' ' + c).join('');
+function setFt(el, n) {
+  if (!el) return;
+  const k = flameOf(n).k;
+  el.dataset.ft = k;
+  FT_FX.forEach(([c, at]) => el.classList.toggle(c, k >= at));
+}
+const FL_DECO = `<span class="fl-rays" aria-hidden="true"></span><span class="fl-stars" aria-hidden="true">${'<i></i>'.repeat(5)}</span>`;
 // Sauvegarde d'avant les paliers (ou importée) : ceux déjà franchis sont marqués, sans pièces.
 function goalsReady() {
   if (S.goals) return;
@@ -2597,12 +2668,13 @@ const MORPH = (() => {
 })();
 let streakT, sf = null;
 function showStreakUp(prev, n) {
-  const got = reachGoals(n), milestone = R.MILESTONES.includes(n) || got.length;
+  const got = reachGoals(n), evolve = flameEvolves(prev, n), fl = flameOf(n), milestone = R.MILESTONES.includes(n) || got.length || evolve;
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'reviens demain pour faire grandir ta flamme.' : 'reviens demain, sinon ta série repart à zéro.';
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : '';
+  const evoCard = evolve ? `<div class="sf-goal won sf-evo"><span class="sf-evo-f">${flameSvg()}</span><span><b>ta flamme évolue !</b><small>${esc(fl.name)} · prochaine à ${nextFlame(n).n} jours</small></span></div>` : '';
   // Particules : éclats carrés et gouttelettes à l'impact, braises qui montent ensuite, confettis pour un palier.
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sparks = Array.from({ length: 12 }, (_, i) => `<i class="c${i % 3}" style="--a:${(i * 30 + rnd(-10, 10)).toFixed(0)}deg;--d:${rnd(3.2, 5.4).toFixed(1)}rem;--s:${rnd(.22, .42).toFixed(2)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--du:${rnd(.8, 1.2).toFixed(2)}s;--t:${rnd(0, .05).toFixed(2)}s"></i>`).join('');
@@ -2611,11 +2683,12 @@ function showStreakUp(prev, n) {
   const embers = Array.from({ length: 3 }, (_, i) => `<i style="--x:${rnd(-.3, .3).toFixed(2)}rem;--dx:${rnd(-.6, .6).toFixed(1)}rem;--du:${rnd(1.6, 2.2).toFixed(1)}s;--t:${(i * 1.1 + .2).toFixed(2)}s;--s:${rnd(.2, .3).toFixed(2)}rem"></i>`).join('');
   const body = $('#streakBody');
   body.className = 'sf';
+  setFt(body, evolve ? prev : n);                 // la flamme renaît dans son ancienne forme, et évolue à l'impact
   body.innerHTML = `
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          <i class="sf-shadow"></i>${MORPH.svg()}
+          <i class="sf-shadow"></i>${FL_DECO}${MORPH.svg()}
           <span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
@@ -2623,14 +2696,14 @@ function showStreakUp(prev, n) {
       </div>
       <div class="sf-done">
         <div class="sf-card">${weekRow(true)}<p class="sf-msg">${esc(msg)}</p></div>
-        ${goal}
+        ${evoCard}${goal}
       </div>
     </div>
     <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { got, milestone: !!milestone };
+  sf = { got, milestone: !!milestone, n, evolve };
   dlg.showModal();
   haptic('light');
   clearTimeout(streakT);
@@ -2646,7 +2719,7 @@ const SF_HIT = 670;
 function sfPlay() {
   if (!sf) return;
   const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
-  if (fast) { body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
+  if (fast) { setFt(body, sf.n); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
   body.classList.add('play');
   body.querySelectorAll('.sf-morph .mo-a').forEach(a => { try { a.beginElement(); } catch {} });
   body.querySelectorAll('.sf-morph .mo-i').forEach(a => { try { a.beginElementAt(MORPH.end / 1000); } catch {} });   // puis elle ondule sans fin
@@ -2656,6 +2729,7 @@ function sfPlay() {
   sfHx(610, [4]);                                          // elle retombe
   sfHx(SF_HIT, 'ignite');                                  // impact : la flamme naît, le nombre défile
   sfAt(SF_HIT - 20, () => sfx('streak'));
+  if (sf.evolve) sfAt(SF_HIT, () => { setFt(body, sf.n); body.classList.add('evolved'); });   // impact : la nouvelle flamme jaillit
   sfAt(1400, () => body.classList.add('titled'));             // « jours de série »
   sfAt(1600, () => {                                       // tout remonte, la carte de la semaine arrive
     const y0 = fw.getBoundingClientRect().top;
@@ -3232,13 +3306,14 @@ function bindChest() {
 // ---- Page « série » (en touchant la série) : flamme, compteur, semaine, record, gels et paliers.
 function renderStreakPage() {
   goalsReady();
-  const cur = currentStreak(), lit = S.log[today()] > 0 && cur > 0, ng = nextGoal(cur);
+  const cur = currentStreak(), lit = S.log[today()] > 0 && cur > 0, ng = nextGoal(cur), fl = flameOf(cur), nf = nextFlame(cur);
+  const evo = [...FLAMES.map((f, k) => ({ ...f, k })), ...(cur >= 365 ? [{ n: nf.n, name: nf.name, k: 6 }] : [{ n: 730, name: 'et chaque année', k: 6, more: true }])];
   const msg = lit ? 'ta flamme est allumée aujourd’hui.' : cur ? 'coche une tâche aujourd’hui pour garder ta série.' : 'coche une tâche pour allumer ta flamme.';
   $('#streakPageBody').innerHTML = `
     <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button></nav>
-    <div class="sp-hero ${lit ? 'lit' : ''}">
-      <button class="sp-flame" aria-label="Toucher la flamme">${flameSvg()}</button>
-      <div class="sp-num"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
+    <div class="sp-hero ${lit ? 'lit' : ''}${ftCls(fl.k)}" data-ft="${fl.k}">
+      <button class="sp-flame" aria-label="Toucher la flamme">${FL_DECO}${flameSvg()}</button>
+      <div class="sp-num"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span><em class="sp-tier">${fl.name}</em></div>
     </div>
     <p class="sp-msg">${msg}</p>
     <div class="sp-card">${weekRow(false)}</div>
@@ -3246,6 +3321,14 @@ function renderStreakPage() {
       <span><b>${bestStreak()}</b> ${plural(bestStreak(), 'jour', 'jours')} de record</span>
       <span>${ico('Snow')}<b>${S.premium ? '∞' : S.freezes}</b> ${plural(S.premium ? 2 : S.freezes, 'gel', 'gels')} de série</span>
     </div>
+    <h2 class="rub-title">évolutions de la flamme</h2>
+    <div class="sp-evos">${evo.map(f => {
+      const on = cur >= f.n && !f.more, now = f.n === nf.n && !f.more, here = on && f.k === fl.k;
+      return `<div class="sp-evo${on ? ' on' : ''}${here ? ' cur' : ''}${now ? ' next' : ''}${ftCls(f.k)}" data-ft="${f.k}">
+        <span class="sp-evo-f">${f.k >= 4 ? FL_DECO : ''}${flameSvg()}</span><b>${esc(f.name)}</b>
+        <small>${here ? 'ta flamme' : now ? `encore ${f.n - cur} ${plural(f.n - cur, 'jour', 'jours')}` : f.n ? `${f.n} jours` : 'dès le 1er jour'}</small>
+      </div>`;
+    }).join('')}</div>
     <h2 class="rub-title">paliers de série</h2>
     <div class="sp-goals">${GOALS.map(g => {
       const done = !!S.goals[g.n], now = !done && ng && g.n === ng.n;
@@ -3533,17 +3616,44 @@ function buildMeta() {
     timed: timedSoon(),
   };
 }
-// Tâches à heure fixe des 7 prochains jours, pas encore faites : le serveur push prévient 15 min avant, puis à l'heure.
+// Tâches à heure fixe pas encore faites, avec leurs rappels (r, en minutes avant l'heure) : le serveur push (ou, sans
+// lui, le téléphone) prévient à chacun. On envoie celles dont le prochain rappel tombe dans les 8 jours.
 function timedSoon() {
-  const td = today(), out = [];
-  for (let i = 0; i < 7; i++) {
+  const td = today(), now = R.localMin(), out = [];
+  const far = S.tasks.reduce((m, t) => t.time ? Math.max(m, ...remOf(t)) : m, 0);
+  for (let i = 0, span = 8 + Math.ceil(far / 1440); i <= span; i++) {
     const ds = addDays(td, i);
-    S.tasks.forEach(t => { if (t.time && occursOn(t, ds) && !t.done[ds]) out.push({ d: ds, t: t.time, title: t.title.slice(0, 80), k: t.id }); });
+    S.tasks.forEach(t => {
+      const r = remOf(t);
+      if (!t.time || !r.length || !occursOn(t, ds) || t.done[ds]) return;
+      const at = R.stamp(ds, t.time), next = r.map(o => at - o).filter(m => m + 30 > now);
+      if (!next.length || Math.min(...next) > now + 8 * 1440) return;
+      out.push({ d: ds, t: t.time, title: t.title.slice(0, 80), k: t.id, r: [...r], f: Math.min(...next) });
+    });
   }
-  return out.sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t)).slice(0, 60);
+  return out.sort((a, b) => a.f - b.f).slice(0, 60).map(({ f, ...x }) => x);
+}
+// Sans serveur push : tant que l'app vit (même en arrière-plan), un minuteur vise le prochain rappel de tâche.
+let tremTimer;
+function scheduleTaskRem() {
+  clearTimeout(tremTimer);
+  if (!notifOn() || pushSub) return;
+  const nowMs = (() => { const d = new Date(); return R.localMin(d) * 60000 + d.getSeconds() * 1000 + d.getMilliseconds(); })();
+  const next = Math.min(...timedSoon().flatMap(x => R.remList(x.r).map(o => (R.stamp(x.d, x.t) - o) * 60000)).filter(ms => ms > nowMs));
+  if (!Number.isFinite(next)) return;
+  tremTimer = setTimeout(async () => { await fireTaskRem(); scheduleTaskRem(); }, Math.min(next - nowMs + 500, 2 ** 31 - 1));
+}
+async function fireTaskRem() {
+  if (!notifOn() || pushSub) return;
+  const meta = await readMeta(), sent = meta.sentT || {}, due = R.timedDue(timedSoon(), R.localMin(), sent);
+  if (!due.length) return;
+  due.forEach(d => d.keys.forEach(k => { sent[k] = 1; }));
+  await writeMeta({ sentT: R.pruneSent(sent, today()) });
+  const reg = await navigator.serviceWorker.ready;
+  for (const d of due) { try { await reg.showNotification(d.msg.title, { body: d.msg.body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.msg.tag }); } catch {} }
 }
 let metaT;
-function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => writeMeta(buildMeta()), 250); pushMetaSoon(); }
+function syncMetaSoon() { clearTimeout(metaT); metaT = setTimeout(() => { writeMeta(buildMeta()); scheduleTaskRem(); }, 250); pushMetaSoon(); }
 
 async function showNotif(msg, key) {
   const reg = await navigator.serviceWorker.ready;
@@ -3561,7 +3671,7 @@ async function registerPeriodic(on) {
 // Tant que l'app vit (même en arrière-plan), un minuteur vise le prochain créneau.
 let remTimer;
 function scheduleReminders() {
-  clearTimeout(remTimer);
+  clearTimeout(remTimer); scheduleTaskRem();
   if (!notifOn() || pushSub) return;                 // le serveur push s'en charge
   const times = R.slots(S.settings.level, S.settings.time), now = new Date();
   const at = t => { const [h, m] = t.split(':').map(Number), d = new Date(now); d.setHours(h, m, 0, 0); return d; };
@@ -5215,6 +5325,11 @@ function bindComposer() {
     const f = e.target.closest('[data-freq]'), d = e.target.closest('[data-day]'), c = e.target.closest('[data-cat]');
     const qn = e.target.closest('[data-qn]'), ot = e.target.closest('[data-otab]');
     if (ot) { optTab = ot.dataset.otab; haptic('tick'); showTab($('#addOpts'), optTab); return; }
+    const rm = e.target.closest('[data-rem]');
+    if (rm) { const l = remToggle(draft.rem, +rm.dataset.rem, rm); if (l) { draft.rem = l; haptic('tick'); renderOpts(); } return; }
+    if (e.target.closest('[data-rem-add]')) { remAdd.opt = !remAdd.opt; haptic('tick'); renderOpts(); if (remAdd.opt) $('#optRemN').select(); return; }
+    if (e.target.closest('[data-rem-ok]')) { remAddOk('opt'); return; }
+    if (e.target.closest('[data-rem-notif]')) { setNotif(true).then(renderOpts); return; }
     if (f || d || c || qn) haptic('tick');
     if (qn) { draft.qn = qtyN(draft.qn + +qn.dataset.qn); renderOpts(); return; }
     if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas

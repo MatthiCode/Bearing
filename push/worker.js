@@ -33,22 +33,10 @@ const okSub = s => {
   } catch { return false; }
 };
 const okTz = tz => typeof tz === 'string' && tz.length < 64 && (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } })();
-// Tâches à heure fixe : un message 15 min avant, puis un à l'heure (dans la demi-heure qui suit, sinon c'est trop tard).
-const SOON = [['« {t} » dans 15 min', 'c’est bientôt l’heure. tu t’y mets ?'], ['dans 15 min : « {t} »', 'un petit coup d’avance, ça fait du bien.'], ['« {t} » approche', 'plus que 15 minutes.']];
-const NOW = [['c’est l’heure : « {t} »', 'coche-la dès que c’est fait.'], ['« {t} », c’est maintenant', 'à toi de jouer.'], ['l’heure de « {t} »', 'une tâche de plus vers ta série.']];
-function timedDue(rec, now) {
-  const mins = (d, t) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +t.slice(0, 2), +t.slice(3, 5)) / 60000;
-  const n = now.getTime() / 60000, sent = rec.sentT || {}, out = [];
-  for (const x of rec.meta.timed || []) {
-    const at = mins(x.d, x.t), base = `${x.d}|${x.t}|${x.k}`;
-    const stage = n >= at && n < at + 30 ? 'now' : n >= at - 15 && n < at ? 'soon' : null;
-    if (!stage || sent[base + '|' + stage] || (stage === 'soon' && sent[base + '|now'])) continue;
-    const bank = stage === 'soon' ? SOON : NOW, v = bank[(x.title.length + at) % bank.length];
-    const short = x.title.length > 40 ? x.title.slice(0, 39).trimEnd() + '…' : x.title;
-    out.push({ key: base + '|' + stage, msg: { title: v[0].replace('{t}', short), body: v[1], tag: 'bearing-t-' + (x.k || at) } });
-  }
-  return out;
-}
+// Tâches à heure fixe : leurs rappels (une semaine, un jour, quelques heures ou minutes avant, à l'heure) sont
+// choisis dans l'app ; le moteur est partagé (reminders.js). Les anciennes versions de l'app n'envoient pas de liste :
+// 15 min avant, puis à l'heure.
+const timedDue = (rec, now) => R.timedDue(rec.meta.timed, now.getTime() / 60000, rec.sentT || {});
 
 // Le résumé de l'app, réduit à ce dont le moteur de rappels a besoin.
 function cleanMeta(m = {}) {
@@ -61,7 +49,7 @@ function cleanMeta(m = {}) {
     pending: { date: s(p.date, 10), count: num(p.count), title: s(p.title, 80) },
     timed: (Array.isArray(m.timed) ? m.timed : []).slice(0, 60)
       .filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d) && /^\d\d:\d\d$/.test(x.t))
-      .map(x => ({ d: x.d, t: x.t, title: s(x.title, 80), k: s(String(x.k || ''), 40) })),
+      .map(x => ({ d: x.d, t: x.t, title: s(x.title, 80), k: s(String(x.k || ''), 40), ...(Array.isArray(x.r) ? { r: R.remList(x.r) } : {}) })),
   };
 }
 async function idOf(endpoint) {
@@ -183,8 +171,8 @@ export class Hub {
         }
         const timed = timedDue(rec, now);                   // tâches à heure fixe
         if (timed.length) {
-          rec.sentT = Object.fromEntries(Object.entries(rec.sentT || {}).filter(([k]) => k.slice(0, 10) >= R.addDays(day, -1)));
-          timed.forEach(t => { rec.sentT[t.key] = 1; });
+          rec.sentT = R.pruneSent(rec.sentT, day);
+          timed.forEach(t => t.keys.forEach(k => { rec.sentT[k] = 1; }));
           await this.st.put(id, rec);
           let dead = false;
           for (const t of timed) { const r = await this.send(id, rec, t.msg); if (r.status === 404 || r.status === 410) { dead = true; break; } }

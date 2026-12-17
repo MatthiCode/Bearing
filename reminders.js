@@ -157,5 +157,55 @@
     return list[Math.abs(seed) % list.length].replace(/\{name\}/g, o.name || 'toi').replace(/\{n\}/g, o.n || 0);
   }
 
-  root.BearingReminders = { slots, context, compose, due, preview, cheer, seedFor, ymd, addDays, dayDiff, LEVELS, MILESTONES };
+  /* ---- Rappels des tâches à heure fixe ----
+     Chaque tâche garde ses rappels en minutes avant son heure (0 = à l'heure), de quelques minutes à 4 semaines.
+     Les heures sont comptées en minutes « locales » (champs UTC d'une date qui porte l'heure de l'abonné). */
+  const REM_MAX = 4 * 10080, REM_COUNT = 5, REM_DEFAULT = [0, 15], LATE = 30;
+  const stamp = (d, t) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +t.slice(0, 2), +t.slice(3, 5)) / 60000;
+  const localMin = (now = new Date()) => Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()) / 60000;
+  const remList = r => Array.isArray(r) ? [...new Set(r.map(o => Math.floor(+o)).filter(o => Number.isFinite(o) && o >= 0 && o <= REM_MAX))].sort((a, b) => a - b).slice(0, REM_COUNT) : [...REM_DEFAULT];
+  /** « 15 min », « 3 h », « 1 jour », « 2 semaines »… */
+  function remLabel(o) {
+    if (!o) return 'à l’heure';
+    if (o % 10080 === 0) return o === 10080 ? '1 semaine' : `${o / 10080} semaines`;
+    if (o % 1440 === 0) return o === 1440 ? '1 jour' : `${o / 1440} jours`;
+    if (o >= 1440) return `${Math.floor(o / 1440)} j ${Math.round(o % 1440 / 60)} h`;
+    if (o % 60 === 0) return `${o / 60} h`;
+    if (o > 60) return `${Math.floor(o / 60)} h ${pad(o % 60)}`;
+    return `${o} min`;
+  }
+  const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const T_SOON = [['« {t} » dans {w}', 'c’est bientôt l’heure. tu t’y mets ?'], ['dans {w} : « {t} »', 'un petit coup d’avance, ça fait du bien.'], ['« {t} » approche', 'plus que {w}.']];
+  const T_FAR = [['« {t} » {when}', 'prévue {date} à {h}. tu as le temps de t’y préparer.'], ['rappel : « {t} »', 'c’est {when}, {date} à {h}.'], ['n’oublie pas « {t} »', '{date} à {h}, c’est noté.']];
+  const T_NOW = [['c’est l’heure : « {t} »', 'coche-la dès que c’est fait.'], ['« {t} », c’est maintenant', 'à toi de jouer.'], ['l’heure de « {t} »', 'une tâche de plus vers ta série.']];
+  function taskMsg(x, o, at) {
+    const bank = o === 0 ? T_NOW : o >= 1440 ? T_FAR : T_SOON, v = bank[(x.title.length + at + o) % bank.length];
+    const dt = new Date(Date.UTC(+x.d.slice(0, 4), +x.d.slice(5, 7) - 1, +x.d.slice(8, 10)));
+    const fillT = s => s.replace('{t}', short(x.title || 'ta tâche', 40)).replace('{w}', remLabel(o))
+      .replace('{when}', o === 1440 ? 'demain' : `dans ${remLabel(o)}`)
+      .replace('{date}', `${DAYS[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]}`).replace('{h}', x.t.slice(3) === '00' ? `${+x.t.slice(0, 2)} h` : `${+x.t.slice(0, 2)} h ${x.t.slice(3)}`);
+    return { title: fillT(v[0]), body: fillT(v[1]), tag: 'bearing-t-' + (x.k || at) };
+  }
+  /** Rappels de tâches à envoyer maintenant. list = [{ d, t, title, k, r }] ; sent = clés déjà envoyées.
+      Pour chaque tâche, seul le rappel le plus proche de l'heure part (les plus lointains, manqués, sont sautés). */
+  function timedDue(list, nowMin, sent = {}) {
+    const out = [];
+    for (const x of list || []) {
+      if (!x || !/^\d{4}-\d\d-\d\d$/.test(x.d) || !/^\d\d:\d\d$/.test(x.t)) continue;
+      const at = stamp(x.d, x.t), base = `${x.d}|${x.t}|${x.k}`, offs = remList(x.r);
+      const key = o => base + '|' + (o === 0 ? 'now' : o === 15 ? 'soon' : o);
+      const open = offs.filter(o => nowMin >= at - o && nowMin < (o ? Math.min(at - o + LATE, at) : at + LATE));
+      if (!open.length) continue;
+      const o = open[0];
+      if (offs.some(p => p <= o && sent[key(p)])) continue;
+      out.push({ key: key(o), keys: offs.filter(p => p >= o).map(key), msg: taskMsg(x, o, at) });
+    }
+    return out;
+  }
+  /** Oublie les clés des tâches d'avant-hier et plus. */
+  const pruneSent = (sent, today) => Object.fromEntries(Object.entries(sent || {}).filter(([k]) => k.slice(0, 10) >= addDays(today, -1)));
+
+  root.BearingReminders = { slots, context, compose, due, preview, cheer, seedFor, ymd, addDays, dayDiff, LEVELS, MILESTONES,
+    REM_MAX, REM_COUNT, REM_DEFAULT, remList, remLabel, stamp, localMin, timedDue, pruneSent };
 })(typeof self !== 'undefined' ? self : this);

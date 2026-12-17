@@ -134,6 +134,23 @@ small { color: var(--muted); }
 .days button { width: 2.3rem; height: 2.3rem; border-radius: 50%; text-align: center; display: grid; place-items: center; color: var(--muted); font-size: .85rem; transition: all .2s; }
 .days button.on { background: var(--accent); color: var(--on-accent); }
 .opt-note { font-size: .95rem; color: var(--soft); }
+/* Rappels d'une tâche : pastilles à cocher (plusieurs), « autre » ouvre un délai à soi */
+.rem-row { align-items: flex-start; }
+.rem-row .lbl { padding-top: .6rem; }
+.rem-chips { display: flex; flex-wrap: wrap; gap: .3rem; flex: 1; min-width: 0; padding: .2rem 0; }
+.rem-chips button { display: inline-flex; align-items: center; gap: .3rem; padding: .38rem .7rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: .85rem; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.rem-chips button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rem-chips .rem-more { border-style: dashed; }
+.rem-chips .rem-more.on { background: var(--surface-2); border-color: var(--line); color: var(--text); }
+.rem-chips svg { width: .9rem; height: .9rem; }
+.rem-add { display: flex; align-items: center; gap: .45rem; margin: .1rem 0 .2rem 4.5rem; animation: rem-in .25s var(--ease); }
+.rem-add input { width: 4rem; text-align: center; }
+.rem-add select { padding-right: .5rem; }
+.rem-add .pill { margin-left: auto; padding: .45rem .9rem; font-size: .85rem; }
+@keyframes rem-in { from { opacity: 0; transform: translateY(-.3rem); } }
+.rem-note { display: flex; align-items: center; gap: .45rem; margin: 0 0 .2rem 4.5rem; font-size: .8rem; color: var(--soft); }
+.rem-note svg { width: .95rem; height: .95rem; flex: none; }
+.rem-note .chip-x { margin-left: auto; color: var(--text); font-weight: 600; }
 .t-when { display: flex; flex-direction: column; gap: .2rem; }
 .t-when .seg button { padding: .45rem .55rem; }
 .t-when .days { gap: .15rem; flex-wrap: nowrap; }
@@ -1108,6 +1125,88 @@ svg.ff, svg.ff path { stroke: none; }
 .sp-hero.lit .sp-num b { color: var(--accent); }
 .sp-num span { font-size: 1rem; font-weight: 600; color: var(--soft); }
 .sp-msg { margin: 1rem 0 0; font-size: .9rem; color: var(--muted); }
+
+/* ---------- Évolution de la flamme ----------
+   data-ft (0 à 6) donne la couleur de la forme atteinte : étincelle (couleur de l'app), flamme vive (7 j), brasier (14),
+   flamme bleue (30), astrale (60), d'or (120), éternelle (365, toutes les couleurs). Les classes ft-* ajoutent les effets. */
+[data-ft="1"] { --accent: #ffa24a; --on-accent: #2e1400; --flame-core: #ffe08c; }
+[data-ft="2"] { --accent: #ff6440; --on-accent: #fff; --flame-core: #ffc766; }
+[data-ft="3"] { --accent: #5b93ff; --on-accent: #fff; --flame-core: #c4e8ff; }
+[data-ft="4"] { --accent: #a774ff; --on-accent: #fff; --flame-core: #ffc6f0; }
+[data-ft="5"] { --accent: #ffc53d; --on-accent: #2e2100; --flame-core: #fff7d6; }
+[data-ft="6"] { --accent: #ff5c9d; --on-accent: #fff; --flame-core: #fff0f6; }
+@keyframes ft-hue { to { filter: hue-rotate(360deg); } }
+@keyframes ft-hue-glow {
+  from { filter: hue-rotate(0deg) drop-shadow(0 0 .4rem color-mix(in srgb, var(--accent) 70%, transparent)); }
+  to { filter: hue-rotate(360deg) drop-shadow(0 0 .4rem color-mix(in srgb, var(--accent) 70%, transparent)); }
+}
+/* En haut de l'écran et dans le profil */
+.hstat.lit.ft-glow svg { filter: drop-shadow(0 0 .45rem color-mix(in srgb, var(--accent) 80%, transparent)); }
+.hstat.lit.ft-rainbow svg { animation: ft-hue-glow 6s linear infinite; }
+.streak.lit.ft-glow { box-shadow: 0 0 1rem color-mix(in srgb, var(--accent) 45%, transparent); }
+.streak.lit.ft-rainbow { animation: ft-hue 6s linear infinite; }
+/* Décor des grandes flammes : rayons qui tournent derrière, étoiles qui scintillent autour */
+.fl-rays, .fl-stars { position: absolute; pointer-events: none; display: none; }
+.ft-rays .fl-rays, .ft-stars .fl-stars { display: block; }
+.fl-rays { inset: -45%; border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--accent) 34%, transparent) 0 9deg, transparent 9deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 66%); mask-image: radial-gradient(circle, #000 18%, transparent 66%);
+  animation: fl-spin 16s linear infinite; }
+@keyframes fl-spin { to { rotate: 360deg; } }
+.fl-stars { inset: 0; }
+.fl-stars i { position: absolute; width: 22%; aspect-ratio: 1; background: var(--flame-core); opacity: 0;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: fl-twinkle 2.4s ease-in-out infinite; }
+.fl-stars i:nth-child(1) { left: -14%; top: 14%; }
+.fl-stars i:nth-child(2) { right: -12%; top: 4%; width: 13%; animation-delay: -.5s; }
+.fl-stars i:nth-child(3) { right: -20%; top: 52%; animation-delay: -1.1s; }
+.fl-stars i:nth-child(4) { left: -22%; top: 62%; width: 12%; animation-delay: -1.6s; }
+.fl-stars i:nth-child(5) { left: 44%; top: -20%; width: 11%; animation-delay: -2s; }
+@keyframes fl-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+/* Page série : la flamme prend la forme atteinte (seulement allumée), avec son nom sous le compteur */
+.sp-flame { position: relative; }
+.sp-flame svg.ff { position: relative; }
+.sp-hero:not(.lit) .fl-rays, .sp-hero:not(.lit) .fl-stars { display: none; }
+.sp-hero.lit.ft-glow .sp-flame svg.ff { filter: drop-shadow(0 0 .9rem color-mix(in srgb, var(--accent) 60%, transparent)); }
+.sp-hero.lit.ft-rainbow .sp-flame, .sp-hero.lit.ft-rainbow .sp-num b { animation: ft-hue 6s linear infinite; }
+.sp-num .sp-tier { margin-top: .3rem; font-style: normal; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.sp-hero.lit .sp-num .sp-tier { color: var(--accent); }
+/* Liste des évolutions : une carte par forme, éteinte tant qu'elle n'est pas atteinte */
+.sp-evos { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.sp-evo { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .9rem .35rem .8rem; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); text-align: center; overflow: hidden; }
+.sp-evo-f { position: relative; width: 2.6rem; height: 2.6rem; margin-bottom: .3rem; display: grid; place-items: center; }
+.sp-evo-f svg.ff { position: relative; width: 100%; height: 100%; color: #2c2c2e; }
+.sp-evo b { font-size: .82rem; font-weight: 700; line-height: 1.2; }
+.sp-evo small { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sp-evo:not(.on) b { color: var(--muted); }
+.sp-evo:not(.on) .fl-rays, .sp-evo:not(.on) .fl-stars { display: none; }
+.sp-evo.on .sp-evo-f svg.ff { color: var(--accent); }
+.sp-evo.on .ff .ff-c { fill: var(--flame-core); }
+.sp-evo.on.ft-glow .sp-evo-f svg.ff { filter: drop-shadow(0 0 .45rem color-mix(in srgb, var(--accent) 60%, transparent)); }
+.sp-evo.on.ft-rainbow .sp-evo-f { animation: ft-hue 6s linear infinite; }
+.sp-evo.cur { border-color: var(--accent); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface)); }
+.sp-evo.cur small { color: var(--accent); font-weight: 700; }
+.sp-evo.next { border-style: dashed; }
+.sp-evo.next small { color: var(--text); }
+/* Écran de série : la flamme renaît dans sa forme d'avant puis, à un palier d'évolution, jaillit dans la nouvelle */
+.sf .fl-rays, .sf .fl-stars { opacity: 0; transition: opacity .8s ease; }
+.sf.titled .fl-rays, .sf.titled .fl-stars, .sf.snap .fl-rays, .sf.snap .fl-stars { opacity: 1; }
+.sf .fl-rays { inset: -55%; }
+.sf.ft-glow .sf-morph { filter: drop-shadow(0 0 1.3rem color-mix(in srgb, var(--accent) 55%, transparent)); }
+.sf.ft-rainbow .sf-fw { animation: ft-hue 6s linear infinite; }
+.sf.evolved .sf-flame { animation: sf-evolve .9s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes sf-evolve { 0% { transform: scale(1); } 25% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.sf.evolved .sf-flame::after { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, #fff) 0, transparent 62%); animation: sf-evo-flash 1s ease-out both; }
+@keyframes sf-evo-flash { 0% { opacity: .95; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.6); } }
+.sf-evo .sf-evo-f { width: 1.6rem; height: 1.9rem; flex: none; display: grid; place-items: center; }
+.sf-evo .sf-evo-f svg.ff { width: 100%; height: 100%; color: var(--accent); }
+.sf-evo .ff .ff-c { fill: var(--flame-core); }
+.sf.show .sf-done > .sf-evo { animation-delay: 1.4s; }
+.sf.show .sf-done > .sf-evo + .sf-goal { animation-delay: 1.9s; }
+@media (prefers-reduced-motion: reduce) {
+  .fl-rays, .fl-stars i, .ft-rainbow, .ft-rainbow svg, .ft-rainbow .sp-flame, .ft-rainbow .sf-fw, .ft-rainbow .sp-evo-f { animation: none !important; }
+  .fl-stars i { opacity: .8; transform: none; }
+}
 .sp-card { margin-top: 1.2rem; padding: 1.1rem .8rem 1.2rem; border-radius: 1.3rem; background: var(--surface); border: 1px solid var(--line); }
 .sp-card .wk { margin: 0 auto; }
 .sp-facts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
