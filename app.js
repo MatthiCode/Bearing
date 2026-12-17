@@ -2724,9 +2724,90 @@ const MORPH = (() => {
     <g class="mo-col">${p(F, 'class="ff-o" style="fill:var(--accent)"', main(1))}${p(FC, 'class="ff-c" style="fill:var(--flame-core)"', main(2))}<path class="ff-l" d="M0 0" style="fill:var(--accent)"/></g></svg>`,
   };
 })();
+/* ---- Apparition de la flamme : le tourbillon ----
+   Plus la série est longue, plus l'apparition est spectaculaire. Dès la flamme vive (7 jours), quand la goutte s'écrase,
+   la flaque se met à tourbillonner : des étincelles en jaillissent et tournent autour d'elle en un tourbillon qui a la
+   forme d'une flamme (large en bas, pointu en haut), de plus en plus haut et de plus en plus vite ; il s'effondre dans
+   la flaque, tout explose et la flamme jaillit. Chaque forme de flamme allonge le tourbillon, ajoute des étincelles et
+   des effets : ondes de choc, traînées de lumière, étoiles, éclair, colonne de lumière, secousse, arc-en-ciel. Après un
+   an, chaque année en ajoute encore un peu. */
+const VORTEX = [
+  null,                                                                                              // étincelle
+  { ms: 650, n: 40, turns: 1.6, h: .85 },                                                            // flamme vive
+  { ms: 950, n: 70, turns: 2.3, h: 1, ring: 1 },                                                     // brasier
+  { ms: 1250, n: 100, turns: 3, h: 1.15, ring: 2, trail: 1 },                                        // flamme bleue
+  { ms: 1550, n: 140, turns: 3.6, h: 1.3, ring: 2, trail: 1, stars: 1, flash: 1 },                   // astrale
+  { ms: 1850, n: 180, turns: 4.3, h: 1.45, ring: 3, trail: 1, stars: 1, flash: 1, pillar: 1, shake: 1 },   // d'or
+  { ms: 2200, n: 240, turns: 5, h: 1.6, ring: 3, trail: 1, stars: 1, flash: 1, pillar: 1, shake: 1, rainbow: 1 },   // éternelle
+];
+function vortexOf(n) {
+  const c = VORTEX[flameOf(n).k], y = Math.max(0, Math.floor(n / 365) - 1);
+  return !c ? null : y ? { ...c, ms: Math.min(2800, c.ms + y * 150), n: Math.min(320, c.n + y * 25) } : c;
+}
+const VX_OUT = 700;                                // l'explosion finale, après le tourbillon
+function runVortex(cv, flame, cfg, to) {
+  const dpr = Math.min(2, devicePixelRatio || 1), rc = cv.getBoundingClientRect(), rf = flame.getBoundingClientRect();
+  cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = rf.width * dpr, FH = S * .9;
+  const cx = (rf.left + rf.width / 2 - rc.left) * dpr, by = (rf.top + rf.height * .95 - rc.top) * dpr;   // le pied de la flamme
+  // Couleurs : celles de la flamme d'avant, qui passent peu à peu à celles de la nouvelle (to : sa forme) pendant le tourbillon.
+  const pal = el => { const c = getComputedStyle(el); return [c.getPropertyValue('--accent').trim() || '#fff', c.getPropertyValue('--flame-core').trim() || '#fff']; };
+  const [acc, core] = pal(flame), probe = document.createElement('i'); probe.dataset.ft = to; flame.appendChild(probe);
+  const [acc2, core2] = pal(probe); probe.remove();
+  const TAU = Math.PI * 2, P = Array.from({ length: cfg.n }, (_, i) => ({
+    a: Math.random() * TAU, s: Math.random() * .45, hm: (.12 + .88 * Math.random() ** .7) * cfg.h, sp: .75 + Math.random() * .5,
+    sz: .7 + Math.random() * 1.1, c: i % 5 === 0 ? '#fff' : i % 3 === 0 ? core : acc, c2: i % 5 === 0 ? '#fff' : i % 3 === 0 ? core2 : acc2, mix: .15 + Math.random() * .7, star: cfg.stars && i % 9 === 0, x: 0, y: 0, px: null, py: null,
+  }));
+  const star = (x, y, r) => { ctx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * .28 : r, an = k * Math.PI / 4; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); };
+  const t0 = performance.now(), D = cfg.ms;
+  const draw = now => {
+    const e = now - t0, p = Math.min(1, e / D), q = e > D ? (e - D) / VX_OUT : 0;
+    if (!sf || q >= 1) { ctx.clearRect(0, 0, W, H); return; }
+    if (cfg.trail) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.fillRect(0, 0, W, H); }
+    else ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    if (!q) {                                                    // la flaque brille de plus en plus
+      const g = ctx.createRadialGradient(cx, by, 0, cx, by, S * (.25 + .5 * p));
+      g.addColorStop(0, acc); g.addColorStop(1, 'transparent');
+      ctx.globalAlpha = .22 * p; ctx.fillStyle = g; ctx.fillRect(cx - S, by - S, S * 2, S * 2);
+    }
+    const fall = p > .8 ? 1 - ((p - .8) / .2) ** 1.4 : 1;          // à la fin, le tourbillon s'effondre sur son axe
+    for (const o of P) {
+      const life = Math.max(0, Math.min(1, (p - o.s) / .45));
+      if (!life) continue;
+      let depth = 1, alpha;
+      if (!q) {
+        const h = o.hm * (1 - (1 - life) ** 2) * (.4 + .6 * fall);
+        const ang = o.a + TAU * cfg.turns * o.sp * p ** 1.7 + e * .0015;
+        const u = Math.min(1, h / (cfg.h * 1.08));                                  // silhouette de flamme : ventrue en bas, effilée en haut
+        const R = S * .62 * Math.max(.04, (1 - u) ** 1.15 * (.62 + 1.5 * u) / 1.1) * (.5 + .5 * life) * fall;
+        const tongue = Math.sin(e * .005 + u * 3) * S * .09 * u * u * fall;          // la pointe ondule comme une langue de feu
+        depth = Math.sin(ang);
+        o.x = cx + Math.cos(ang) * R + tongue; o.y = by - h * FH + depth * R * .3;
+        alpha = life * (.5 + .5 * (depth + 1) / 2);
+      } else {                                                   // explosion : tout part vers l'extérieur et s'éteint
+        if (o.vx === undefined) { const an = o.a, v = S * (.9 + o.sp * 1.2); o.vx = Math.cos(an) * v; o.vy = Math.sin(an) * v * .75 - S * .35; o.bx = o.x; o.by = o.y; }
+        const k = 1 - (1 - q) ** 3;
+        o.x = o.bx + o.vx * k; o.y = o.by + o.vy * k + q * q * S * .5;
+        alpha = (1 - q) ** 1.3;
+      }
+      const sz = o.sz * dpr * (1.3 + .7 * depth);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.fillStyle = ctx.strokeStyle = cfg.rainbow ? `hsl(${(o.a * 57 + e * .25) % 360} 100% 66%)` : p > o.mix || q ? o.c2 : o.c;
+      if (o.star) star(o.x, o.y, sz * 2.6 * (.7 + .3 * Math.sin(e * .02 + o.a * 5)));
+      else if (cfg.trail && o.px !== null) { ctx.lineWidth = sz * 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(o.px, o.py); ctx.lineTo(o.x, o.y); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(o.x, o.y, sz, 0, TAU); ctx.fill(); }
+      o.px = o.x; o.py = o.y;
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
 let streakT, sf = null;
 function showStreakUp(prev, n) {
   const got = reachGoals(n), evolve = flameEvolves(prev, n), fl = flameOf(n), milestone = R.MILESTONES.includes(n) || got.length || evolve;
+  const vx = calm.matches ? null : vortexOf(n);
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'reviens demain pour faire grandir ta flamme.' : 'reviens demain, sinon ta série repart à zéro.';
   const goal = got.length
@@ -2742,11 +2823,13 @@ function showStreakUp(prev, n) {
   const body = $('#streakBody');
   body.className = 'sf';
   setFt(body, evolve ? prev : n);                 // la flamme renaît dans son ancienne forme, et évolue à l'impact
+  body.style.setProperty('--vx', `${vx ? vx.ms / 1000 : 0}s`);   // tout ce qui suit l'impact attend la fin du tourbillon
+  if (vx && vx.shake) body.classList.add('shake');
   body.innerHTML = `
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          <i class="sf-shadow"></i>${FL_DECO}${MORPH.svg()}
+          ${vx && vx.pillar ? '<i class="sf-pillar"></i>' : ''}<i class="sf-shadow"></i>${FL_DECO}${MORPH.svg()}${vx ? `<canvas class="sf-vx" aria-hidden="true"></canvas><span class="sf-rings">${'<i></i>'.repeat(vx.ring || 0)}</span>` : ''}
           <span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
@@ -2757,11 +2840,11 @@ function showStreakUp(prev, n) {
         ${evoCard}${goal}
       </div>
     </div>
-    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}`;
+    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}${vx && vx.flash ? '<i class="sf-flash"></i>' : ''}`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { got, milestone: !!milestone, n, evolve };
+  sf = { got, milestone: !!milestone, n, evolve, vx };
   dlg.showModal();
   haptic('light');
   clearTimeout(streakT);
@@ -2779,8 +2862,10 @@ function sfPlay() {
   const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
   if (fast) { setFt(body, sf.n); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
   body.classList.add('play');
+  const svg = body.querySelector('.sf-morph'), vx = sf.vx, V = vx ? vx.ms : 0;
   body.querySelectorAll('.sf-morph .mo-a').forEach(a => { try { a.beginElement(); } catch {} });
-  sfAt(MORPH.end, () => {                                   // posée : la flamme prend vie (dessinée en direct, LIVE)
+  const st0 = svg.getCurrentTime ? svg.getCurrentTime() : 0;
+  sfAt(MORPH.end + V, () => {                               // posée : la flamme prend vie (dessinée en direct, LIVE)
     body.querySelectorAll('.sf-morph .mo-col animate').forEach(a => a.remove());
     const g = body.querySelector('.sf-morph .mo-col'); if (g) g.classList.add('fl-live');
   });
@@ -2788,11 +2873,32 @@ function sfPlay() {
   sfHx(330, [6]);                                          // elle décolle
   sfAt(300, () => sfx('charge', .7));
   sfHx(610, [4]);                                          // elle retombe
-  sfHx(SF_HIT, 'ignite');                                  // impact : la flamme naît, le nombre défile
-  sfAt(SF_HIT - 20, () => sfx('streak'));
-  if (sf.evolve) sfAt(SF_HIT, () => { setFt(body, sf.n); body.classList.add('evolved'); });   // impact : la nouvelle flamme jaillit
-  sfAt(1400, () => body.classList.add('titled'));             // « jours de série »
-  sfAt(1600, () => {                                       // tout remonte, la carte de la semaine arrive
+  const boom = () => {                                     // la flamme jaillit, le nombre défile
+    sfx('streak'); haptic('ignite');
+    if (sf.evolve) { setFt(body, sf.n); body.classList.add('evolved'); }   // la nouvelle flamme jaillit
+  };
+  if (!vx) { sfAt(SF_HIT - 20, () => sfx('streak')); sfHx(SF_HIT, 'ignite'); if (sf.evolve) sfAt(SF_HIT, () => { setFt(body, sf.n); body.classList.add('evolved'); }); }
+  else {
+    sfAt(SF_HIT, () => {                                   // impact : l'animation s'arrête sur la flaque, qui se met à tourbillonner
+      try { svg.pauseAnimations(); svg.setCurrentTime(st0 + SF_HIT / 1000); } catch {}
+      body.classList.add('vx'); sfx('knock', 0); haptic([10]);
+      runVortex(body.querySelector('.sf-vx'), body.querySelector('.sf-flame'), vx, flameOf(sf.n).k);
+    });
+    const N = Math.max(4, Math.round(V / 85));             // il accélère : des tics de plus en plus serrés, un son qui monte
+    for (let i = 1; i <= N; i++) {
+      const at = SF_HIT + V * (i / N) ** .6;
+      sfHx(at, [3 + Math.round(9 * i / N)]);
+      if (i % 2 === 0) sfAt(at, () => sfx('rise', i / N));
+    }
+    sfAt(SF_HIT + V, () => {                               // il s'effondre : explosion, la flamme jaillit de la flaque
+      try { svg.unpauseAnimations(); } catch {}
+      body.classList.remove('vx'); body.classList.add('boom');
+      if (flameOf(sf.n).k >= 4) { sfx('slam'); sfHx(120, 'heavy'); }
+      boom();
+    });
+  }
+  sfAt(1400 + V, () => body.classList.add('titled'));         // « jours de série »
+  sfAt(1600 + V, () => {                                       // tout remonte, la carte de la semaine arrive
     const y0 = fw.getBoundingClientRect().top;
     body.classList.add('show');
     const dy = y0 - fw.getBoundingClientRect().top;
@@ -2803,7 +2909,7 @@ function sfPlay() {
     }
     haptic([6]);
   });
-  sfAt(2050, () => {                                       // aujourd'hui se coche : la pastille tombe en tournoyant
+  sfAt(2050 + V, () => {                                   // aujourd'hui se coche : la pastille tombe en tournoyant
     body.classList.add('go');
     sfAt(280, () => sfx('later'));
     [520, 680, 840, 1000].forEach((d, k) => sfHx(d, [4 + k * 3]));

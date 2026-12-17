@@ -968,9 +968,9 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .su-roll b { grid-area: 1 / 1; display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); font-variant-numeric: tabular-nums; }
 .su-roll b:first-child { color: #3a3a3d; }
 .su-roll b:last-child { translate: 0 -100%; }
-.sf.play .su-roll b:first-child { animation: sf-down .12s cubic-bezier(.5, 0, .8, .4) .6s forwards; }
+.sf.play .su-roll b:first-child { animation: sf-down .12s cubic-bezier(.5, 0, .8, .4) calc(.6s + var(--vx, 0s)) forwards; }
 @keyframes sf-down { to { translate: 0 100%; } }
-.sf.play .su-roll b:last-child { animation: sf-drop-in .26s linear .62s forwards; }
+.sf.play .su-roll b:last-child { animation: sf-drop-in .26s linear calc(.62s + var(--vx, 0s)) forwards; }
 @keyframes sf-drop-in { 0% { translate: 0 -100%; animation-timing-function: cubic-bezier(.5, 0, .8, .5); } 45% { translate: 0 6%; animation-timing-function: ease-out; } 100% { translate: 0 0; } }
 @keyframes sf-num { 30% { transform: scale(1.3, .78); } 55% { transform: scale(.9, 1.16); } 75% { transform: scale(1.05, .96); } }
 .sf-label { margin: .1rem 0 0; font-size: 1.3rem; font-weight: 700; color: var(--accent); opacity: 0; transform: translateY(.3rem); transition: opacity .35s ease, transform .35s var(--ease); }
@@ -1062,7 +1062,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-burst i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: .06rem; background: var(--accent); opacity: 0; }
 .sf-burst i.c1 { background: color-mix(in srgb, var(--accent) 50%, #fff); }
 .sf-burst i.c2 { background: color-mix(in srgb, var(--accent) 72%, #000); }
-.sf.play .sf-burst i { animation: sf-chip var(--du) cubic-bezier(.12, .85, .3, 1) calc(.68s + var(--t)) forwards; }
+.sf.play .sf-burst i { animation: sf-chip var(--du) cubic-bezier(.12, .85, .3, 1) calc(.68s + var(--t) + var(--vx, 0s)) forwards; }
 @keyframes sf-chip {
   0%   { opacity: 1; transform: rotate(var(--a)) translateY(-1.4rem) rotate(0) scale(.4); }
   18%  { transform: rotate(var(--a)) translateY(calc(var(--d) * -.55)) rotate(calc(var(--r) * .4)) scale(1.1); }
@@ -1094,6 +1094,34 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .go .sf-goal.won::after { animation: sf-sheen 1.2s ease-in-out 1.4s; }
 @keyframes sf-sheen { to { background-position: -150% 0; } }
 .go .sf-goal.won > svg { animation: wk-pop .6s cubic-bezier(.2, 1.8, .4, 1) 1.3s both; }
+/* Le tourbillon (dès 7 jours) : un canevas autour de la flamme, où les étincelles tournent puis explosent */
+.sf-vx { position: absolute; left: -160%; top: -230%; width: 420%; height: 360%; pointer-events: none; z-index: 2; }
+/* Colonne de lumière (flamme d'or et plus) : elle descend sur la flaque pendant le tourbillon, éclate à l'explosion */
+.sf-pillar { position: absolute; left: 50%; bottom: 4%; width: 3rem; margin-left: -1.5rem; height: 150vh; transform-origin: 50% 100%; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 60%, #fff), color-mix(in srgb, var(--accent) 35%, transparent) 30%, transparent 80%);
+  filter: blur(7px); opacity: 0; transform: scaleX(.08); }
+.sf.vx .sf-pillar { animation: sf-pillar-in var(--vx) cubic-bezier(.6, 0, .9, .5) forwards; }
+@keyframes sf-pillar-in { to { opacity: .85; transform: scaleX(1); } }
+.sf.boom .sf-pillar { animation: sf-pillar-out .8s ease-out forwards; }
+@keyframes sf-pillar-out { from { opacity: 1; transform: scaleX(1.5); } to { opacity: 0; transform: scaleX(3.5); } }
+/* Ondes de choc à l'explosion (brasier : une, puis deux, puis trois) */
+.sf-rings { position: absolute; left: 50%; top: 62%; width: 0; height: 0; pointer-events: none; z-index: 1; }
+.sf-rings i { position: absolute; left: -4rem; top: -4rem; width: 8rem; height: 8rem; border-radius: 50%; border: 3px solid var(--accent); opacity: 0;
+  box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 1rem color-mix(in srgb, var(--accent) 40%, transparent); }
+.sf.boom .sf-rings i { animation: sf-ring .9s cubic-bezier(.1, .7, .3, 1) both; }
+.sf.boom .sf-rings i:nth-child(2) { animation-delay: .12s; border-width: 2px; }
+.sf.boom .sf-rings i:nth-child(3) { animation-delay: .24s; border-width: 1.5px; }
+@keyframes sf-ring { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.6); } }
+/* Éclair plein écran (astrale et plus) */
+.sf-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5;
+  background: radial-gradient(circle at 50% 38%, #fff, color-mix(in srgb, var(--accent) 55%, transparent) 30%, transparent 75%); }
+.sf.boom .sf-flash { animation: sf-flash .75s ease-out both; }
+@keyframes sf-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+/* Secousse (flamme d'or et plus) : le sol gronde pendant le tourbillon, l'écran tremble à l'explosion */
+.sf.vx.shake .sf-flame { animation: sf-rumble .1s linear infinite; }
+@keyframes sf-rumble { 0%, 100% { translate: 0 0; } 25% { translate: .06rem -.04rem; } 50% { translate: -.05rem .05rem; } 75% { translate: .04rem .06rem; } }
+.sf.boom.shake .sf-top { animation: sf-shake .55s cubic-bezier(.3, .6, .4, 1); }
+@keyframes sf-shake { 10% { translate: -.5rem .3rem; } 25% { translate: .45rem -.35rem; } 40% { translate: -.3rem -.2rem; } 60% { translate: .2rem .2rem; } 80% { translate: -.1rem 0; } }
 /* Moins d'animations : l'écran arrive directement dans son état final */
 .sf.snap * { animation: none !important; transition: none !important; }
 .sf.snap .sf-morph { display: none; }
@@ -1103,7 +1131,7 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf.snap .su-roll b:last-child { translate: 0 0; }
 .sf.snap .wk-d.tmr i svg { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .sf-confetti { display: none; }
+  .sf-confetti, .sf-vx, .sf-pillar, .sf-rings, .sf-flash { display: none; }
 }
 
 /* ---------- Page « série » ---------- */
