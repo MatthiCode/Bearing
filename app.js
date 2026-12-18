@@ -245,6 +245,7 @@ const fresh = () => ({
   rubChest: {},                                     // coffres du parcours des rubriques déjà ouverts : id de rubrique → 1
   quiz: {},                                         // quiz des rubriques : id de rubrique → meilleur score (bonnes réponses)
   xpLog: {}, recapSeen: '',                         // xp récoltée par jour (pour le récap) · lundi du dernier récap vu
+  lbLog: {},                                        // xp qui compte au classement, par jour : sans l'xp des coffres ni le bonus des boosts
   chests: [], chestDay: '',                         // coffres à ouvrir (raretés) · jour du dernier coffre de journée terminée
   boost: { x: 1, until: 0 },                        // boost d'xp : multiplicateur jusqu'à until (ms)
   dist: {},                                         // distinctions : id → dates des niveaux franchis (« - » : déjà franchi avant, sans coffre)
@@ -256,7 +257,7 @@ const fresh = () => ({
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
-  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '' },
+  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '', calm: false, week: false },
 });
 
 // Lien d'une tâche : http(s) seulement ; « exemple.fr/page » devient « https://exemple.fr/page ».
@@ -299,6 +300,8 @@ function cleanTask(t) {
     prog: {},                                      // jours où elle a été passée « en cours » (glisser à droite)
     qty: cleanQty(t.qty), count: {},               // quantité : n fois une dose (ex. 10 × 100 ml), et où on en est chaque jour
     until: isDate(t.until) && t.until >= (isDate(t.date) ? t.date : '') ? t.until : '',   // dernier jour (tâche proposée pour quelques jours)
+    post: t.post && isDate(t.post.from) ? { from: t.post.from, n: clamp(Math.round(Number(t.post.n)) || 1, 1, 999) } : null,   // repoussée : jour prévu au départ, nombre de fois
+    ord: Number.isFinite(t.ord) ? t.ord : null,    // place choisie à la main dans la liste (glisser pour réordonner)
   };
   if (o.qty && t.count && typeof t.count === 'object') for (const k in t.count) {
     const v = Math.floor(Number(t.count[k]));
@@ -322,7 +325,7 @@ function sanitize(o) {
   s.profile = { name: str(p.name, 24), bio: cleanBio(p.bio), goal: str(p.goal, 120), avatar: img(p.avatar), banner: img(p.banner), bannerColor: hexColor(p.bannerColor) };
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : []).map(cleanTask).filter(Boolean);
   s.rewards = (Array.isArray(o.rewards) ? o.rewards : []).filter(r => r && typeof r.key === 'string' && Number.isFinite(r.amount) && isDate(r.date))
-    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)), got: Math.max(0, Math.round(Number(r.got) || 0)) }));
+    .map(r => ({ key: str(r.key, 80), tid: str(r.tid, 32), amount: Math.max(0, Math.round(r.amount)), label: str(r.label, 120), date: r.date, claimed: !!r.claimed, coins: Math.max(0, Math.round(Number(r.coins) || 0)), got: Math.max(0, Math.round(Number(r.got) || 0)), lbd: isDate(r.lbd) ? r.lbd : '' }));
   s.xp = Math.max(0, Math.round(Number(o.xp) || 0));
   if (o.log && typeof o.log === 'object') for (const k in o.log) if (isDate(k) && o.log[k] > 0) s.log[k] = Math.round(o.log[k]);
   s.since = isDate(o.since) ? o.since : (Object.keys(s.log).sort()[0] || today());
@@ -360,6 +363,9 @@ function sanitize(o) {
   if (o.twins && typeof o.twins === 'object') Object.keys(o.twins).slice(0, 200).forEach(k => { if (/^[\w-]{1,32}$/.test(k)) s.twins[k] = 1; });
   const xl = o.xpLog && typeof o.xpLog === 'object' ? o.xpLog : {}, xmin = addDays(today(), -70);
   for (const k in xl) if (isDate(k) && k >= xmin && Number(xl[k]) > 0) s.xpLog[k] = Math.round(Number(xl[k]));
+  // Sauvegarde d'avant le classement sans coffres ni boosts : on repart de l'xp récoltée (la semaine en cours seulement en dépend).
+  const ll = o.lbLog && typeof o.lbLog === 'object' ? o.lbLog : s.xpLog;
+  for (const k in ll) if (isDate(k) && k >= xmin && Number(ll[k]) > 0) s.lbLog[k] = Math.round(Number(ll[k]));
   s.recapSeen = isDate(o.recapSeen) ? o.recapSeen : '';
   s.news = typeof o.news === 'string' ? o.news.slice(0, 40) : '';
   s.newsPop = typeof o.newsPop === 'string' ? o.newsPop.slice(0, 40) : '';
@@ -370,7 +376,7 @@ function sanitize(o) {
     .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
   s.bought = (Array.isArray(o.bought) ? o.bought : []).filter(x => x && isDate(x.date)).slice(0, 50).map(x => ({ title: str(x.title, 40), price: Math.max(0, Math.round(Number(x.price) || 0)), date: x.date }));
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '' };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '', calm: st.calm === true, week: st.week === true };
   if (s.settings.theme && !s.owned.includes(s.settings.theme)) s.owned.push(s.settings.theme);   // couleur choisie avant la boutique : offerte
   return s;
 }
@@ -529,10 +535,25 @@ function bump(ds, n) {
 function addReward(key, tid, amount, label, ds) {
   if (!S.rewards.some(r => r.key === key)) S.rewards.push({ key, tid, amount, label, date: ds, claimed: false });
 }
+/* ---- Classement de la semaine : seule l'xp gagnée soi-même compte (tâches, étapes, série, fiches, quiz, quêtes),
+   sans le bonus d'un boost ni l'xp trouvée dans les coffres. Elle a son propre journal (S.lbLog), à côté de S.xpLog. */
+function rankXp(n, ds = today()) {
+  const v = Math.max(0, (S.lbLog[ds] || 0) + n);
+  if (v) S.lbLog[ds] = v; else delete S.lbLog[ds];
+}
+// Récolte : chaque récompense compte pour son montant de base au classement, le jour où elle est récoltée.
+function claimRewards(list, m) {
+  const td = today();
+  list.forEach(r => { r.claimed = true; r.lbd = td; if (m > 1) r.got = r.amount * m; });   // boost : l'xp doublée est retirée telle quelle si on décoche
+  rankXp(list.reduce((a, r) => a + r.amount, 0), td);
+}
 function removeReward(key) {
   const i = S.rewards.findIndex(r => r.key === key);
   if (i < 0) return;
-  if (S.rewards[i].claimed) { S.xp = Math.max(0, S.xp - (S.rewards[i].got || S.rewards[i].amount)); S.coins -= S.rewards[i].coins || 0; }   // pièces reprises (même si déjà dépensées)
+  if (S.rewards[i].claimed) {
+    S.xp = Math.max(0, S.xp - (S.rewards[i].got || S.rewards[i].amount)); S.coins -= S.rewards[i].coins || 0;   // pièces reprises (même si déjà dépensées)
+    rankXp(-S.rewards[i].amount, S.rewards[i].lbd || S.rewards[i].date);   // décocher reprend aussi l'xp du classement
+  }
   S.rewards.splice(i, 1);
 }
 
@@ -687,12 +708,16 @@ function qtyRing(q, k) {
     <svg viewBox="0 0 40 40"><circle class="trk" cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17" pathLength="100" style="stroke-dashoffset:${(100 - 100 * k / q.n).toFixed(2)}"/></svg>
     ${k >= q.n ? `<span class="q-n">${ico('Check')}</span>` : ''}</span>`;
 }
+// Tâche repoussée (flèche du soir) : « repoussée », « repoussée 3 fois », avec le jour prévu au départ pour les lecteurs d'écran.
+const postTxt = t => `repoussée${t.post.n > 1 ? ` ${t.post.n} fois` : ''}`;
+const postTag = t => `<span class="t-post" title="prévue au départ le ${fmtDay(t.post.from)}" aria-label="${postTxt(t)}, prévue au départ le ${fmtDay(t.post.from)}">${ico('ArrowRight')}${postTxt(t)}</span>`;
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
     ? `<button class="later" data-later aria-label="Repousser à demain">${ico('ArrowRight')}</button>` : '';
   const meta = [], prog = !done && !!(t.prog && t.prog[ds]);
   if (prog) meta.push(`<span class="t-prog">${ico('Play')}en cours</span>`);
+  if (t.post && !done) meta.push(postTag(t));
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
   if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
@@ -716,8 +741,74 @@ function taskHTML(t, ds, isToday, nowHM) {
 }
 
 function renderDate() {
-  $('#dateLabel').textContent = parse(view).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#backToday').hidden = view === today();
+  const wk = S.settings.week;
+  $('#dateLabel').textContent = wk ? weekRange(weekStart(view)) : parse(view).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#backToday').hidden = wk ? weekStart(view) === weekStart() : view === today();
+  const b = $('#weekBtn');
+  b.textContent = wk ? 'jour' : 'semaine';
+  b.setAttribute('aria-label', wk ? 'Revenir à la vue du jour' : 'Voir la semaine');
+}
+
+/* ---- Vue semaine : les 7 jours (lundi → dimanche) de la semaine du jour regardé, avec leurs tâches. Toucher un jour
+   (ou une de ses tâches) l'ouvre en vue du jour ; flèches ou glisser pour changer de semaine. */
+function weekRange(mon) {
+  const sun = addDays(mon, 6), a = parse(mon), b = parse(sun);
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()} – ${b.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  const o = { day: 'numeric', month: 'short' };
+  return `${a.toLocaleDateString('fr-FR', o)} – ${b.toLocaleDateString('fr-FR', o)}`;
+}
+function setWeek(on) {
+  S.settings.week = on; save(); haptic('tick');
+  closeRows(); renderList();
+}
+function shiftWeek(n) {
+  const mon = addDays(weekStart(view), 7 * n), td = today();
+  view = weekStart(td) === mon ? td : mon;               // la semaine en cours s'ouvre sur aujourd'hui, les autres sur le lundi
+  haptic('tick'); renderList(n);
+}
+function renderWeek(dir = 0) {
+  const td = today(), mon = weekStart(view);
+  const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)).map(ds => {
+    const items = dayTasks(ds), done = items.filter(t => t.done[ds]).length;
+    const name = parse(ds).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
+    const rows = items.map(t => {
+      const ok = !!t.done[ds], meta = [];
+      if (t.time) meta.push(`<span class="${ds === td && !ok && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
+      if (t.cat) meta.push(catTag(t));
+      if (t.post && !ok) meta.push(postTag(t));
+      return `<li class="wv-t ${ok ? 'done' : ''}"><i class="wv-c" aria-hidden="true">${ok ? ico('Check') : ''}</i>
+        <span class="wv-tt"><span>${esc(t.title)}</span>${meta.length ? `<span class="meta">${meta.join('')}</span>` : ''}</span></li>`;
+    }).join('');
+    const cls = [ds === td && 'today', ds < td && 'past', ds === view && 'sel', S.log[ds] > 0 && 'lit'].filter(Boolean).join(' ');
+    const label = `${fmtFull(ds)}${items.length ? ` · ${done} sur ${items.length} ${plural(items.length, 'tâche faite', 'tâches faites')}` : ' · rien de prévu'}`;
+    return `<li class="wv-day ${cls}"><button class="wv-open" data-wkday="${ds}" aria-label="${esc(label)}">
+      <span class="wv-head"><b>${name}</b>${ds === td ? '<em>aujourd’hui</em>' : ''}<small>${items.length ? `${done}/${items.length}` : ''}</small></span>
+      ${rows ? `<ul class="wv-list">${rows}</ul>` : '<span class="wv-none">rien de prévu</span>'}</button></li>`;
+  }).join('');
+  $('#week').innerHTML = `
+    <div class="wv-nav">
+      <button class="cal-nav" data-wknav="-1" aria-label="Semaine précédente">${ico('ChevronLeft')}</button>
+      <span class="wv-title">${mon === weekStart(td) ? 'cette semaine' : mon === addDays(weekStart(td), 7) ? 'semaine prochaine' : mon === addDays(weekStart(td), -7) ? 'semaine dernière' : 'semaine du ' + fmtDay(mon)}</span>
+      <button class="cal-nav" data-wknav="1" aria-label="Semaine suivante">${ico('ChevronRight')}</button>
+    </div>
+    <ol class="wv-days ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}">${days}</ol>`;
+}
+function bindWeek() {
+  $('#weekBtn').onclick = () => setWeek(!S.settings.week);
+  const el = $('#week');
+  el.addEventListener('click', e => {
+    const nav = e.target.closest('[data-wknav]'), day = e.target.closest('[data-wkday]');
+    if (nav) shiftWeek(+nav.dataset.wknav);
+    else if (day) { view = day.dataset.wkday; haptic('light'); setWeek(false); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); }
+  });
+  let sx = null, sy = 0;                                 // glisser à gauche / à droite : semaine suivante / précédente
+  el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftWeek(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 /* ---- Calendrier : un point sous chaque jour qui a des tâches ---- */
@@ -782,11 +873,32 @@ function bindCal() {
   dlg.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); });
 }
 
-function renderList() {
+// Ordre d'une journée : à faire puis fait ; dans chaque groupe, l'ordre choisi en glissant (ord), puis l'heure, puis la création.
+// Une tâche ajoutée après un réordonnancement (sans ord) se place après les tâches rangées à la main.
+const hasOrd = t => Number.isFinite(t.ord);
+const ordCmp = (a, b) => (hasOrd(b) - hasOrd(a)) || (hasOrd(a) ? a.ord - b.ord : 0);
+const dayTasks = ds => S.tasks.filter(t => occursOn(t, ds)).sort((a, b) => (!!a.done[ds] - !!b.done[ds]) || ordCmp(a, b) || timeCmp(a, b) || a.created - b.created);
+// Nouvel ordre d'une journée (ids dans l'ordre voulu) : chaque tâche affichée prend sa place.
+function setOrder(ids) {
+  ids.forEach((id, i) => { const t = task(id); if (t) t.ord = i; });
+  save();
+}
+// Clavier : Alt + ↑ / ↓ déplace la tâche d'un cran dans son groupe (à faire ou fait).
+function moveTask(id, dir) {
+  const ds = view, list = dayTasks(ds), i = list.findIndex(t => t.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length || !!list[j].done[ds] !== !!list[i].done[ds]) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  setOrder(list.map(t => t.id)); haptic('tick'); renderList();
+  const row = $(`.task[data-id="${CSS.escape(id)}"] .main-row`); if (row) row.focus();
+}
+
+function renderList(dir = 0) {
   const ds = view, isToday = ds === today();
   const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const items = S.tasks.filter(t => occursOn(t, ds)).sort((a, b) => (!!a.done[ds] - !!b.done[ds]) || timeCmp(a, b) || a.created - b.created);
+  const items = dayTasks(ds), wk = S.settings.week;
   renderDate(); followView();
+  $('#list').hidden = wk; $('#week').hidden = !wk;
+  if (wk) { renderWeek(dir); justId = null; return; }
   $('#list').innerHTML = items.length ? items.map(t => taskHTML(t, ds, isToday, nowHM)).join('') : `
     <li class="empty">${S.profile.goal
       ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
@@ -1120,11 +1232,12 @@ function postpone(id) {
   if (!t) return;
   if (t.done[td]) return nope('déjà faite aujourd’hui', li);
   let copy = null;
-  if (t.freq === 'once') t.date = tm;
+  const post0 = t.post;
+  if (t.freq === 'once') { t.date = tm; t.post = { from: post0 ? post0.from : td, n: (post0 ? post0.n : 0) + 1 }; }
   else {
     t.skip[td] = 1;
     if (!occursOn(t, tm)) {
-      copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, count: {}, created: Date.now() });
+      copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, count: {}, created: Date.now(), post: { from: td, n: 1 } });
       S.tasks.push(copy);
     }
   }
@@ -1132,7 +1245,7 @@ function postpone(id) {
   const finish = () => {
     render();
     toast('repoussée à demain', 'annuler', () => {                // 3 s pour revenir en arrière
-      if (t.freq === 'once') t.date = td; else delete t.skip[td];
+      if (t.freq === 'once') { t.date = td; t.post = post0; } else delete t.skip[td];
       if (copy) S.tasks = S.tasks.filter(x => x !== copy);
       haptic('tick'); sfx('undo'); save(); render();
       const back = $(`.task[data-id="${CSS.escape(id)}"]`); if (back) back.classList.add('enter');
@@ -1363,7 +1476,64 @@ function endGesture() {
   if (!g) return;
   clearTimeout(g.timer); clearTimeout(g.pressT);
   g.card.classList.remove('pressing');
+  if (g.mode === 'lift') g.li.classList.remove('lifted');
   g = null;
+}
+
+/* ---- Glisser pour réordonner : appui long, la tâche se soulève (vibration) ; relâcher sans bouger ouvre la tâche,
+   glisser vers le haut ou le bas la déplace (les autres s'écartent, un tic à chaque place). Une tâche reste dans son
+   groupe : à faire avec les tâches à faire, faite avec les faites. Près du haut ou du bas de l'écran, la page défile. */
+function startSort(e) {
+  const { li } = g, ds = view, done = !!(task(g.id) || { done: {} }).done[ds];
+  const all = [...$('#list').querySelectorAll('.task')];
+  const group = all.filter(x => !!(task(x.dataset.id) || { done: {} }).done[ds] === done);
+  const rects = group.map(x => x.getBoundingClientRect()), from = group.indexOf(li);
+  const gap = group.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
+  g.mode = 'sort';
+  g.sort = { all, group, from, to: from, y0: g.y, sy0: scrollY, mids: rects.map(r => r.top + scrollY + r.height / 2), h: rects[from].height + gap, raf: 0, y: e.clientY };
+  li.classList.remove('lifted'); li.classList.add('sorting');
+  group.forEach(x => { if (x !== li) x.classList.add('shifting'); });
+  try { g.card.setPointerCapture(g.pid); } catch {}
+  const tick = () => {                                   // défilement automatique près des bords
+    if (!g || g.mode !== 'sort') return;
+    const y = g.sort.y, top = 70, bottom = innerHeight - 150;
+    const v = y < top ? -Math.min(14, (top - y) / 4) : y > bottom ? Math.min(14, (y - bottom) / 4) : 0;
+    if (v) { scrollBy(0, v); moveSort(y); }
+    g.sort.raf = requestAnimationFrame(tick);
+  };
+  g.sort.raf = requestAnimationFrame(tick);
+}
+function moveSort(y) {
+  const so = g.sort, li = g.li;
+  so.y = y;
+  const dy = y - so.y0 + (scrollY - so.sy0);
+  li.style.transform = `translateY(${dy}px)`;
+  const c = so.mids[so.from] + dy;                       // centre de la tâche portée, dans la page
+  let to = so.from;
+  while (to < so.group.length - 1 && c > so.mids[to + 1]) to++;
+  while (to > 0 && c < so.mids[to - 1]) to--;
+  if (to === so.to) return;
+  so.to = to; haptic('tick'); sfx('pass', 0);
+  so.group.forEach((x, i) => {
+    if (x === li) return;
+    const off = so.from < to && i > so.from && i <= to ? -so.h : so.from > to && i < so.from && i >= to ? so.h : 0;
+    x.style.transform = off ? `translateY(${off}px)` : '';
+  });
+}
+function endSort(ok) {
+  const so = g.sort, { id, li } = g;
+  cancelAnimationFrame(so.raf);
+  g = null;
+  const clean = () => { so.group.forEach(x => { x.style.transform = ''; x.classList.remove('shifting', 'sorting'); }); };
+  if (!ok || so.to === so.from) { clean(); if (ok) li.classList.add('settle'); return; }
+  const ids = so.group.map(x => x.dataset.id);
+  ids.splice(so.to, 0, ids.splice(so.from, 1)[0]);
+  const others = so.all.map(x => x.dataset.id).filter(x => !ids.includes(x));
+  const doneFirst = !!(task(id) || { done: {} }).done[view];
+  setOrder(doneFirst ? [...others, ...ids] : [...ids, ...others]);
+  haptic('light');
+  clean(); renderList();
+  const back = $(`.task[data-id="${CSS.escape(id)}"]`); if (back) back.classList.add('settle');
 }
 
 function bindList() {
@@ -1381,15 +1551,18 @@ function bindList() {
       sub: (e.target.closest('[data-sub]') || {}).dataset?.sub || null,
     };
     g.pressT = setTimeout(() => g && g.card.classList.add('pressing'), 140);
-    g.timer = setTimeout(() => {
+    g.timer = setTimeout(() => {                      // appui long : la tâche se soulève (relâcher = l'ouvrir, glisser = la déplacer)
       if (!g || g.mode) return;
-      g.mode = 'long'; haptic('medium'); const id = g.id; endGesture(); openTask(id);
+      g.mode = 'lift'; haptic('medium');
+      g.card.classList.remove('pressing'); g.li.classList.add('lifted');
     }, LONG_PRESS_MS);
   });
 
   list.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.pid) return;
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (g.mode === 'lift') { if (Math.hypot(dx, dy) > 6) startSort(e); else return; }
+    if (g.mode === 'sort') { moveSort(e.clientY); return; }
     if (!g.mode) {
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
         g.mode = 'swipe'; clearTimeout(g.timer); clearTimeout(g.pressT);
@@ -1417,6 +1590,8 @@ function bindList() {
     const { id, li, card, mode, dx, sub } = g;
     const wasOpen = li.classList.contains('open'), ow = openWidth(li);
     clearTimeout(g.timer);
+    if (mode === 'sort') { endSort(e.type === 'pointerup'); return; }
+    if (mode === 'lift') { endGesture(); if (e.type === 'pointerup') openTask(id); return; }
     if (e.type === 'pointercancel') { card.style.transform = ''; card.classList.remove('dragging'); li.classList.remove('going', 'go-on'); endGesture(); return; }
     if (mode === 'swipe') {
       card.classList.remove('dragging'); card.style.transform = '';
@@ -1436,6 +1611,8 @@ function bindList() {
   list.addEventListener('pointerup', up);
   list.addEventListener('pointercancel', up);
   list.addEventListener('contextmenu', e => e.preventDefault());
+  // Tâche soulevée ou portée : le doigt ne fait plus défiler la page.
+  list.addEventListener('touchmove', e => { if (g && (g.mode === 'lift' || g.mode === 'sort') && e.cancelable) e.preventDefault(); }, { passive: false });
 
   list.addEventListener('click', e => {
     const del = e.target.closest('[data-del]');
@@ -1447,7 +1624,8 @@ function bindList() {
     const row = e.target.closest('.main-row');
     if (!row || e.target.closest('.t-link, .later')) return;
     const id = row.closest('.task').dataset.id;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveTask(id, e.key === 'ArrowUp' ? -1 : 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteTask(id); }
   });
 
@@ -1542,7 +1720,7 @@ function claim(scope, el) {
   const list = S.rewards.filter(r => !r.claimed && (scope === 'all' || r.tid === scope));
   if (!list.length) return;
   const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m, before = rankIndex(S.xp);
-  list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // boost : l'xp doublée est retirée telle quelle si on décoche
+  claimRewards(list, m);
   fx(el, `+${sum} xp`);
   S.xp += sum; S.xpLog[today()] = (S.xpLog[today()] || 0) + sum;
   save(); render();
@@ -1562,7 +1740,7 @@ const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#s
 function setTab(name, fromHistory) {
   if (name === 'panel' && wide.matches) name = 'home';
   if (sub && !fromHistory) { const n = distOn ? 2 : 1; closeDist(true); closeSub(true); pendingTab = name; history.go(-n); return; }   // on referme d'abord la page ouverte
-  if (name === tab) { if (fromHistory) return; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: 'smooth' }); else scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (name === tab) { if (fromHistory) return; const sb = calm.matches ? 'auto' : 'smooth'; if (name !== 'home') $(PAGES[name]).scrollTo({ top: 0, behavior: sb }); else scrollTo({ top: 0, behavior: sb }); return; }
   const prev = tab; tab = name; sfx('tab');
   $('#panel').classList.toggle('open', name === 'panel');
   $('#tips').classList.toggle('open', name === 'tips');
@@ -1582,7 +1760,18 @@ function setTab(name, fromHistory) {
 }
 /* ---- Barre « liquide » : la bulle s'étire d'un onglet à l'autre comme une goutte, suit le doigt quand on glisse
    sur la barre, et la barre ondule à chaque changement. Sur Chrome / Android, le verre réfracte aussi ce qui passe dessous. */
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/* ---- Mode calme : le réglage de l'app (paramètres → animations) ou celui du téléphone (réduire les animations).
+   En JS, calm.matches saute les animations ; en CSS, la classe .calm sur <html> les coupe toutes (style.css). */
+const calmOS = matchMedia('(prefers-reduced-motion: reduce)'), calmFns = [];
+const calm = {
+  get matches() { return !!S.settings.calm || calmOS.matches; },
+  addEventListener: (type, fn) => { calmFns.push(fn); calmOS.addEventListener?.(type, fn); },
+};
+function applyCalm() {
+  document.documentElement.classList.toggle('calm', calm.matches);
+  calmFns.forEach(fn => fn());
+}
+calmOS.addEventListener?.('change', () => document.documentElement.classList.toggle('calm', calm.matches));
 let pillAt = null;                                   // position actuelle de la bulle { x, w }
 function setPill(x, w) { const p = $('#tabPill'); p.style.width = w + 'px'; p.style.transform = `translateX(${x}px)`; pillAt = { x, w }; }
 function placePill(instant) {
@@ -1927,7 +2116,7 @@ function finishQuiz() {
   qz.xp = 0;
   if (qz.firstPass) {
     const before = rankIndex(S.xp), n = sc * XP_QUIZ * boostX();
-    S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n; qz.xp = n;
+    S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n; qz.xp = n; rankXp(sc * XP_QUIZ);
     const after = rankIndex(S.xp);
     if (after > before) qz.rankUp = [after, before];
   }
@@ -1994,7 +2183,7 @@ function openTip(id) {
   if (first) {
     S.read[id] = today(); ptJust = id;
     const before = rankIndex(S.xp), n = XP_TIP * boostX();       // la 1re lecture rapporte de l'xp
-    S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n;
+    S.xp += n; S.xpLog[today()] = (S.xpLog[today()] || 0) + n; rankXp(XP_TIP);
     save(); renderProfile();
     toast(`+${n} xp · fiche lue`); sfx('xp');
     const after = rankIndex(S.xp);
@@ -2342,7 +2531,8 @@ function whenHtml(t) {
   const lbl = !nx ? '' : nx === td ? 'aujourd’hui' : nx === addDays(td, 1) ? 'demain' : 'le ' + fmtDay(nx);
   const note = t.freq === 'once' && t.date < td ? `prévue le ${fmtDay(t.date)}, déjà passée`
     : lbl ? (t.freq === 'once' ? `prévue ${lbl}` : `prochaine fois : ${lbl}`) : '';
-  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}`;
+  const post = t.post ? `<p class="when-next when-post">${ico('ArrowRight')}${postTxt(t)} · prévue au départ le ${fmtDay(t.post.from)}</p>` : '';
+  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${post}`;
 }
 function linkRow(t) {
   return `<input type="url" id="tLink" value="${esc(t.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -2365,7 +2555,7 @@ function editWhen(t, patch, el) {
     n.days = n.freq === 'weekly' ? (t.days.length ? t.days : [parse(td).getDay()]) : [];
   }
   if (n.freq === 'weekly' && !n.days.length) return nope('garde au moins un jour', el);
-  if (patch.freq && patch.freq !== t.freq) t.until = '';   // nouvelle répétition choisie à la main : plus de date de fin
+  if (patch.freq && patch.freq !== t.freq) { t.until = ''; t.post = null; }   // nouvelle répétition choisie à la main : plus de date de fin, plus de report
   t.freq = n.freq; t.time = n.time; t.date = n.date; t.days = n.freq === 'weekly' ? [...n.days].sort() : [];
   haptic('tick'); save(); render(); renderWhen(); achv();
 }
@@ -3129,7 +3319,7 @@ function xrHarvest() {
   const list = xpOf(x.tid, x.ds);
   if (!list.length) { $('#dlgXp').close(); return; }
   const m = boostX(), sum = list.reduce((a, r) => a + r.amount, 0) * m;
-  list.forEach(r => { r.claimed = true; if (m > 1) r.got = r.amount * m; });   // comme la récolte de la liste
+  claimRewards(list, m);                                       // comme la récolte de la liste
   S.xp += sum; S.xpLog[today()] = (S.xpLog[today()] || 0) + sum;
   save(); render();
   x.phase = 'fly'; x.to = S.xp; x.ri2 = rankIndex(S.xp);
@@ -3294,7 +3484,7 @@ function applyLoot(list) {
   return list.map(l => {
     if (l.k === 'freeze' && (S.premium || S.freezes >= FREEZE_MAX)) l = { k: 'coins', n: FREEZE_PRICE, conv: true };
     if (l.k === 'coins') S.coins += l.n;
-    else if (l.k === 'xp') { S.xp += l.n; S.xpLog[today()] = (S.xpLog[today()] || 0) + l.n; }
+    else if (l.k === 'xp') { S.xp += l.n; S.xpLog[today()] = (S.xpLog[today()] || 0) + l.n; }   // xp d'un coffre : hors classement
     else if (l.k === 'boost') { l.more = boostX() > 1; addBoost(l.n); }
     else if (l.k === 'freeze') { S.freezes++; l.used = useFreezes(false); }
     return l;
@@ -3992,7 +4182,7 @@ function renderTuto() {
   tr.addEventListener('scroll', sync, { passive: true });
   sync();
 }
-const tutoGo = i => { const tr = $('#tutoTrack'); tr.scrollTo({ left: i * tr.clientWidth, behavior: 'smooth' }); };
+const tutoGo = i => { const tr = $('#tutoTrack'); tr.scrollTo({ left: i * tr.clientWidth, behavior: calm.matches ? 'auto' : 'smooth' }); };
 function openTuto(review = false) {
   tutoReview = review; tutoI = 0;
   if ($('#tutoTrack')) $('#tutoTrack').scrollLeft = 0;
@@ -4018,7 +4208,7 @@ function bindTuto() {
   // « c'est parti » lance le guidage ; « passer » saute tout le tuto.
   dlg.addEventListener('close', () => {
     if (tutoReview) { tutoReview = false; return; }              // simple relecture : rien d'autre à faire
-    if (tutoStart) { S.tuto = 2; S.coach = { i: 0, t0: Date.now() }; save(); coachRun(); }
+    if (tutoStart) { S.tuto = 2; S.coach = { i: 0, t0: Date.now() }; S.settings.week = false; save(); renderList(); coachRun(); }
     else { S.tuto = 1; save(); if (!S.profile.name) openProfile(true); }
     tutoStart = false;
   });
@@ -4126,7 +4316,7 @@ function coachTick() {
       <span class="coach-k">${st.end ? 'tuto terminé' : `${st.ch} · ${i + 1}/${STEPS.length - 1}`}</span>
       <b>${st.t}</b>${st.s ? `<small>${st.s}</small>` : ''}
       <div class="coach-foot">${st.end ? '<button class="coach-ok" id="coachOk">terminer</button>' : '<button class="coach-skip" id="coachSkip">passer le tuto</button>'}</div>`;
-    if (st.pg !== '*' && i > 2) setTimeout(() => { const el = $(st.sel() || 'x'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250);
+    if (st.pg !== '*' && i > 2) setTimeout(() => { const el = $(st.sel() || 'x'); if (el) el.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); }, 250);
   }
   const sel = st.sel(), el = sel && $(sel), r = el && el.getBoundingClientRect();
   const pg = st.pg === 'panel' && wide.matches ? 'home' : st.pg;
@@ -4538,6 +4728,13 @@ function renderSettings() {
       </div>
     </section>
     <section class="set-sec">
+      <h2 class="set-h">animations</h2>
+      <div class="set-card">
+        <div class="switch"><span>${ico('Play', 'set-ico')}mode calme</span><button class="tgl ${st.calm ? 'on' : ''}" id="tglCalm" role="switch" aria-checked="${st.calm}" aria-label="Mode calme : couper les animations"></button></div>
+      </div>
+      ${calmOS.matches && !st.calm ? '<p class="note set-note">ton téléphone demande déjà moins d’animations : le mode calme est actif.</p>' : ''}
+    </section>
+    <section class="set-sec">
       <h2 class="set-h">sons</h2>
       <div class="set-card">
         <div class="switch"><span>${ico('Volume', 'set-ico')}effets sonores</span><button class="tgl ${st.sound ? 'on' : ''}" id="tglSound" role="switch" aria-checked="${st.sound}" aria-label="Effets sonores"></button></div>
@@ -4545,7 +4742,10 @@ function renderSettings() {
     </section>
     <section class="set-sec">
       <h2 class="set-h">aide</h2>
-      <button class="set-card set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}<span>revoir le tuto</span>${ico('ChevronRight', 'set-go')}</button>
+      <div class="set-card set-list">
+        <button class="set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}<span>revoir le tuto</span>${ico('ChevronRight', 'set-go')}</button>
+        <a class="set-row" href="privacy.html" target="_blank" rel="noopener">${ico('Lock', 'set-ico')}<span>confidentialité</span>${ico('ChevronRight', 'set-go')}</a>
+      </div>
     </section>
     <section class="set-sec">
       <h2 class="set-h">données</h2>
@@ -4574,6 +4774,7 @@ function bindNotif() {
     }
     else if (e.target.closest('#setBack')) { setTab(wide.matches ? 'home' : 'panel'); haptic('tick'); }
     else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
+    else if (e.target.closest('#tglCalm')) { S.settings.calm = !S.settings.calm; save(); applyCalm(); renderSettings(); haptic('light'); sfx('toggle', S.settings.calm); }
     else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
     else if (e.target.closest('#tglNotif')) { sfx('toggle', !notifOn()); setNotif(!notifOn()); }
     else if (e.target.closest('#replayTuto')) openTuto(true);
@@ -4719,7 +4920,7 @@ function pickBackup(bk) {
 function applyBackup(bk) {
   let data; try { data = sanitize(JSON.parse(bk.data)); } catch { return false; }
   applying = true;
-  S = data; if (!S.dist) distReady(); checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
+  S = data; if (!S.dist) distReady(); checkAchv(); save(); view = today(); applyTheme(); applyCalm(); render(); scheduleReminders();
   applying = false;
   acct.rev = bk.rev; acct.dirty = 0; saveAcct();
   if (tab === 'settings') renderSettings();
@@ -4749,7 +4950,7 @@ function smallPic(key, W, H, q, max) {
 const avatarSmall = () => smallPic('avatar', 128, 128, .8, 60000);
 const bannerSmall = () => smallPic('banner', 900, 300, .72, 160000);
 const weekStart = (td = today()) => addDays(td, -((parse(td).getDay() + 6) % 7));
-const myWeekXp = () => { const from = weekStart(), td = today(); return Object.entries(S.xpLog).reduce((a, [d, v]) => d >= from && d <= td ? a + v : a, 0); };
+const myWeekXp = () => { const from = weekStart(), td = today(); return Object.entries(S.lbLog).reduce((a, [d, v]) => d >= from && d <= td ? a + v : a, 0); };
 // Tâches cochées par jour et par catégorie sur les 14 derniers jours : le serveur en tire l'avancement des quêtes à deux.
 function catDays() {
   const from = addDays(today(), -13), out = {};
@@ -4761,8 +4962,8 @@ function catDays() {
   return out;
 }
 async function buildPub() {
-  const xpDays = {};
-  Object.keys(S.xpLog).sort().slice(-21).forEach(d => { xpDays[d] = S.xpLog[d]; });
+  const xpDays = {};                                    // xp du classement (sans coffres ni boosts)
+  Object.keys(S.lbLog).sort().slice(-21).forEach(d => { xpDays[d] = S.lbLog[d]; });
   return {
     name: S.profile.name, bio: S.profile.bio || '', avatar: await avatarSmall(), banner: await bannerSmall(), color: S.profile.bannerColor || '', rank: rankIndex(S.xp), xp: S.xp,
     streak: currentStreak(), best: bestStreak(), dist: DIST.reduce((a, d) => a + distLv(d), 0),
@@ -5485,7 +5686,7 @@ function exportData() {
 HOLDS.resetBtn = () => resetAll();
 function resetAll() {
   localStorage.removeItem(KEY); try { localStorage.removeItem(FOLD_KEY); } catch {}
-  S = fresh(); S.tuto = 1; view = today(); save(); applyTheme(); setTab('home'); render(); openProfile(true);
+  S = fresh(); S.tuto = 1; view = today(); save(); applyTheme(); applyCalm(); setTab('home'); render(); openProfile(true);
 }
 function bindData() {
 
@@ -5495,7 +5696,7 @@ function bindData() {
     try {
       const data = sanitize(JSON.parse(await f.text()));
       if (!confirm(`Remplacer tes données actuelles par cette sauvegarde (${data.tasks.length} tâches, ${data.xp} XP) ?`)) return;
-      S = data; distReady(); checkAchv(); save(); view = today(); applyTheme(); render(); scheduleReminders();
+      S = data; distReady(); checkAchv(); save(); view = today(); applyTheme(); applyCalm(); render(); scheduleReminders();
       toast('sauvegarde importée');
     } catch { nope('fichier invalide'); }
   });
@@ -5558,6 +5759,7 @@ function bindComposer() {
 function bindNav() {
   bindCal();
   $('#backToday').onclick = () => { view = today(); closeRows(); renderList(); };
+  bindWeek();
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = () => openAchv();
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
@@ -5936,7 +6138,7 @@ function hideSplash() {
 
 function init() {
   readInvite(); authReturn();
-  applyTheme();
+  applyTheme(); applyCalm();
   const login = S.lastLogin !== today();
   dailyLogin(useFreezes());
   newsGift(login ? 1800 : 900);                       // juste après le message des pièces du jour
@@ -5976,7 +6178,7 @@ function init() {
   setInterval(checkNewDay, 30000);
   setInterval(tickBoost, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkNewDay(); syncMetaSoon(); } });
-  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); applyTheme(); render(); } });
+  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); applyTheme(); applyCalm(); render(); } });
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;

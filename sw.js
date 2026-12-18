@@ -2,10 +2,10 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v179';
+const VERSION = 'bearing-v180';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'privacy.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png',
   ...['ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold'].map(w => `fonts/CollabSans-${w}.woff2`)];
 

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Content Security Policy : seuls les fichiers de l'app, le script ci-dessous (par son empreinte) et le serveur push/comptes.
+     Styles en ligne permis : l'app pose des couleurs et des positions dans des attributs style. Images : data:/blob: (photos, recadrage). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mrot83hOtMNxRezTMWGT+taOWFE2F5ib3V2l2V1o1e0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://bearing-push.bearing.workers.dev; worker-src 'self'; manifest-src 'self'; media-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>Bearing</title>
 <meta name="description" content="Garde ton cap : tâches, série, expérience et rangs. Tout reste sur ton appareil.">
 <meta name="color-scheme" content="dark">
@@ -18,8 +21,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=6">
 <link rel="preload" href="fonts/CollabSans-Light.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<!-- La couleur choisie dès le premier instant : l'écran de chargement la porte déjà -->
-<script>try { var t = (JSON.parse(localStorage.getItem('bearing:v1')) || {}).settings.theme; if (/^[a-z]+$/.test(t)) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<!-- La couleur choisie (et le mode calme) dès le premier instant : l'écran de chargement les porte déjà.
+     Ce script est autorisé par son empreinte dans la Content Security Policy : la recalculer s'il change. -->
+<script>try { var s = (JSON.parse(localStorage.getItem('bearing:v1')) || {}).settings || {}, t = s.theme, h = document.documentElement; if (/^[a-z]+$/.test(t)) h.dataset.theme = t; if (s.calm === true || matchMedia('(prefers-reduced-motion: reduce)').matches) h.classList.add('calm'); } catch (e) {}</script>
 </head>
 <body>
 
@@ -40,6 +44,7 @@
     </header>
     <div class="date-row">
       <button class="back-today" id="backToday" hidden>aujourd'hui</button>
+      <button class="week-btn" id="weekBtn" aria-label="Voir la semaine">semaine</button>
       <button class="date" id="dateBtn" aria-label="Choisir le jour" aria-haspopup="dialog">
         <span id="dateLabel"></span>
         <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.56 10.196a1.5 1.5 0 0 0-2.12-2.12l-5.304 5.303-5.303-5.304a1.5 1.5 0 0 0-2.121 2.121l6.363 6.365a1.5 1.5 0 0 0 2.122 0z"/></svg>
@@ -61,6 +66,8 @@
 
     <div id="harvest"></div>
     <ul class="list" id="list"></ul>
+    <!-- Vue semaine : les 7 jours de la semaine regardée (bouton à côté de la date) -->
+    <section class="week" id="week" aria-label="Semaine" hidden></section>
   </main>
 
   <!-- Progression : plein écran sur téléphone, colonne fixe sur grand écran -->

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Confidentialité · Bearing</title>
+<meta name="description" content="Quelles données Bearing utilise, où elles vont et comment les effacer.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/favicon.svg?v=5" type="image/svg+xml">
+<style>
+  @font-face { font-family: 'Collab Sans'; font-weight: 400; font-display: swap; src: url('fonts/CollabSans-Regular.woff2') format('woff2'); }
+  @font-face { font-family: 'Collab Sans'; font-weight: 600; font-display: swap; src: url('fonts/CollabSans-SemiBold.woff2') format('woff2'); }
+  @font-face { font-family: 'Collab Sans'; font-weight: 700; font-display: swap; src: url('fonts/CollabSans-Bold.woff2') format('woff2'); }
+  :root { color-scheme: dark; }
+  html { background: #000; font-size: clamp(17px, 12.5px + 1.1vw, 20px); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: #fff; font: 400 1rem/1.55 "Collab Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 36rem; margin: 0 auto; padding: max(env(safe-area-inset-top), 1.4rem) 1.4rem calc(3rem + env(safe-area-inset-bottom)); }
+  .back { display: inline-block; padding: .45rem .95rem; border-radius: 999px; background: #1b1b1b; color: #fff; text-decoration: none; font-weight: 600; font-size: .9rem; }
+  h1 { font-size: 2rem; letter-spacing: -.02em; margin: 1.6rem 0 .3rem; }
+  .date { color: #9b9ba1; margin: 0 0 1.6rem; font-size: .9rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  p, li { color: #d6d6da; }
+  ul { padding-left: 1.2rem; margin: .4rem 0; }
+  li { margin: .3rem 0; }
+  b { color: #fff; font-weight: 600; }
+  a { color: #fff; }
+  .card { background: #121212; border-radius: 1rem; padding: 1rem 1.15rem; margin: 1rem 0; }
+  .card p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← retour à bearing</a>
+  <h1>confidentialité</h1>
+  <p class="date">mise à jour le 18 décembre 2026</p>
+
+  <div class="card"><p><b>en bref :</b> sans compte, tout reste sur ton appareil. Bearing n'a ni publicité, ni mesure d'audience, ni traceur, ni cookie. Rien n'est vendu ni partagé à des fins commerciales.</p></div>
+
+  <h2>sans compte</h2>
+  <p>Tes tâches, ta progression, ton profil (pseudo, bio, cap, photo, bannière) et tes réglages sont enregistrés uniquement dans le stockage local de ton navigateur (<code>localStorage</code>). Ils ne quittent l'appareil que dans les deux cas décrits plus bas : les rappels et le compte, tous deux facultatifs. La police et les icônes sont fournies par l'app elle-même : aucune ressource n'est chargée depuis un autre site.</p>
+
+  <h2>si tu actives les rappels</h2>
+  <p>Pour que les notifications arrivent à l'heure, même app fermée, ton navigateur crée un abonnement push (une adresse chez le service de notifications de ton appareil : Apple, Google, Mozilla ou Microsoft). L'app l'envoie à notre serveur avec un petit résumé, mis à jour quand il change :</p>
+  <ul>
+    <li>ton pseudo et ton cap, ta série et la date de ton dernier jour actif ;</li>
+    <li>le nombre de tâches du jour et le titre de la prochaine, l'xp à récolter ;</li>
+    <li>les tâches à heure fixe des prochains jours (titre, jour, heure, rappels choisis) ;</li>
+    <li>le rythme et l'heure des rappels, ton fuseau horaire.</li>
+  </ul>
+  <p>Couper les rappels supprime l'abonnement et ce résumé du serveur. Un abonnement qui ne répond plus depuis 60 jours est oublié.</p>
+
+  <h2>si tu te connectes avec Google (facultatif)</h2>
+  <p>La connexion sert au compte, à la sauvegarde et aux amis. Google nous transmet un jeton signé ; nous n'en gardons que l'identifiant anonyme du compte. <b>Ni ton e-mail, ni ton nom, ni ta photo Google ne sont conservés.</b> Le serveur garde ensuite :</p>
+  <ul>
+    <li><b>ton pseudo</b> (@pseudo, choisi par toi) et tes sessions (une par appareil, 10 au plus, expirées après 90 jours sans usage) ;</li>
+    <li><b>une sauvegarde complète de l'app</b>, pour la retrouver sur un autre appareil ;</li>
+    <li><b>ton profil public</b>, visible de tes amis et de qui ouvre ton lien de profil : prénom, bio, photo et bannière réduites, couleur, rang, xp, série, record, nombre de succès, jours actifs et xp de la semaine (pour le classement, qui ne compte ni l'xp des coffres ni le bonus des boosts) ;</li>
+    <li>le nombre de tâches cochées par jour et par catégorie sur 14 jours, utilisé seulement par le serveur pour les quêtes à deux (jamais affiché) ;</li>
+    <li>tes amis, demandes d'ami, quêtes à deux, tâches proposées et « nouvelles » (effacées au bout de 24 h).</li>
+  </ul>
+  <p><b>Le contenu de tes tâches n'est jamais montré aux autres.</b></p>
+
+  <h2>où vont les données</h2>
+  <ul>
+    <li>L'app est hébergée sur <b>GitHub Pages</b> (GitHub, Inc.), qui reçoit, comme tout hébergeur, ton adresse IP pour afficher les pages.</li>
+    <li>Le serveur des rappels et des comptes tourne sur <b>Cloudflare Workers</b> (Cloudflare, Inc.). Ton adresse IP sert à limiter les abus (nombre de requêtes) et, sous forme d'empreinte, pendant 2 minutes, à vérifier qu'une connexion revient bien sur l'appareil qui l'a demandée. Elle n'est pas gardée dans ton compte.</li>
+    <li>La connexion passe par <b>Google</b>, selon sa propre politique de confidentialité. Les notifications passent par le service push de ton appareil.</li>
+  </ul>
+  <p>Ces prestataires peuvent traiter des données hors de l'Union européenne.</p>
+
+  <h2>tes droits et tes outils</h2>
+  <ul>
+    <li><b>Voir et emporter</b> : paramètres → données → exporter une sauvegarde (un fichier JSON lisible).</li>
+    <li><b>Corriger</b> : ton profil et tes tâches se modifient dans l'app, ton pseudo dans paramètres → compte.</li>
+    <li><b>Effacer</b> : paramètres → données → tout effacer (sur l'appareil) ; paramètres → compte → supprimer mon compte (compte, sauvegarde, pseudo et liens d'amitié effacés du serveur).</li>
+  </ul>
+  <p>Pour toute question ou demande (accès, effacement, opposition), ouvre une issue sur le <a href="https://github.com/MatthiCode/Bearing/issues" rel="noopener noreferrer">dépôt du projet</a>. Tu peux aussi saisir l'autorité de protection des données de ton pays (en France, la CNIL).</p>
+
+  <h2>liens</h2>
+  <p>Un lien ajouté à une tâche ouvre le site concerné, qui applique ses propres règles. Bearing ne lui transmet rien (pas de « referrer »).</p>
+</main>
+</body>
+</html>

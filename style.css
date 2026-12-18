@@ -105,6 +105,32 @@ small { color: var(--muted); }
 .date { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; font-size: 1.05rem; font-weight: 600; }
 .date svg { width: 1rem; height: 1rem; color: var(--soft); }
 .back-today { color: var(--muted); font-size: .9rem; }
+.week-btn { padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--line); color: var(--soft); font-size: .85rem; font-weight: 600; }
+
+/* ---------- Vue semaine ---------- */
+.week { margin-top: 1.4rem; }
+.wv-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
+.wv-title { font-weight: 600; color: var(--soft); }
+.wv-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.wv-days.from-right { animation: cal-r .3s var(--ease); }
+.wv-days.from-left { animation: cal-l .3s var(--ease); }
+.wv-open { display: block; width: 100%; padding: .8rem .95rem; border-radius: 1rem; background: var(--surface); border: 1px solid transparent; }
+.wv-day.today .wv-open { border-color: var(--accent); }
+.wv-day.past .wv-open { opacity: .62; }
+.wv-head { display: flex; align-items: baseline; gap: .55rem; }
+.wv-head b { font-weight: 600; }
+.wv-head em { font-style: normal; font-size: .78rem; font-weight: 600; color: var(--accent); }
+.wv-head small { margin-left: auto; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.wv-day.lit .wv-head small { color: var(--accent); }
+.wv-none { display: block; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
+.wv-list { list-style: none; margin: .55rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+.wv-t { display: flex; align-items: flex-start; gap: .6rem; }
+.wv-c { flex: none; width: 1.05rem; height: 1.05rem; margin-top: .12rem; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; }
+.wv-c svg { width: .7rem; height: .7rem; }
+.wv-t.done .wv-c { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wv-tt { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.wv-tt .meta { margin-top: .1rem; font-size: .75rem; }
+.wv-t.done .wv-tt > span:first-child { color: #4d4d52; text-decoration: line-through; }
 
 /* ---------- Ajout ---------- */
 .composer { margin-top: 1.6rem; }
@@ -201,6 +227,11 @@ small { color: var(--muted); }
 .t-prog svg { width: .7rem; height: .7rem; }
 .t-prog.in { animation: prog-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes prog-pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+/* Tâche repoussée : « repoussée » (ou « repoussée 2 fois ») sous le titre, en orange */
+.t-post { display: inline-flex; align-items: center; gap: .25rem; color: #ff9f0a; }
+.t-post svg { width: .75rem; height: .75rem; }
+.when-post { display: flex; align-items: center; gap: .3rem; color: #ff9f0a; }
+.when-post svg { width: .8rem; height: .8rem; flex: none; }
 .card {
   position: relative; background: var(--bg); padding: 1rem 0;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -220,6 +251,15 @@ small { color: var(--muted); }
 .later:active { background: var(--surface-2); transform: translateX(.15rem); }
 .main-row .later + .xp { margin-left: -.4rem; }
 .task.enter { animation: enter .4s var(--ease); }
+/* Glisser pour réordonner : appui long → la tâche se soulève ; on la porte, les autres s'écartent */
+.task.lifted, .task.sorting { z-index: 3; border-radius: .5rem; background: var(--surface); box-shadow: 0 0 0 .6rem var(--surface), 0 .8rem 1.8rem .5rem rgba(0, 0, 0, .6); }
+.task.lifted .card, .task.sorting .card { background: transparent; }
+.task.lifted { scale: 1.02; transition: scale .18s var(--ease); }
+.task.sorting { scale: 1.03; cursor: grabbing; }
+.task.lifted .trash, .task.sorting .trash { visibility: hidden; }
+.task.shifting { transition: transform .22s var(--ease); }
+.task.settle { animation: settle-row .3s var(--ease); }
+@keyframes settle-row { from { scale: 1.03; } }
 @keyframes enter { from { opacity: 0; transform: translateY(-.4rem); } }
 .hx-host { position: relative; }
 .tgl > .hx { z-index: 2; }                   /* au-dessus du rond de l'interrupteur */
@@ -905,10 +945,19 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .bump { animation: bump .5s var(--ease); }
 @keyframes bump { 40% { transform: scale(1.2); } }
 
+/* Mode calme : réglage de l'app (classe .calm sur <html>, posée par app.js) ou du téléphone (réduire les animations).
+   Toutes les animations et transitions se terminent aussitôt, sans attente. */
+:root.calm *, :root.calm *::before, :root.calm *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  /* le remplissage de l'appui long reste visible : il indique combien de temps maintenir */
-  .harvest.holding .hv-on, .xp.holding .prog { animation-duration: var(--hold) !important; }
+}
+/* le remplissage de l'appui long reste visible : il indique combien de temps maintenir */
+:root.calm .harvest.holding .hv-on, :root.calm .xp.holding .prog, :root.calm .hold-btn.holding { animation-duration: var(--hold, 1500ms) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .harvest.holding .hv-on, .xp.holding .prog, .hold-btn.holding { animation-duration: var(--hold, 1500ms) !important; }
 }
 
 .pop-body .ghost { margin-top: .1rem; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
@@ -1612,6 +1661,7 @@ body.coaching .toast.show { transform: translate(-50%, 0); }
 .set-id small { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-row { width: 100%; font-size: 1.02rem; font-weight: 500; text-align: left; transition: transform .2s var(--ease); }
 button.set-card.set-row { flex-direction: row; }
+a.set-row { color: inherit; text-decoration: none; }
 .set-list { gap: 0; padding: .2rem 1.1rem; }
 .set-list .set-row { padding: .85rem 0; border-bottom: 1px solid var(--line); }
 .set-list .set-row:last-child { border-bottom: 0; }
