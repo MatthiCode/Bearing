@@ -17,6 +17,8 @@ export const HANDLE = /^[a-z0-9_.]{3,20}$/;
 const HANDOFF_MS = 2 * 60e3;
 const SESSION_IDLE = 90 * 864e5, MAX_SESSIONS = 10;        // une session non utilisée pendant 90 jours expire ; 10 appareils au plus
 const ADDS_PER_DAY = 30, MAX_REQ = 100, DECLINE_MS = 30 * 864e5;
+// Suggestions d'amis : les amis de mes amis, 6 au plus ; une suggestion masquée ne revient pas avant 90 jours.
+const SUGG_MAX = 6, HIDE_MS = 90 * 864e5;
 // Tâches proposées à un ami : 20 par jour, 30 en attente chez lui (5 par ami), une notification toutes les 10 minutes par ami.
 // Propositions de tâches : 1 par jour et par ami, une catégorie (ou aucune : devinée chez l'ami) et une durée en jours
 // (1 = aujourd'hui seulement ; 3, 7 ou 30 = chaque jour pendant ce nombre de jours).
@@ -174,7 +176,20 @@ export class Social {
     u.duo = (u.duo || []).filter(i => i !== t.id); t.duo = (t.duo || []).filter(i => i !== u.id);
   }
   me(u) {
-    return { ...view(u), friends: u.friends || [], reqIn: u.reqIn || [], reqOut: u.reqOut || [], inv: u.inv, hasBackup: !!u.rev, rev: u.rev || 0 };
+    return { ...view(u), friends: u.friends || [], reqIn: u.reqIn || [], reqOut: u.reqOut || [], inv: u.inv, hasBackup: !!u.rev, rev: u.rev || 0, sugOff: !!u.sugOff };
+  }
+  /* Suggestions d'amis : les amis de mes amis, classés par nombre d'amis en commun. Jamais : moi, mes amis, les demandes
+     en cours, ceux que j'ai masqués, ceux qui ont refusé ma demande il y a moins de 30 jours, ni ceux qui ont choisi de ne
+     pas apparaître dans les suggestions (sugOff). Seul le nombre d'amis en commun est montré, pas leurs noms. */
+  async suggestions(u, friends) {
+    const skip = new Set([u.id, ...(u.friends || []), ...(u.reqIn || []), ...(u.reqOut || [])]), now = Date.now();
+    Object.entries(u.sugHide || {}).forEach(([id, at]) => { if (now - at < HIDE_MS) skip.add(id); });
+    const common = new Map();
+    friends.forEach(f => (f.friends || []).forEach(id => { if (!skip.has(id)) common.set(id, (common.get(id) || 0) + 1); }));
+    const top = [...common.entries()].sort((a, b) => b[1] - a[1]).slice(0, SUGG_MAX * 3);
+    const users = await Promise.all(top.map(([id]) => this.user(id)));
+    return users.map((c, i) => c && c.handle && !c.sugOff && !(now - ((c.declined || {})[u.id] || 0) < DECLINE_MS) ? { ...view(c), common: top[i][1] } : null)
+      .filter(Boolean).slice(0, SUGG_MAX);
   }
 
   async route(req, path, url) {
@@ -295,7 +310,21 @@ export class Social {
         sug: (u.sug || []).filter(x => all.has(x.from)).map(x => ({ ...sugOut(x), who: view(all.get(x.from)) })),
         sugTo: sugTo(u, day),                                   // amis à qui une tâche a déjà été proposée aujourd'hui
         week: { from: monday(day), to: addDays(monday(day), 6), day },
+        sugg: await this.suggestions(u, (u.friends || []).map(v).filter(Boolean)),
       });
+    }
+    if (path === '/friend/hide') {                            // « × » sur une suggestion : elle ne revient pas avant 90 jours
+      if (typeof b.id !== 'string' || b.id.length > 64) return J({ error: 'introuvable' }, 400);
+      const now = Date.now();
+      u.sugHide = Object.fromEntries(Object.entries(u.sugHide || {}).filter(([, at]) => now - at < HIDE_MS).slice(-199));
+      u.sugHide[b.id] = now;
+      await this.save(u);
+      return J({ ok: true });
+    }
+    if (path === '/privacy') {                                // apparaître ou non dans les suggestions des amis de mes amis
+      u.sugOff = b.sugOff === true;
+      await this.save(u);
+      return J({ me: this.me(u) });
     }
     if (path === '/search') {
       const q = (url.searchParams.get('q') || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_.]/g, '');

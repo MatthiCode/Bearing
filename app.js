@@ -4767,6 +4767,7 @@ function bindNotif() {
     else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
     else if (e.target.closest('#setLogin')) googleLogin();
     else if (e.target.closest('#setHandle')) openHandle();
+    else if (e.target.closest('#tglSugg')) setSugOff(!FR.me.sugOff);
     else if (e.target.closest('#setLogout')) { haptic('light'); signedOut(); toast('déconnecté'); }
     else if (e.target.closest('#setLogoutAll')) {
       try { const { s } = await api('/logout', { all: true }); if (s !== 200) { nope('impossible pour le moment'); return; } } catch { nope('serveur injoignable'); return; }
@@ -5153,6 +5154,7 @@ function renderFriends() {
     : `${mzRow('happy', 'fr-mz')}<button class="primary fr-big" id="frInvite2">${ico('Link')}inviter un ami</button>`}
     ${news.length ? `<h2 class="sh-sec">nouvelles</h2><div class="fr-news">${news.map(n => `
       <button class="fr-new ${n.at > seen ? 'new' : ''}" data-prof="${esc(n.who.handle)}">${avHTML(n.who)}<span><b>${esc(frName(n.who))}</b> ${NEWS[n.k] || ''}${n.title ? ` « ${esc(n.title)} »` : ''}</span><small>${ago(n.at)}</small></button>`).join('')}</div>` : ''}
+    ${suggHTML(F)}
     <h2 class="sh-sec">ajouter</h2>
     <form class="promo fr-search" id="frSearch"><input id="frQ" placeholder="@pseudo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="21" enterkeyhint="search"></form>
     <div class="fr-list" id="frHits"></div>
@@ -5277,6 +5279,39 @@ async function searchFriends(q) {
       || `<p class="fr-none">personne avec ce pseudo</p>`;
   } catch {}
 }
+/* ---- Suggestions d'amis : les amis de tes amis (calculées par le serveur), avec le nombre d'amis en commun.
+   « + » envoie une demande, « × » masque la suggestion (elle ne revient pas avant 90 jours). */
+function suggHTML(F) {
+  const list = (F.sugg || []).filter(u => u && u.handle);
+  if (!list.length) return '';
+  return `<h2 class="sh-sec">suggestions</h2><div class="fr-list fr-sugg">${list.map(u => `
+    <div class="fr-row"><button class="fr-who" data-prof="${esc(u.handle)}">${avHTML(u)}<span><b>${esc(frName(u))}</b><small>${u.common} ${plural(u.common, 'ami', 'amis')} en commun</small></span></button>
+      <button class="fr-act yes" data-sgadd="${esc(u.id)}" aria-label="Demander ${esc(frName(u))} en ami">${ico('Plus')}</button><button class="fr-act" data-sghide="${esc(u.id)}" aria-label="Masquer cette suggestion">${ico('Cross')}</button></div>`).join('')}</div>`;
+}
+const dropSugg = id => { if (FR && FR.sugg) { FR.sugg = FR.sugg.filter(u => u.id !== id); try { localStorage.setItem(FR_KEY, JSON.stringify(FR)); } catch {} } };
+async function addSugg(btn) {
+  const id = btn.dataset.sgadd; btn.disabled = true;
+  try {
+    const { s, j } = await api('/friend/add', { id });
+    if (s !== 200) { btn.disabled = false; nope(j.error || 'impossible', btn); return; }
+    haptic('success'); toast(j.status === 'friend' ? 'nouvel ami' : 'demande envoyée');
+    dropSugg(id); renderFriends(); loadFriends();
+  } catch { btn.disabled = false; nope('serveur injoignable', btn); }
+}
+async function hideSugg(btn) {
+  const id = btn.dataset.sghide;
+  haptic('light'); dropSugg(id); renderFriends();         // tout de suite à l'écran ; le serveur s'en souvient
+  try { await api('/friend/hide', { id }); } catch {}
+}
+async function setSugOff(off) {
+  try {
+    const { s, j } = await api('/privacy', { sugOff: off });
+    if (s !== 200 || !j.me) { nope('impossible pour le moment'); return; }
+    if (FR) FR.me = { ...(FR.me || {}), sugOff: !!j.me.sugOff };
+    haptic('light'); sfx('toggle', !off); renderSettings();
+  } catch { nope('serveur injoignable'); }
+}
+
 async function frAction(path, id, msg) {
   try {
     const { s, j } = await api(path, { id });
@@ -5295,6 +5330,8 @@ function bindFriends() {
     else if (t.closest('#frHandle')) openHandle();
     else if (t.closest('[data-acc]')) { const j = await frAction('/friend/accept', t.closest('[data-acc]').dataset.acc); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); } }
     else if (t.closest('[data-dec]')) { haptic('light'); frAction('/friend/decline', t.closest('[data-dec]').dataset.dec); }
+    else if (t.closest('[data-sgadd]')) addSugg(t.closest('[data-sgadd]'));
+    else if (t.closest('[data-sghide]')) hideSugg(t.closest('[data-sghide]'));
     else if (t.closest('[data-sok]')) answerSug(t.closest('[data-sok]').dataset.sok, true, t.closest('[data-sok]'));
     else if (t.closest('[data-sno]')) answerSug(t.closest('[data-sno]').dataset.sno, false, t.closest('[data-sno]'));
     else if (t.closest('[data-add]')) {
@@ -5660,6 +5697,7 @@ function accountSection() {
       <h2 class="set-h">compte</h2>
       <div class="set-card set-list">
         <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}</span>${ico('ChevronRight', 'set-go')}</button>
+        ${FR && FR.me && 'sugOff' in FR.me ? `<div class="switch set-row"><span>${ico('Users', 'set-ico')}apparaître dans les suggestions</span><button class="tgl ${FR.me.sugOff ? '' : 'on'}" id="tglSugg" role="switch" aria-checked="${!FR.me.sugOff}" aria-label="Apparaître dans les suggestions d’amis des amis de tes amis"></button></div>` : ''}
         <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}<span>se déconnecter</span></button>
         <button class="set-row" id="setLogoutAll">${ico('Lock', 'set-ico')}<span>se déconnecter partout</span></button>
         <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte</span></button>

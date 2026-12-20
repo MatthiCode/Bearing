@@ -27,6 +27,8 @@ Pour des notifications à l'heure même app fermée (iPhone compris, iOS 16.4+ a
 
 Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo, sauvegarde synchronisée entre appareils, amis par lien d'invitation ou `@pseudo`, séries à deux, quêtes à deux, encouragements, tâches proposées.
 
+**Suggestions d'amis** : l'onglet amis propose jusqu'à 6 amis de tes amis, classés par nombre d'amis en commun (seul ce nombre est montré). « + » envoie une demande, « × » masque la suggestion pendant 90 jours. Ne sont jamais proposés : les demandes en cours, quelqu'un qui a refusé ta demande il y a moins de 30 jours, ni ceux qui ont coupé paramètres → compte → apparaître dans les suggestions. Serveur : `suggestions()` dans `push/social.js`, routes `/friend/hide` et `/privacy`.
+
 **Classement de la semaine** : l'xp gagnée depuis lundi, toi et tes amis. Seule compte l'xp gagnée soi-même (tâches, étapes, série, fiches, quiz, quêtes) : **ni l'xp des coffres, ni le bonus des boosts**. L'app tient pour cela un journal à part (`S.lbLog`), envoyé au serveur dans le profil public ; décocher une tâche retire aussi son xp du classement.
 
 Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de débit, sessions qui expirent, garde-fous contre le spam.
