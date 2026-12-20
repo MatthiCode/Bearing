@@ -16,10 +16,12 @@ const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE
 // Chaque rareté a son tirage : pièces, xp, boost d'xp ×2 (minutes) ou gel de série. Le légendaire donne des pièces + un autre lot.
 // Les trois raretés s'appellent rare, épique et légendaire (les clés internes restent commun / rare / epique).
 const CHEST = {
-  commun: { name: 'rare', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [15, 30], xp: 30, boost: 15 },
-  rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [40, 70], xp: 80, boost: 30 },
-  epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [100, 150], xp: 200, boost: 60, extra: true },
+  commun: { name: 'rare', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [3, 8], xp: 30, boost: 15 },
+  rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [6, 14], xp: 80, boost: 30 },
+  epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [12, 20], xp: 200, boost: 60, extra: true },
 };
+// Pièces d'un coffre : peu, pour que les pièces viennent surtout de l'ouverture de l'app chaque jour (20 au plus, légendaire).
+// Un gel tiré alors que la réserve est pleine devient l'xp du coffre, jamais des pièces : le plafond tient.
 // Tout coffre commence rare. Il faut le toucher CHEST_TAPS fois ; à chaque toucher avant le dernier,
 // il a une chance de monter d'un cran (rare → épique → légendaire).
 const CHEST_TAPS = 4, CHEST_UP = { commun: .22, rare: .18 }, CHEST_NEXT = { commun: 'rare', rare: 'epique' };
@@ -3475,14 +3477,14 @@ function lootOf(rar) {
     for (const [k, w] of c.roll) { if ((r -= w) < 0) return k; }
     return c.roll[0][0];
   };
-  const coins = () => ({ k: 'coins', n: c.coins[0] + Math.round(Math.random() * (c.coins[1] - c.coins[0]) / 5) * 5 });
+  const coins = () => ({ k: 'coins', n: c.coins[0] + Math.floor(Math.random() * (c.coins[1] - c.coins[0] + 1)) });
   const one = k => k === 'coins' ? coins() : k === 'xp' ? { k, n: c.xp } : k === 'boost' ? { k, n: c.boost } : { k, n: 1 };
   return c.extra ? [coins(), one(pick())] : [one(pick())];
 }
 // Les lots sont versés tout de suite (gel de série en trop → pièces).
-function applyLoot(list) {
+function applyLoot(list, rar = 'commun') {
   return list.map(l => {
-    if (l.k === 'freeze' && (S.premium || S.freezes >= FREEZE_MAX)) l = { k: 'coins', n: FREEZE_PRICE, conv: true };
+    if (l.k === 'freeze' && (S.premium || S.freezes >= FREEZE_MAX)) l = { k: 'xp', n: (CHEST[rar] || CHEST.commun).xp, conv: true };
     if (l.k === 'coins') S.coins += l.n;
     else if (l.k === 'xp') { S.xp += l.n; S.xpLog[today()] = (S.xpLog[today()] || 0) + l.n; }   // xp d'un coffre : hors classement
     else if (l.k === 'boost') { l.more = boostX() > 1; addBoost(l.n); }
@@ -3502,8 +3504,8 @@ function rwArt(l) {
 // Le grand chiffre et la phrase, avec la partie importante mise en couleur.
 function rwInfo(l) {
   const n = l.n.toLocaleString('fr-FR'), mins = l.n % 60 ? `les ${l.n} prochaines minutes` : l.n === 60 ? 'la prochaine heure' : `les ${l.n / 60} prochaines heures`;
-  if (l.k === 'coins') return [`+${n}`, l.conv ? `tes gels sont au max : il devient <em>${n} pièces</em>.` : `bien joué ! <em>${n} pièces</em> à dépenser dans la boutique.`];
-  if (l.k === 'xp') return [`+${n} xp`, `bien joué ! tes <em>${n} xp</em> filent directement sur ta jauge.`];
+  if (l.k === 'coins') return [`+${n}`, `bien joué ! <em>${n} pièces</em> à dépenser dans la boutique.`];
+  if (l.k === 'xp') return [`+${n} xp`, l.conv ? `tes gels sont au max : il devient <em>${n} xp</em>.` : `bien joué ! tes <em>${n} xp</em> filent directement sur ta jauge.`];
   if (l.k === 'boost') return ['×2', l.more ? `ajouté à ton boost : ton xp compte double <em>${fmtLeft(l.n * 60000)} de plus</em>.` : `bien joué ! ton xp compte double pendant <em>${mins}</em>.`];
   return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
@@ -3610,7 +3612,7 @@ function crackChest() {
   const at = chAt;
   S.chests.shift();
   S.stats.chestsOpen = (S.stats.chestsOpen || 0) + 1;
-  ch.loot = applyLoot(lootOf(ch.rar));
+  ch.loot = applyLoot(lootOf(ch.rar), ch.rar);
   save(); render();                                    // versé tout de suite : rien ne se perd si l'app se ferme
   body.classList.remove('hit', 'up'); body.classList.add('go', 'squash');
   haptic('medium');
