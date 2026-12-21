@@ -6,7 +6,7 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 
 ## L'essentiel
 
-- **Tâches** : écris-la, Entrée, c'est ajouté. Options (bouton à droite du champ) : répétition, jour, heure et rappels, quantité (« 10 × 100 ml »), lien, catégorie (devinée d'après le titre).
+- **Tâches** : écris-la, Entrée, c'est ajouté. Options (bouton à droite du champ) : répétition, jour, heure et rappels, quantité (« 10 × 100 ml »), lien, catégorie (devinée d'après le titre ; dans le choix, les plus utilisées viennent en premier).
 - **Gestes** : toucher = fait · glisser à droite = en cours, puis finie · glisser à gauche = supprimer (avec « annuler ») · **appui long** = la tâche se soulève : relâcher l'ouvre (titre, étapes, réglages), **glisser vers le haut ou le bas la déplace**. Au clavier : Entrée coche, Alt + ↑ / ↓ déplace.
 - **Ordre** : à faire puis fait ; dans chaque groupe, l'ordre choisi à la main, sinon l'heure. Une tâche ajoutée ensuite se range après.
 - **Le soir** (dès 21 h) : une flèche repousse à demain une tâche pas faite. La tâche porte alors « repoussée » (ou « repoussée 3 fois »), en orange ; sa fiche rappelle le jour prévu au départ.

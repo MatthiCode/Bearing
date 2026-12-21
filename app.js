@@ -1409,8 +1409,15 @@ function renderOpts() {
 }
 
 // Sélecteur de catégorie (création : « auto » en plus ; édition : « aucune »).
+// Catégories de la plus utilisée à la moins utilisée : tâches terminées dans la catégorie + tâches qui la portent
+// (une catégorie choisie pour une nouvelle tâche compte tout de suite). À égalité, l'ordre d'origine.
+function catsByUse() {
+  const use = {};
+  S.tasks.forEach(t => { if (t.cat) use[t.cat] = (use[t.cat] || 0) + 1; });
+  return CATS.map((c, i) => ({ c, i, n: (use[c.id] || 0) + catCount(S.stats, c.id) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.c);
+}
 function catPicker(cur, withAuto) {
-  const opts = [...(withAuto ? [{ id: 'auto', name: 'auto', ico: 'Sparkles' }] : []), ...CATS, ...(withAuto ? [] : [{ id: '', name: 'aucune', ico: '' }])];
+  const opts = [...(withAuto ? [{ id: 'auto', name: 'auto', ico: 'Sparkles' }] : []), ...catsByUse(), ...(withAuto ? [] : [{ id: '', name: 'aucune', ico: '' }])];
   return `<div class="cats">${opts.map(c => `<button type="button" data-cat="${c.id}" class="${cur === c.id ? 'on' : ''}" aria-pressed="${cur === c.id}"${c.color ? ` style="--cc:${c.color}"` : ''}>${c.ico ? ico(c.ico) : ''}${c.name}</button>`).join('')}</div>`;
 }
 // Défilement du sélecteur : on garde la position d'avant le rendu tant que la catégorie choisie reste visible ;
