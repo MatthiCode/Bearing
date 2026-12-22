@@ -4967,6 +4967,7 @@ function signedOut(expired) {
   if (!acct) return;
   const tok = acct.token; acct = null; FR = null; LK = null; saveAcct();
   try { localStorage.removeItem(FR_KEY); } catch {}
+  dropBase();
   if (pushSub) pushApi('/meta', { endpoint: pushSub.endpoint, meta: buildMeta(), tz: zone(), logout: true }).catch(() => {});
   if (!expired) fetch(PUSH_URL + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).catch(() => {});
   renderFriends(); renderSettings(); frDot();
@@ -4997,12 +4998,48 @@ function pickBackup(bk) {
     whenReady(() => { d.showModal(); mzShow(d.querySelector('.mz-row'), 'deux sauvegardes ! laquelle on garde ?', 200); });
   });
 }
+/* ---- Dernière version commune à ce téléphone et au compte : elle dit qui a changé quoi quand deux appareils ont écrit
+   chacun de leur côté (merge.js). Les images y sont remplacées par leur empreinte, pour ne pas les garder deux fois. */
+const BASE_KEY = 'bearing:base', IMGS = ['avatar', 'banner'];
+const imgHash = v => v ? '#' + BearingMerge.hash(v) : '';
+function setBase(json) {
+  try {
+    const o = JSON.parse(json), pic = {};
+    IMGS.forEach(k => { pic[k] = imgHash((o.profile || {})[k]); if (o.profile) o.profile[k] = ''; });
+    localStorage.setItem(BASE_KEY, JSON.stringify({ id: acct.id, pic, o }));
+  } catch { dropBase(); }                                  // plus de place : sans base, la fusion garde tout des deux côtés
+}
+function dropBase() { try { localStorage.removeItem(BASE_KEY); } catch {} }
+// Un autre appareil a écrit entre-temps : on fusionne sa version avec la nôtre. Renvoie false si c'est impossible pour l'instant.
+async function cloudMerge() {
+  const { s, j } = await api('/backup');
+  if (s !== 200 || !acct || !self.BearingMerge) return false;
+  if (j.data) {
+    if (!(acct.sent || []).includes(BearingMerge.hash(j.data))) {         // sinon : c'est notre propre envoi, dont la réponse s'était perdue
+      let theirs; try { theirs = sanitize(JSON.parse(j.data)); } catch { return false; }
+      const mine = sanitize(JSON.parse(JSON.stringify(S))), b = readJ(BASE_KEY), base = b && b.o && b.id === acct.id ? sanitize(b.o) : null;
+      const pics = {};
+      [mine, theirs].forEach(x => IMGS.forEach(k => { const v = x.profile[k]; x.profile[k] = imgHash(v); if (v) pics[x.profile[k]] = v; }));
+      if (base) Object.assign(base.profile, b.pic);
+      const out = BearingMerge.merge(base, mine, theirs, { dayCoins, goals: GOALS });
+      IMGS.forEach(k => { out.profile[k] = pics[out.profile[k]] || ''; });
+      applying = true;
+      try {
+        S = sanitize(out); if (!S.dist) distReady(); if (!S.goals) goalsReady(); checkAchv(); save(); applyTheme(); applyCalm(); render(); scheduleReminders();
+        if (tab === 'settings') renderSettings();
+      } finally { applying = false; }
+    }
+    setBase(j.data);
+  }
+  acct.rev = j.rev || 0; acct.dirty = 1; acct.sent = []; saveAcct();
+  return true;
+}
 function applyBackup(bk) {
   let data; try { data = sanitize(JSON.parse(bk.data)); } catch { return false; }
   applying = true;
   S = data; if (!S.dist) distReady(); checkAchv(); save(); view = today(); applyTheme(); applyCalm(); render(); scheduleReminders();
   applying = false;
-  acct.rev = bk.rev; acct.dirty = 0; saveAcct();
+  acct.rev = bk.rev; acct.dirty = 0; saveAcct(); setBase(bk.data);
   if (tab === 'settings') renderSettings();
   return true;
 }
@@ -5055,13 +5092,21 @@ async function cloudPush(force = false) {
   clearTimeout(cloudT);
   if (cloudBusy) { cloudT = setTimeout(() => cloudPush(force), 1500); return; }
   cloudBusy = true;
-  let again = false;
   try {
-    const { s, j } = await api('/sync', { data: JSON.stringify(S), pub: await buildPub(), base: acct.rev || 0, tz: zone(), force });
-    if (s === 200 && acct) { acct.rev = j.rev; acct.at = j.at; acct.dirty = 0; saveAcct(); }
-    else if (s === 409) again = true;                    // un autre appareil a écrit entre-temps : ce téléphone vient d'agir, il l'emporte
+    for (let n = 0; n < 4 && acct; n++) {
+      const pub = await buildPub(), data = JSON.stringify(S);
+      if (!acct) return;
+      if (self.BearingMerge) { acct.sent = [...(acct.sent || []), BearingMerge.hash(data)].slice(-8); saveAcct(); }   // envois sans réponse connue
+      const { s, j } = await api('/sync', { data, pub, base: acct.rev || 0, tz: zone(), force });
+      if (!acct) return;
+      if (s === 409) { if (await cloudMerge()) continue; return; }   // un autre appareil a écrit entre-temps : on fusionne, puis on renvoie
+      if (s !== 200) return;
+      acct.rev = j.rev; acct.at = j.at; acct.dirty = 0; acct.sent = []; setBase(data);
+      if (JSON.stringify(S) !== data) { acct.dirty = 1; clearTimeout(cloudT); cloudT = setTimeout(cloudPush, 4000); }   // modifié pendant l'envoi : à renvoyer
+      saveAcct();
+      return;
+    }
   } catch {} finally { cloudBusy = false; }
-  if (again) return cloudPush(true);
 }
 async function cloudPull() {
   if (!acct) return;

@@ -33,6 +33,8 @@ Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo,
 
 Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de débit, sessions qui expirent, garde-fous contre le spam.
 
+**Deux appareils** : si chacun a changé des choses de son côté (hors ligne, par exemple), les deux versions sont fusionnées tâche par tâche à partir de la dernière version commune (`merge.js`, copie locale `bearing:base`). Un ajout n'est jamais perdu, une suppression est respectée sauf si l'autre appareil a modifié la tâche entre-temps, et l'xp n'est pas comptée deux fois.
+
 ## Google Agenda et Notion (facultatif)
 
 - **Sans compte** : fiche d'une tâche → quand → « ajouter à google agenda » ouvre Google Agenda avec la tâche déjà remplie (répétition comprise). C'est une copie : elle ne suit pas les changements.
@@ -59,6 +61,7 @@ Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de d�
 | `reminders.js` | moteur des rappels (page, service worker, serveur) |
 | `steps.js`, `tips.js`, `sfx.js`, `icons.js` | catégories devinées, fiches et quiz, sons Web Audio, icônes |
 | `cal.js` | une tâche en évènement d'agenda ou en ligne Notion (page et serveur) |
+| `merge.js` | fusion de deux sauvegardes modifiées en parallèle |
 | `sw.js` | hors-ligne et rappels en arrière-plan (augmenter `VERSION` à chaque mise en ligne) |
 | `push/` | serveur Cloudflare : notifications, comptes, amis, connexions |
 
