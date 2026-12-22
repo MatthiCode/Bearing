@@ -1078,7 +1078,7 @@ const MZ_POSE = {
   sleep: { t: 'translate(0 78) rotate(78 88 118)', eyes: 'zz', shadow: [88, 236, 104, 7], deco: `<g class="mz-zzz" ${MZ_LINE}><path d="M84 66h20l-20 24h20"/><path d="M116 28h15l-15 18h15"/><path d="M140 0h11l-11 13h11"/></g>` },
   jump: { t: 'translate(0 -22) rotate(-9 88 118) scale(1 1.03)', eyes: 'joy', shadow: [88, 238, 26, 4], deco: `<g class="mz-deco" ${MZ_LINE}><path d="M20 214v16"/><path d="M156 206v18"/><path d="M-10 168v12"/></g>` },
   flip: { t: 'rotate(180 88 118)', eyes: 'wow', deco: `<g class="mz-deco" ${MZ_LINE}><path d="M-6 196Q-20 186-20 170"/><path d="M182 196Q196 186 196 170"/></g>` },
-  cold: { t: '', eyes: 'wow', over: '<g class="mz-scarf"><path d="M42 126Q86 152 128 120L133 139Q88 172 40 146Z"/><path d="M108 142L128 134L139 184L117 190Z"/><path d="M117 176l19-6M112 158l20-7" stroke="rgba(0,0,0,.28)" stroke-width="5" stroke-linecap="round"/></g>' },
+  cold: { t: '', eyes: 'wow', over: '<g class="mz-scarf"><path d="M66 152Q74 172 72 190L87 187Q88 166 78 148Z"/><path class="mz-sc-l" d="M72.6 178L87 175"/><path d="M52 152Q50 176 45 196L62 199Q68 176 70 154Z"/><path class="mz-sc-l" d="M47.6 186L64.4 189"/><path d="M42 133Q72 145 104 128Q111 132 110 142Q80 164 43 157Q33 147 42 133Z"/><path class="mz-sc-l" d="M78 153Q96 149 107 139"/><rect x="51" y="141" width="20" height="21" rx="8"/><path class="mz-sc-l" d="M57 147Q61 152 59 157"/></g>' },
 };
 const MZ_SHUT = {
   zz: ['M46 86Q70 104 95 77', 'M4 92Q10 100 16 91'],        // paupières baissées
