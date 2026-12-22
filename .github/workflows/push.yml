@@ -4,6 +4,7 @@
 #   CLOUDFLARE_ACCOUNT_ID : l'identifiant du compte Cloudflare
 # Facultatifs, pour les connexions Google Agenda et Notion (voir README) :
 #   GOOGLE_CLIENT_SECRET, NOTION_CLIENT_ID, NOTION_CLIENT_SECRET
+# Facultatif, pour le tableau de bord privé (dashboard.html) : ADMIN_KEY, 16 caractères au moins
 name: Deploy push server
 
 on:
@@ -49,10 +50,11 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           NOTION_CLIENT_ID: ${{ secrets.NOTION_CLIENT_ID }}
           NOTION_CLIENT_SECRET: ${{ secrets.NOTION_CLIENT_SECRET }}
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
           # Secrets des connexions : seuls ceux qui existent sont envoyés au serveur.
-          node -e 'const o={};for(const k of ["GOOGLE_CLIENT_SECRET","NOTION_CLIENT_ID","NOTION_CLIENT_SECRET"])if(process.env[k])o[k]=process.env[k];process.stdout.write(JSON.stringify(o))' > "$RUNNER_TEMP/secrets.json"
+          node -e 'const o={};for(const k of ["GOOGLE_CLIENT_SECRET","NOTION_CLIENT_ID","NOTION_CLIENT_SECRET","ADMIN_KEY"])if(process.env[k])o[k]=process.env[k];process.stdout.write(JSON.stringify(o))' > "$RUNNER_TEMP/secrets.json"
           if [ "$(cat "$RUNNER_TEMP/secrets.json")" != "{}" ]; then npx --yes wrangler@4 secret bulk "$RUNNER_TEMP/secrets.json"; fi
           rm -f "$RUNNER_TEMP/secrets.json"
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)

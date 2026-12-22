@@ -61,6 +61,7 @@ Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de d�
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | l'app |
 | `privacy.html` | page de confidentialité |
+| `dashboard.html`, `dashboard.js` | tableau de bord privé des joueurs (`push/stats.js`) : ajouter le secret `ADMIN_KEY` au dépôt (16 caractères au moins), relancer « Deploy push server », puis ouvrir la page et entrer la clé. Seuls les comptes connectés y figurent |
 | `reminders.js` | moteur des rappels (page, service worker, serveur) |
 | `steps.js`, `tips.js`, `sfx.js`, `icons.js` | catégories devinées, fiches et quiz, sons Web Audio, icônes |
 | `cal.js` | une tâche en évènement d'agenda ou en ligne Notion (page et serveur) |

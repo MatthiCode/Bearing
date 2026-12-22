@@ -6,6 +6,7 @@ import '../reminders.js';
 import { makeVapid, sendPush } from './webpush.js';
 import { Social, netOf } from './social.js';
 import { Links } from './links.js';
+import { isAdmin, stats } from './stats.js';
 
 const R = globalThis.BearingReminders;
 const SUBJECT = 'https://matthicode.github.io/bearing/';
@@ -111,6 +112,10 @@ export class Hub {
     const slow = () => json({ error: 'trop de requêtes, réessaie dans un moment' }, 429);
     if (this.hit('all', ip)) return slow();
     if (path === '/key') return json({ key: (await this.vapid()).pub });
+    if (path === '/admin/stats') {                                        // tableau de bord privé (stats.js) : seuls les essais ratés comptent
+      if (!(await isAdmin(req, this.env))) return this.hit('auth', ip) ? slow() : json({ error: 'clé refusée' }, 401);
+      const r = json(await stats(this.st)); r.headers.set('Cache-Control', 'no-store'); return r;
+    }
     if (path === '/link/cb') {                                            // retour de Google ou de Notion (connexions)
       if (this.hit('auth', ip)) return slow();
       const to = new URL(this.env.APP_URL);

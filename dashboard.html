@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://bearing-push.bearing.workers.dev; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Joueurs · Bearing</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/favicon.svg?v=5" type="image/svg+xml">
+<style>
+  @font-face { font-family: 'Collab Sans'; font-weight: 400; font-display: swap; src: url('fonts/CollabSans-Regular.woff2') format('woff2'); }
+  @font-face { font-family: 'Collab Sans'; font-weight: 600; font-display: swap; src: url('fonts/CollabSans-SemiBold.woff2') format('woff2'); }
+  :root { color-scheme: dark; --bg: #000; --card: #121212; --line: #2a2a2a; --text: #fff; --soft: #a5a5ab; --data: #3987e5; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.45 'Collab Sans', system-ui, sans-serif; }
+  main { max-width: 68rem; margin: 0 auto; padding: calc(1.2rem + env(safe-area-inset-top)) 1.1rem calc(2.5rem + env(safe-area-inset-bottom)); }
+  h1 { font-size: 1.6rem; font-weight: 600; margin: 0; }
+  h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+  p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .sub { color: var(--soft); font-size: .875rem; }
+  .err { color: #ff8a80; min-height: 1.45em; }
+  .card { background: var(--card); border-radius: 1rem; padding: 1.1rem 1.15rem; min-width: 0; }
+  #login { max-width: 24rem; margin: 18vh auto 0; display: grid; gap: .8rem; }
+  input { width: 100%; background: #1b1b1b; border: 1px solid var(--line); border-radius: .75rem; padding: .7rem .9rem; }
+  input::placeholder { color: var(--soft); }
+  .go { background: var(--text); color: #000; border-radius: 999px; padding: .75rem; font-weight: 600; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .links { display: flex; gap: 1.1rem; }
+  .links button { color: var(--soft); padding: .5rem 0; font-size: .9rem; }
+  .range { display: flex; gap: .4rem; margin: 1rem 0; }
+  .range button { padding: .5rem .95rem; border-radius: 999px; border: 1px solid var(--line); color: var(--soft); font-size: .9rem; }
+  .range [aria-pressed=true] { background: var(--text); color: #000; border-color: var(--text); font-weight: 600; }
+  #view.wait { opacity: .5; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+  .tile b { display: block; font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: .15rem 0; }
+  .tile.hero { grid-column: 1 / -1; }
+  .tile.hero b { font-size: 3.4rem; line-height: 1.05; }
+  .charts { display: grid; gap: .7rem; margin: .7rem 0; }
+  @media (min-width: 52rem) { .tiles { grid-template-columns: 1.5fr repeat(4, 1fr); } .tile.hero { grid-column: auto; } .charts { grid-template-columns: 1fr 1fr; } }
+  .plot { position: relative; margin-top: .8rem; touch-action: pan-y; border-radius: .3rem; }
+  .plot svg { display: block; width: 100%; overflow: visible; }
+  .plot text { fill: var(--soft); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .plot text.v { fill: var(--text); font-weight: 600; font-size: 13px; }
+  .grid { stroke: var(--line); stroke-width: 1; }
+  .cross { stroke: var(--soft); stroke-width: 1; }
+  .tip { position: absolute; top: -.4rem; left: 0; pointer-events: none; background: #262626; border-radius: .6rem; padding: .35rem .65rem; font-size: .82rem; white-space: nowrap; color: var(--soft); }
+  .tip b { color: var(--text); font-weight: 600; font-size: .95rem; }
+  .bars { display: grid; gap: .3rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+  .bars li { display: grid; grid-template-columns: 2rem 1fr; align-items: center; font-size: .9rem; }
+  .bars .r { color: var(--soft); }
+  .bars .w { display: flex; align-items: center; gap: .5rem; border-left: 1px solid var(--line); min-height: 1.35rem; font-variant-numeric: tabular-nums; }
+  .bars i { display: block; height: .9rem; background: var(--data); border-radius: 0 4px 4px 0; }
+  .bars .w > span:only-child { padding-left: .5rem; }
+  .bars li:hover i { filter: brightness(1.2); }
+  details { margin-top: .8rem; }
+  summary { color: var(--soft); font-size: .85rem; cursor: pointer; padding: .3rem 0; }
+  .scroll { overflow: auto; }
+  details .scroll { max-height: 15rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: .6rem .7rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--soft); font-weight: 400; font-size: .82rem; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  #players th { padding: 0; }
+  #players th button { color: inherit; padding: .7rem; width: 100%; text-align: inherit; }
+  #players th:first-child button { padding-left: 0; }
+  #players th[aria-sort] { color: var(--text); font-weight: 600; }
+  #players td:first-child { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+  #players td small { display: block; color: var(--soft); }
+  .top { display: flex; gap: .8rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+  .top input { max-width: 13rem; padding: .5rem .8rem; }
+  .none { color: var(--soft); padding: 1.2rem 0; }
+  .more { display: block; margin: .8rem auto 0; color: var(--soft); padding: .5rem 1rem; }
+  footer { margin-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>joueurs</h1>
+    <p class="sub">page privée. entre la clé du tableau de bord.</p>
+    <input id="key" type="password" autocomplete="current-password" aria-label="Clé du tableau de bord" placeholder="ta clé" required minlength="16">
+    <button class="go">ouvrir</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+  <div id="view" hidden>
+    <header><div><h1>joueurs</h1><p class="sub" id="when"></p></div>
+      <div class="links"><button id="reload">actualiser</button><button id="out">fermer l’accès</button></div></header>
+    <p class="err" id="err2" role="alert" hidden></p>
+    <div class="range" role="group" aria-label="Période"><button data-n="7">7 jours</button><button data-n="30">30 jours</button><button data-n="90">90 jours</button></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <section class="card"><h2>joueurs actifs par jour</h2><p class="sub">au moins une tâche cochée dans la journée</p><div class="plot" id="pActive"></div><details><summary>voir les chiffres</summary><div class="scroll" id="tActive"></div></details></section>
+      <section class="card"><h2>nouveaux comptes par jour</h2><p class="sub">comptes créés avec Google</p><div class="plot" id="pNew"></div><details><summary>voir les chiffres</summary><div class="scroll" id="tNew"></div></details></section>
+    </div>
+    <section class="card"><h2>rangs</h2><p class="sub">joueurs actifs sur la période, par rang</p><ul class="bars" id="ranks"></ul></section>
+    <section class="card" style="margin-top:.7rem"><div class="top"><div><h2>tous les joueurs</h2><p class="sub" id="count"></p></div><input id="q" type="search" placeholder="chercher" aria-label="Chercher un joueur"></div><div class="scroll" id="players"></div><button class="more" id="more">voir plus</button></section>
+    <footer class="sub">seuls les joueurs connectés à un compte sont comptés : sans compte, tout reste sur leur téléphone. les chiffres datent de leur dernière synchronisation.</footer>
+  </div>
+</main>
+<script src="dashboard.js"></script>
+</body>
+</html>
