@@ -7,6 +7,9 @@ workers_dev = true
 # Identifiant client OAuth Google de l'app (public, pas un secret) : la connexion vérifie que le jeton lui est destiné.
 [vars]
 GOOGLE_CLIENT_ID = "43577623667-4pehcfnvj0hlrl1dcbc572nte18ujqqh.apps.googleusercontent.com"
+# Adresse de l'app : on y revient après avoir connecté Google Agenda ou Notion.
+APP_URL = "https://matthicode.github.io/Bearing/"
+# Secrets facultatifs, envoyés par push.yml : GOOGLE_CLIENT_SECRET, NOTION_CLIENT_ID, NOTION_CLIENT_SECRET.
 
 [triggers]
 crons = ["*/5 * * * *"]

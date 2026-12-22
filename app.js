@@ -1758,7 +1758,7 @@ function setTab(name, fromHistory) {
   $('#friendsPage').classList.toggle('open', name === 'friends');
   if (name === 'shop') { renderShop(); $('#shopPage').scrollTop = 0; }
   if (name === 'friends') { renderFriends(); $('#friendsPage').scrollTop = 0; loadFriends(); if (acct && acct.handle && readJ(INV_KEY)) setTimeout(inviteAfterLogin, 300); }
-  if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; }
+  if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; loadLinks(); }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
   if (name === 'tips') { ptPop = null; ptQuiet = performance.now() + 500; renderTips(); $('#tips').scrollTop = 0; requestAnimationFrame(scrollToNext); }
@@ -2541,7 +2541,10 @@ function whenHtml(t) {
   const note = t.freq === 'once' && t.date < td ? `prévue le ${fmtDay(t.date)}, déjà passée`
     : lbl ? (t.freq === 'once' ? `prévue ${lbl}` : `prochaine fois : ${lbl}`) : '';
   const post = t.post ? `<p class="when-next when-post">${ico('ArrowRight')}${postTxt(t)} · prévue au départ le ${fmtDay(t.post.from)}</p>` : '';
-  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${post}`;
+  // Lien direct vers Google Agenda, tâche déjà remplie : sans compte. Inutile si l'agenda est connecté.
+  const g = self.BearingCal && !(LK && LK.gcal && LK.gcal.on) && (t.freq !== 'once' || t.date >= td) ? BearingCal.googleLink(t, zone() || 'Europe/Paris', td) : '';
+  const cal = g ? `<a class="link-open when-cal" href="${esc(g)}" target="_blank" rel="noopener noreferrer">${ico('Calendar')}ajouter à google agenda</a>` : '';
+  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${post}${cal}`;
 }
 function linkRow(t) {
   return `<input type="url" id="tLink" value="${esc(t.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -4696,6 +4699,70 @@ function bindShop() {
   });
 }
 
+/* ---- Connexions : les tâches recopiées dans Google Agenda et dans Notion (serveur : push/links.js) ----
+   La section n'apparaît que pour ce que le serveur sait faire (identifiants configurés). */
+const LINK_INFO = { gcal: { name: 'google agenda', ico: 'Calendar', open: 'ouvrir google agenda' }, notion: { name: 'notion', ico: 'Tasks', open: 'ouvrir le tableau' } };
+let LK = null, lkT = null;
+const lkKinds = () => LK ? Object.keys(LINK_INFO).filter(k => LK[k] && LK[k].ok) : [];
+function linkSection() {
+  if (!acct || !lkKinds().length) return '';
+  const note = k => {
+    const l = LK[k], n = LINK_INFO[k];
+    if (!l.on) return '';
+    if (l.err) return `<p class="note set-note">${l.err === 'gone' ? `${n.name} : l’endroit où allaient tes tâches n’existe plus.` : `${n.name} : la connexion a expiré.`} <button class="lk-again" data-link-again="${k}">reconnecter</button></p>`;
+    return `<p class="note set-note">${n.name} : ${l.wait ? 'envoi en cours, ' : ''}${l.n} ${plural(l.n, 'tâche envoyée', 'tâches envoyées')}${l.url ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${n.open}</a>` : ''}</p>`;
+  };
+  return `
+    <section class="set-sec">
+      <h2 class="set-h">connexions</h2>
+      <div class="set-card set-list">
+        ${lkKinds().map(k => `<div class="switch set-row"><span>${ico(LINK_INFO[k].ico, 'set-ico')}${LINK_INFO[k].name}</span><button class="tgl ${LK[k].on ? 'on' : ''}" data-link="${k}" role="switch" aria-checked="${LK[k].on}" aria-label="Envoyer mes tâches dans ${LINK_INFO[k].name}"></button></div>`).join('')}
+      </div>
+      ${lkKinds().map(note).join('') || '<p class="note set-note">tes tâches s’y ajoutent et se mettent à jour toutes seules.</p>'}
+    </section>`;
+}
+async function loadLinks() {
+  clearTimeout(lkT);
+  if (!acct) return;
+  try {
+    const { s, j } = await api('/link');
+    if (s !== 200 || !acct) return;
+    const was = JSON.stringify(LK); LK = j;
+    if (tab !== 'settings') return;
+    if (was !== JSON.stringify(j)) renderSettings();
+    if (lkKinds().some(k => j[k].wait)) { clearTimeout(lkT); lkT = setTimeout(loadLinks, 4000); }   // premier envoi : le compte avance sous les yeux
+  } catch {}
+}
+async function linkOn(k) {
+  haptic('light');
+  try {
+    if (acct.dirty) await cloudPush();                       // le serveur part de la dernière version des tâches
+    const { s, j } = await api('/link/start', { k });
+    if (s === 200 && /^https:\/\/(accounts\.google\.com|api\.notion\.com)\//.test(j.url)) location.assign(j.url);
+    else nope('impossible pour le moment');
+  } catch { nope('serveur injoignable'); }
+}
+async function linkOff(k) {
+  try {
+    const { s, j } = await api('/link/off', { k });
+    if (s !== 200) { nope('impossible pour le moment'); return; }
+    LK = j; renderSettings(); haptic('light'); toast(`${LINK_INFO[k].name} déconnecté`);
+  } catch { nope('serveur injoignable'); }
+}
+// Retour de Google ou de Notion (?lien=…). Sur iPhone, la page peut s'ouvrir hors de l'app : on y renvoie.
+function linkReturn() {
+  const q = new URLSearchParams(location.search), k = q.get('lien');
+  if (!k) return;
+  q.delete('lien');
+  history.replaceState(history.state, '', APP_URL + (String(q) ? '?' + q : ''));
+  whenReady(() => {
+    if (!LINK_INFO[k]) nope('connexion impossible, réessaie');
+    else if (!acct) elsewhere();
+    else { setTab('settings'); toast(`${LINK_INFO[k].name} connecté`); }
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'settings') loadLinks(); });
+
 function renderSettings() {
   const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
   const prevScroll = $('#settings').scrollTop;
@@ -4711,6 +4778,7 @@ function renderSettings() {
       </button>
     </section>
     ${accountSection()}
+    ${linkSection()}
     <section class="set-sec">
       <h2 class="set-h">couleur</h2>
       <div class="set-card themes" role="radiogroup" aria-label="Couleur de l'app">
@@ -4777,6 +4845,8 @@ function bindNotif() {
     else if (e.target.closest('#setLogin')) googleLogin();
     else if (e.target.closest('#setHandle')) openHandle();
     else if (e.target.closest('#tglSugg')) setSugOff(!FR.me.sugOff);
+    else if (e.target.closest('[data-link]')) { const k = e.target.closest('[data-link]').dataset.link; if (LK[k].on) linkOff(k); else linkOn(k); }
+    else if (e.target.closest('[data-link-again]')) linkOn(e.target.closest('[data-link-again]').dataset.linkAgain);
     else if (e.target.closest('#setLogout')) { haptic('light'); signedOut(); toast('déconnecté'); }
     else if (e.target.closest('#setLogoutAll')) {
       try { const { s } = await api('/logout', { all: true }); if (s !== 200) { nope('impossible pour le moment'); return; } } catch { nope('serveur injoignable'); return; }
@@ -4895,7 +4965,7 @@ async function signedIn(token, me) {
 }
 function signedOut(expired) {
   if (!acct) return;
-  const tok = acct.token; acct = null; FR = null; saveAcct();
+  const tok = acct.token; acct = null; FR = null; LK = null; saveAcct();
   try { localStorage.removeItem(FR_KEY); } catch {}
   if (pushSub) pushApi('/meta', { endpoint: pushSub.endpoint, meta: buildMeta(), tz: zone(), logout: true }).catch(() => {});
   if (!expired) fetch(PUSH_URL + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).catch(() => {});
@@ -6184,7 +6254,7 @@ function hideSplash() {
 }
 
 function init() {
-  readInvite(); authReturn();
+  readInvite(); authReturn(); linkReturn();
   applyTheme(); applyCalm();
   const login = S.lastLogin !== today();
   dailyLogin(useFreezes());

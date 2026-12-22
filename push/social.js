@@ -6,6 +6,7 @@
      d:<id>:<id>  un duo (ids triés) : ses quêtes à deux et le nombre de quêtes réussies */
 import { verifyGoogle } from './google.js';
 
+const KINDS = ['gcal', 'notion'];                          // connexions (links.js)
 const te = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const rand = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -31,7 +32,7 @@ const sugOut = x => ({ id: x.id, title: x.title, cat: x.cat || '', days: x.days 
 const cleanBio = v => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 50).join('').trim() : '';   // bio du profil, 50 caractères
 const cleanTitle = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
 // Réseau de l'appareil (adresse IPv4, ou préfixe /64 en IPv6), haché : sert seulement à comparer deux requêtes.
-async function netOf(req) {
+export async function netOf(req) {
   const ip = req.headers.get('CF-Connecting-IP') || '';
   return sha(ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
 }
@@ -107,7 +108,7 @@ export function view(u) {
 }
 
 export class Social {
-  constructor(st, env, pushTo) { this.st = st; this.env = env; this.pushTo = pushTo; }
+  constructor(st, env, pushTo, links) { this.st = st; this.env = env; this.pushTo = pushTo; this.links = links; }
   ids() { return String(this.env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean); }
   async user(id) { return id ? await this.st.get('u:' + id) : null; }
   async save(u) { await this.st.put('u:' + u.id, u); }
@@ -278,9 +279,10 @@ export class Social {
       if (typeof b.data === 'string') {
         if (b.data.length > MAX_BACKUP) return J({ error: 'sauvegarde trop lourde' }, 413);
         if (!b.force && (b.base || 0) !== (u.rev || 0)) conflict = true;
-        else { u.rev = (u.rev || 0) + 1; u.at = Date.now(); await this.st.put('b:' + u.id, { rev: u.rev, at: u.at, data: b.data }); }
+        else { u.rev = (u.rev || 0) + 1; u.at = Date.now(); await this.st.put('b:' + u.id, { rev: u.rev, at: u.at, data: b.data }); await this.links.mark(u.id); }
       }
       await this.save(u);
+      if (typeof b.data === 'string' && !conflict) this.links.kick(u.id);   // agenda et notion : en arrière-plan
       await this.overtake(u, before);
       for (const id of u.duo || []) {                          // une quête à deux vient peut-être d'être atteinte
         const P = await this.st.get(pairKey(u.id, id));
@@ -292,6 +294,17 @@ export class Social {
     if (path === '/backup') {
       const bk = await this.st.get('b:' + u.id);
       return J(bk || { rev: 0, data: null });
+    }
+    // ---- Connexions : Google Agenda et Notion (links.js)
+    if (path === '/link') return J(await this.links.status(u));
+    if (path === '/link/start') {
+      const to = await this.links.start(u, b.k, url.origin, await netOf(req));
+      return to ? J({ url: to }) : J({ error: 'connexion non configurée' }, 503);
+    }
+    if (path === '/link/off') {
+      if (!KINDS.includes(b.k)) return J({ error: 'connexion inconnue' }, 400);
+      await this.links.off(u.id, b.k);
+      return J(await this.links.status(u));
     }
     // ---- Amis
     if (path === '/friends') {
@@ -464,6 +477,7 @@ export class Social {
         await this.dropDuo(u, t);
         await this.save(t);
       }
+      await this.links.drop(u.id);
       await this.dropSessions(u);
       if (u.handle) await this.st.delete('h:' + u.handle);
       await this.st.delete('g:' + u.g); await this.st.delete('b:' + u.id); await this.st.delete('u:' + u.id);
@@ -497,7 +511,7 @@ export class Social {
   }
   // Ménage : relais de connexion et nombres déjà utilisés, au-delà d'une heure.
   async sweep() {
-    for (const pre of ['n:', 'un:']) {
+    for (const pre of ['n:', 'un:', 'ls:']) {
       const all = await this.st.list({ prefix: pre, limit: 500 });
       for (const [k, v] of all) if (!v || Date.now() - (v.at || 0) > 3600e3) await this.st.delete(k);
     }

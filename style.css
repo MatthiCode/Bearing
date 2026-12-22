@@ -2607,3 +2607,7 @@ dialog.rank-full::backdrop { background: #000; }
   .xr *, .xr { animation: none !important; }
   .xr.in .xr-h, .xr-rows li.on, .xr-sum.on, .xr.ready .xr-gauge, .xr.ready .xr-total, .xr.ready .xr-foot { opacity: 1; }
 }
+
+/* Connexions (paramètres) et lien vers google agenda (fiche d'une tâche) */
+.set-note a, .lk-again { padding: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: .15em; }
+.when-cal { align-self: flex-start; margin-top: .4rem; }

@@ -2,12 +2,14 @@
 # Il faut deux secrets dans le dépôt (Settings → Secrets and variables → Actions) :
 #   CLOUDFLARE_API_TOKEN  : jeton créé avec le modèle « Edit Cloudflare Workers »
 #   CLOUDFLARE_ACCOUNT_ID : l'identifiant du compte Cloudflare
+# Facultatifs, pour les connexions Google Agenda et Notion (voir README) :
+#   GOOGLE_CLIENT_SECRET, NOTION_CLIENT_ID, NOTION_CLIENT_SECRET
 name: Deploy push server
 
 on:
   push:
     branches: [claude/minimalist-productivity-app-0oe4d3]
-    paths: ['push/**', 'reminders.js', '.github/workflows/push.yml']
+    paths: ['push/**', 'reminders.js', 'cal.js', '.github/workflows/push.yml']
   workflow_dispatch:
 
 permissions:
@@ -44,8 +46,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          NOTION_CLIENT_ID: ${{ secrets.NOTION_CLIENT_ID }}
+          NOTION_CLIENT_SECRET: ${{ secrets.NOTION_CLIENT_SECRET }}
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          # Secrets des connexions : seuls ceux qui existent sont envoyés au serveur.
+          node -e 'const o={};for(const k of ["GOOGLE_CLIENT_SECRET","NOTION_CLIENT_ID","NOTION_CLIENT_SECRET"])if(process.env[k])o[k]=process.env[k];process.stdout.write(JSON.stringify(o))' > "$RUNNER_TEMP/secrets.json"
+          if [ "$(cat "$RUNNER_TEMP/secrets.json")" != "{}" ]; then npx --yes wrangler@4 secret bulk "$RUNNER_TEMP/secrets.json"; fi
+          rm -f "$RUNNER_TEMP/secrets.json"
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "PUSH_URL=$URL" | tee -a "$GITHUB_STEP_SUMMARY"
           sleep 5

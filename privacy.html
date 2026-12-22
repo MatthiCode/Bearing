@@ -35,12 +35,12 @@
 <main>
   <a class="back" href="./">← retour à bearing</a>
   <h1>confidentialité</h1>
-  <p class="date">mise à jour le 20 décembre 2026</p>
+  <p class="date">mise à jour le 22 décembre 2026</p>
 
   <div class="card"><p><b>en bref :</b> sans compte, tout reste sur ton appareil. Bearing n'a ni publicité, ni mesure d'audience, ni traceur, ni cookie. Rien n'est vendu ni partagé à des fins commerciales.</p></div>
 
   <h2>sans compte</h2>
-  <p>Tes tâches, ta progression, ton profil (pseudo, bio, cap, photo, bannière) et tes réglages sont enregistrés uniquement dans le stockage local de ton navigateur (<code>localStorage</code>). Ils ne quittent l'appareil que dans les deux cas décrits plus bas : les rappels et le compte, tous deux facultatifs. La police et les icônes sont fournies par l'app elle-même : aucune ressource n'est chargée depuis un autre site.</p>
+  <p>Tes tâches, ta progression, ton profil (pseudo, bio, cap, photo, bannière) et tes réglages sont enregistrés uniquement dans le stockage local de ton navigateur (<code>localStorage</code>). Ils ne quittent l'appareil que dans les cas décrits plus bas, tous facultatifs : les rappels, le compte et les connexions. La police et les icônes sont fournies par l'app elle-même : aucune ressource n'est chargée depuis un autre site.</p>
 
   <h2>si tu actives les rappels</h2>
   <p>Pour que les notifications arrivent à l'heure, même app fermée, ton navigateur crée un abonnement push (une adresse chez le service de notifications de ton appareil : Apple, Google, Mozilla ou Microsoft). L'app l'envoie à notre serveur avec un petit résumé, mis à jour quand il change :</p>
@@ -64,6 +64,10 @@
   </ul>
   <p><b>Suggestions d'amis</b> : l'onglet amis propose les amis de tes amis, avec le nombre d'amis en commun (jamais leurs noms). De la même façon, ton profil public peut être proposé aux amis de tes amis. Pour ne plus apparaître, coupe paramètres → compte → apparaître dans les suggestions.</p>
   <p><b>Le contenu de tes tâches n'est jamais montré aux autres.</b></p>
+
+  <h2>si tu connectes Google Agenda ou Notion (facultatif)</h2>
+  <p>Le serveur recopie alors tes tâches (titre, date, heure, répétition, lien, et selon le service étapes ou catégorie) dans un agenda ou un tableau « Bearing » créé chez toi. Côté Google, l'autorisation demandée ne donne accès qu'aux agendas créés par Bearing : tes autres agendas restent invisibles pour l'app. Côté Notion, l'app n'a accès qu'aux pages que tu choisis ; elle y crée son tableau et ne lit pas leur contenu.</p>
+  <p>Le serveur garde l'autorisation (un jeton) et la liste des tâches déjà envoyées. Déconnecter le service (paramètres → connexions) ou supprimer ton compte efface et révoque ce jeton ; l'agenda et le tableau restent à toi, à supprimer chez Google ou Notion si tu le souhaites. Le lien « ajouter à google agenda » d'une tâche, lui, transmet cette seule tâche à Google quand tu le touches.</p>
 
   <h2>où vont les données</h2>
   <ul>

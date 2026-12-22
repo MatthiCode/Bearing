@@ -1,5 +1,6 @@
 {
   "name": "bearing-push",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": { "test": "node --test" }
 }

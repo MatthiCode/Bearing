@@ -4,7 +4,8 @@
    locale, si un rappel est dû (même moteur que l'app : reminders.js) et l'envoie. Rien d'autre n'est gardé. */
 import '../reminders.js';
 import { makeVapid, sendPush } from './webpush.js';
-import { Social } from './social.js';
+import { Social, netOf } from './social.js';
+import { Links } from './links.js';
 
 const R = globalThis.BearingReminders;
 const SUBJECT = 'https://matthicode.github.io/bearing/';
@@ -67,7 +68,7 @@ const LIMITS = {
   test: [5, 3600e3],         // notification de test, par appareil
 };
 export class Hub {
-  constructor(state, env = {}) { this.st = state.storage; this.rl = new Map(); this.social = new Social(this.st, env, (uid, p) => this.pushTo(uid, p)); }
+  constructor(state, env = {}) { this.st = state.storage; this.rl = new Map(); this.env = env; this.links = new Links(this.st, env); this.social = new Social(this.st, env, (uid, p) => this.pushTo(uid, p), this.links); }
   hit(kind, who) {
     const [max, ms] = LIMITS[kind], k = kind + '|' + who, now = Date.now();
     if (this.rl.size > 20000) for (const [key, v] of this.rl) if (now - v[0] > 3600e3) this.rl.delete(key);
@@ -110,6 +111,12 @@ export class Hub {
     const slow = () => json({ error: 'trop de requêtes, réessaie dans un moment' }, 429);
     if (this.hit('all', ip)) return slow();
     if (path === '/key') return json({ key: (await this.vapid()).pub });
+    if (path === '/link/cb') {                                            // retour de Google ou de Notion (connexions)
+      if (this.hit('auth', ip)) return slow();
+      const to = new URL(this.env.APP_URL);
+      to.searchParams.set('lien', await this.links.callback(url, await netOf(req)));
+      return new Response(null, { status: 302, headers: { Location: to.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+    }
     if (!['/sub', '/meta', '/unsub', '/test'].includes(path)) {           // comptes et amis
       const kind = path === '/auth' ? 'auth' : path === '/auth/poll' ? null : path.startsWith('/p/') || path === '/search' || (path === '/handle' && req.method === 'GET') ? 'look' : req.method === 'POST' ? 'write' : null;
       if (kind && this.hit(kind, ip)) return slow();
@@ -193,6 +200,7 @@ export class Hub {
         if (d.msg) await this.send(id, rec, { title: d.msg.title, body: d.msg.body, tag: 'bearing-' + d.key });
       } catch (e) { console.log('tick', id, e && e.message); }
     }
+    try { await this.links.tick(); } catch (e) { console.log('links', e && e.message); }   // après les rappels, qui passent d'abord
   }
 }
 

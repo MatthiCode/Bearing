@@ -33,6 +33,18 @@ Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo,
 
 Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de débit, sessions qui expirent, garde-fous contre le spam.
 
+## Google Agenda et Notion (facultatif)
+
+- **Sans compte** : fiche d'une tâche → quand → « ajouter à google agenda » ouvre Google Agenda avec la tâche déjà remplie (répétition comprise). C'est une copie : elle ne suit pas les changements.
+- **Avec un compte** : paramètres → connexions. Les tâches partent toutes seules à chaque sauvegarde, dans un agenda « Bearing » à part et / ou un tableau « Bearing » dans Notion. Ajout, modification, tâche unique cochée et suppression suivent. **Sens unique** : ce qui est changé là-bas ne revient pas dans Bearing.
+- Une tâche qui se répète est un évènement répété dans l'agenda (ses jours cochés n'y sont pas marqués) et une seule ligne dans Notion, à sa prochaine date à faire. Les tâches uniques passées depuis plus de 7 jours ne sont pas envoyées.
+- Code : `cal.js` (tâche → évènement ou ligne), `push/links.js` (connexions et envoi par petits lots, le reste toutes les 5 minutes). Tests : `cd push && npm test`.
+
+**Mise en service** (une fois). Chaque connexion n'apparaît dans l'app que si ses secrets existent dans GitHub (Settings → Secrets and variables → Actions) ; relancer ensuite le workflow « Deploy push server ». Adresse de retour à déclarer des deux côtés : `https://bearing-push.bearing.workers.dev/link/cb`.
+
+- *Google* : dans le projet Google Cloud de la connexion, activer « Google Calendar API », ajouter l'autorisation `calendar.app.created` à l'écran de consentement, l'adresse de retour à l'identifiant client existant, puis mettre son code secret dans `GOOGLE_CLIENT_SECRET`. Écran de consentement publié (« en production ») : en mode test, Google coupe la connexion au bout de 7 jours.
+- *Notion* : créer une intégration publique (OAuth) avec l'adresse de retour et les droits lire, modifier et insérer du contenu, puis mettre `NOTION_CLIENT_ID` et `NOTION_CLIENT_SECRET`.
+
 ## Sécurité
 
 - **Content Security Policy** dans `index.html` : scripts de l'app seulement (le petit script en ligne du `<head>` est autorisé par son empreinte SHA-256, **à recalculer s'il change**), connexions vers l'app et le serveur push/comptes, images `data:` / `blob:` pour les photos. Styles en ligne permis (l'app pose couleurs et positions dans des attributs `style`).
@@ -46,8 +58,9 @@ Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de d�
 | `privacy.html` | page de confidentialité |
 | `reminders.js` | moteur des rappels (page, service worker, serveur) |
 | `steps.js`, `tips.js`, `sfx.js`, `icons.js` | catégories devinées, fiches et quiz, sons Web Audio, icônes |
+| `cal.js` | une tâche en évènement d'agenda ou en ligne Notion (page et serveur) |
 | `sw.js` | hors-ligne et rappels en arrière-plan (augmenter `VERSION` à chaque mise en ligne) |
-| `push/` | serveur Cloudflare : notifications, comptes, amis |
+| `push/` | serveur Cloudflare : notifications, comptes, amis, connexions |
 
 ## Mettre en ligne
 
