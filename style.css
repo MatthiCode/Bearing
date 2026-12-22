@@ -26,6 +26,12 @@
 :root[data-theme="rose"]     { --accent: #e8a6b6; --on-accent: #3a1520; --bg: #0d0709; --surface: #1a1215; --surface-2: #241a1e; --line: #33262b; --sheet: #140d10; }
 :root[data-theme="sable"]    { --accent: #e9c98f; --on-accent: #33260c; --bg: #0b0906; --surface: #17140f; --surface-2: #211d16; --line: #302a20; --sheet: #12100b; }
 :root[data-theme="lagon"]    { --accent: #8fd6e0; --on-accent: #0a2a30; --bg: #040a0c; --surface: #0e1719; --surface-2: #152124; --line: #213034; --sheet: #0a1214; }
+/* Lumière de l'accueil selon l'heure (paintSky) : une teinte mêlée à la couleur de l'app. Elle part du fond, tout en haut,
+   pour se fondre dans la barre d'état du téléphone. */
+:root { --tint: var(--accent); --sky-k: 7%; --sky: color-mix(in srgb, color-mix(in srgb, var(--tint) 72%, var(--accent)) var(--sky-k), var(--bg)); --sky-light: linear-gradient(var(--bg), var(--sky) 9rem, var(--bg)); }
+:root[data-sky="aube"] { --tint: #ff9a4d; --sky-k: 19%; }
+:root[data-sky="soir"] { --tint: #d9629a; --sky-k: 17%; }
+:root[data-sky="nuit"] { --tint: #2f55d8; --sky-k: 24%; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Police : Collab Sans (Yugal, d'après Inter de Rasmus Andersson), SIL Open Font License 1.1 — voir fonts/OFL.txt.
    Fichiers d'origine, non modifiés ; seules les graisses utilisées par l'app sont reprises. */
@@ -38,7 +44,7 @@
 
 html { background: var(--bg); font-size: clamp(17.5px, 12.5px + 1.2vw, 21.5px); -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--bg); color: var(--text);
+  margin: 0; background: var(--bg) var(--sky-light) no-repeat 0 0 / 100% 34rem; color: var(--text);
   font: 400 1rem/1.4 "Collab Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
   -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
 }
@@ -66,6 +72,14 @@ small { color: var(--muted); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; }
 .me { width: 2.9rem; height: 2.9rem; border-radius: 50%; flex: none; background: var(--surface-2) center / cover; display: grid; place-items: center; font-size: 1.1rem; color: var(--soft); box-shadow: 0 0 0 1px var(--line); transition: transform .2s var(--ease); }
 .me:active { transform: scale(.94); }
+/* Anneau du jour, autour de la photo de l'accueil */
+#me { position: relative; }
+.me-ring { position: absolute; inset: -.32rem; width: auto; height: auto; transform: rotate(-90deg); stroke-width: 1.7; pointer-events: none; transition: opacity .3s; }
+.me-ring .trk { stroke: var(--line); }
+.me-ring .run { stroke: var(--accent); stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .7s var(--ease), opacity .2s; }
+.me-ring.zero .run { opacity: 0; }
+.me-ring.none { opacity: 0; }
+.me-ring.full { filter: drop-shadow(0 0 .3rem color-mix(in srgb, var(--accent) 65%, transparent)); }
 /* Série et pièces, en haut à droite de l'écran principal : juste l'icône et le nombre, sans pastille autour */
 .top-stats { display: flex; align-items: center; gap: 1.1rem; }
 .hstat { display: inline-flex; align-items: center; gap: .35rem; height: 2.5rem; padding: 0 .1rem;
@@ -2611,3 +2625,53 @@ dialog.rank-full::backdrop { background: #000; }
 /* Connexions (paramètres) et lien vers google agenda (fiche d'une tâche) */
 .set-note a, .lk-again { padding: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: .15em; }
 .when-cal { align-self: flex-start; margin-top: .4rem; }
+
+/* ---- Positions de la mascotte (MZ_POSE dans app.js) ---- */
+.mz-scarf { fill: color-mix(in srgb, var(--accent) 55%, #d8453e); }
+.mz-row.in .mz-p-sleep .mz-body, .mz-row.in .mz-p-sleep .mz-tufts, .mz-row.in .mz-p-flip .mz-body { animation: none; }
+.mz-p-flip .mz-body { transform: none; }
+.mz-row.in .mz-p-jump .mz-float { animation: mz-hop 1.5s ease-in-out .9s infinite; }
+@keyframes mz-hop { 0%, 100% { transform: translateY(1.1rem); } 45% { transform: translateY(-.35rem); } }
+.mz-row.in .mz-p-cold .mz-float { animation: mz-shiver .16s linear 1s infinite; }
+@keyframes mz-shiver { 0%, 100% { transform: translateX(-1.5px); } 50% { transform: translateX(1.5px); } }
+.mz-row.in .mz-p-flip .mz-float { transform-box: fill-box; transform-origin: 50% 100%; animation: mz-sway 2.6s ease-in-out .9s infinite; }
+@keyframes mz-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.mz-deco { opacity: .55; }
+.mz-row.in .mz-deco { animation: mz-deco 1.3s ease-in-out .9s infinite; }
+@keyframes mz-deco { 0%, 100% { opacity: .15; } 50% { opacity: .7; } }
+.mz-row.in .mz-zzz path { animation: mz-zzz 2.7s ease-in-out infinite both; }
+.mz-row.in .mz-zzz path:nth-child(2) { animation-delay: .45s; }
+.mz-row.in .mz-zzz path:nth-child(3) { animation-delay: .9s; }
+@keyframes mz-zzz { 0% { opacity: 0; transform: translate(-6px, 10px); } 35%, 65% { opacity: .8; transform: none; } 100% { opacity: 0; transform: translate(6px, -8px); } }
+
+/* ---- Jour sans tâche : idées de la mascotte ---- */
+.ideas { padding: .6rem 0 0; }
+.id-mz { max-width: none; margin-top: 0; }
+.id-mz .mz-say p { color: var(--text); overflow-wrap: anywhere; }
+.id-list { display: flex; flex-direction: column; gap: .55rem; margin-top: 1rem; }
+.id-add { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .85rem 1rem; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: 1rem; line-height: 1.3; animation: enter .4s var(--ease) calc(var(--i) * .07s + .1s) both; transition: scale .15s var(--ease); }
+.id-add:active { scale: .97; }
+.id-add .id-ico { width: 1.1rem; height: 1.1rem; color: var(--muted); }
+.id-add span { flex: 1; }
+.empty .id-add b { color: var(--accent); font-size: 1.35rem; font-weight: 400; line-height: 1; }
+.id-more { display: block; margin: .5rem auto 0; padding: .6rem 1rem; color: var(--muted); font-size: .9rem; }
+/* ---- Tenue d'une tâche ---- */
+.t-run { display: inline-flex; align-items: center; gap: .2rem; }
+.t-run svg { width: .8rem; height: .8rem; }
+.t-run.on { color: var(--accent); }
+.when-run { display: flex; align-items: center; gap: .3rem; }
+.when-run svg { width: .85rem; height: .85rem; }
+/* ---- Retour après une absence ---- */
+.bk-n { color: var(--muted); font-size: .95rem; }
+.bk-n b { color: var(--text); font-weight: 600; }
+.bk .bk-mz { margin: .6rem 0 .4rem; }
+.pop-body.bk .mz-say p { color: var(--text); }
+/* Le fond de l'accueil est en dégradé : une tâche n'a pas de fond. Ce qu'il y a dessous (poubelle, « en cours ») est découpé
+   au bord de la carte pendant le glissé (--dx, posé dans bindList). */
+.task .card { background: transparent; }
+.task .trash { clip-path: inset(0 0 0 calc(5rem - var(--dx, 0px))); }
+.task .go { clip-path: inset(0 calc(7rem - var(--dx, 0px)) 0 0); }
+.task.open .trash:not(:has(~ .card.dragging)) { clip-path: none; }
+.task:not(.open, .leaving):not(:has(.card.dragging)) .trash { visibility: hidden; }
+.week-btn { border-color: rgba(255, 255, 255, .16); }
+.task.going .trash { visibility: hidden; }

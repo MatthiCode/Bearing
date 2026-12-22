@@ -653,6 +653,21 @@ function renderStats() {
   ['#homeStreak', '#statStreak'].forEach(id => { const o = $(id + ' svg.pi'); if (o && !o.classList.contains('ff')) o.outerHTML = flameSvg('pi flame'); });
 }
 
+// Anneau autour de la photo de l'accueil : la part des tâches d'aujourd'hui déjà faites (toujours aujourd'hui, même si on regarde un autre jour).
+function renderRing() {
+  const td = today(), l = dayTasks(td), n = l.filter(t => t.done[td]).length, me = $('#me');
+  let r = me.querySelector('.me-ring');
+  if (!r) { me.insertAdjacentHTML('beforeend', '<svg class="me-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="trk" cx="20" cy="20" r="18.6"/><circle class="run" cx="20" cy="20" r="18.6" pathLength="100"/></svg>'); r = me.querySelector('.me-ring'); }
+  r.classList.toggle('none', !l.length); r.classList.toggle('zero', !n); r.classList.toggle('full', l.length > 0 && n === l.length);
+  r.querySelector('.run').style.strokeDashoffset = l.length ? (100 - 100 * n / l.length).toFixed(2) : 100;
+  me.setAttribute('aria-label', `Ton profil${l.length ? `, ${n} sur ${l.length} ${plural(l.length, 'tâche faite', 'tâches faites')} aujourd’hui` : ''}`);
+}
+// Lumière de l'accueil selon l'heure : aube, jour, soir, nuit (couleurs dans style.css, mêlées à celle de l'app).
+function paintSky() {
+  const h = new Date().getHours(), sky = h < 5 || h >= 21 ? 'nuit' : h < 10 ? 'aube' : h < 17 ? 'jour' : 'soir';
+  if (document.documentElement.dataset.sky !== sky) document.documentElement.dataset.sky = sky;
+}
+
 function renderHarvest() {
   const pend = S.rewards.filter(r => !r.claimed), sum = pend.reduce((a, r) => a + r.amount, 0);
   const st = pend.filter(r => r.tid === 'streak').reduce((a, r) => a + r.amount, 0), m = boostX();
@@ -713,6 +728,30 @@ function qtyRing(q, k) {
 // Tâche repoussée (flèche du soir) : « repoussée », « repoussée 3 fois », avec le jour prévu au départ pour les lecteurs d'écran.
 const postTxt = t => `repoussée${t.post.n > 1 ? ` ${t.post.n} fois` : ''}`;
 const postTag = t => `<span class="t-post" title="prévue au départ le ${fmtDay(t.post.from)}" aria-label="${postTxt(t)}, prévue au départ le ${fmtDay(t.post.from)}">${ico('ArrowRight')}${postTxt(t)}</span>`;
+/* ---- Tenue d'une tâche qui se répète : combien de fois de suite elle a été faite. Pour information seulement (ni xp, ni
+   pièces). Seuls les jours où elle était prévue comptent ; aujourd'hui pas encore fait ne casse rien, un jour gelé non plus. */
+const runUnit = (t, n) => t.freq === 'weekly' && t.days.length < 7 ? 'fois de suite' : t.freq === 'monthly' ? 'mois' : plural(n, 'jour', 'jours');
+function taskRun(t, ds = today()) {
+  if (t.freq === 'once') return 0;
+  let n = t.done[ds] ? 1 : 0;
+  for (let d = addDays(ds, -1); d >= t.date; d = addDays(d, -1)) {
+    if (t.done[d]) n++;
+    else if (occursOn(t, d) && !S.frozen[d]) break;
+  }
+  return n;
+}
+function bestTaskRun(t) {
+  let best = 0, run = 0;
+  if (t.freq !== 'once') for (let d = t.date, td = today(); d <= td; d = addDays(d, 1)) {
+    if (t.done[d]) best = Math.max(best, ++run);
+    else if (d < td && occursOn(t, d) && !S.frozen[d]) run = 0;
+  }
+  return best;
+}
+function runTag(t, ds) {
+  const n = ds <= today() ? taskRun(t, ds) : 0;
+  return n < 2 ? '' : `<span class="t-run ${t.done[ds] ? 'on' : ''}" aria-label="tenue ${n} ${runUnit(t, n)}">${ico('Flame')}${n} ${runUnit(t, n)}</span>`;
+}
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
@@ -723,6 +762,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
   if (t.cat) meta.push(catTag(t));
   if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
+  const run = runTag(t, ds); if (run) meta.push(run);
   if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   const q = qtyOf(t), k = countOf(t, ds);
   if (q) meta.unshift(`<span class="q-amt">${esc(qtyLabel(q, k))}</span>`);
@@ -894,13 +934,46 @@ function moveTask(id, dir) {
   const row = $(`.task[data-id="${CSS.escape(id)}"] .main-row`); if (row) row.focus();
 }
 
+/* ---- Jour sans tâche : la mascotte propose 3 idées, ajoutées d'un toucher ----
+   Selon le moment de la journée, une par catégorie, jamais une tâche qu'on a déjà ; « d'autres idées » en tire trois nouvelles. */
+const IDEAS = {
+  matin: ['faire mon lit', 'boire un grand verre d’eau', 'm’étirer 5 minutes', 'noter mes 3 priorités', 'aérer la chambre', 'prendre un vrai petit-déjeuner', 'répondre à un mail en attente', 'marcher 10 minutes'],
+  jour: ['marcher 15 minutes', 'ranger mon bureau', 'boire un grand verre d’eau', 'prendre des nouvelles d’un ami', 'réviser 20 minutes', 'lire 10 pages', 'lancer une lessive', 'payer une facture en attente', 'trier mes mails'],
+  soir: ['préparer mes affaires pour demain', 'lire 10 pages', 'm’étirer 5 minutes', 'faire la vaisselle', 'écrire 3 choses positives', 'appeler un proche', 'poser le téléphone 30 minutes', 'me coucher avant 23 h'],
+};
+let ideaTurn = 0;
+function ideasFor(ds) {
+  const h = new Date().getHours(), slot = ds !== today() ? 'jour' : h >= 18 || h < 5 ? 'soir' : h < 11 ? 'matin' : 'jour';
+  const norm = self.BearingSteps ? BearingSteps.norm : s => s.toLowerCase(), have = new Set(S.tasks.filter(t => t.freq !== 'once' || t.date >= today()).map(t => norm(t.title)));
+  const l = IDEAS[slot].filter(x => !have.has(norm(x))), k = (+ds.slice(8) + ideaTurn) * 3;
+  return { slot, list: l.length <= 3 ? l : [0, 1, 2].map(i => l[(k + i) % l.length]) };
+}
+function renderIdeas(ds) {
+  const { slot, list } = ideasFor(ds), late = ds === today() && isLate(), goal = S.profile.goal;
+  const say = late ? 'rien de prévu ce soir. tu peux te reposer, ou finir en douceur.' : goal ? `une petite action vers « ${goal} » ?` : ds === today() ? 'rien de prévu. on commence par quoi ?' : 'rien de prévu ce jour-là. une idée ?';
+  const key = [ds, slot, late, goal, list].join('|'), old = $('#list > .ideas');
+  if (old && old.dataset.key === key) return;                 // déjà affiché : la mascotte ne réapparaît pas à chaque rendu
+  const adds = list.map((x, i) => { const c = CAT[self.BearingSteps ? BearingSteps.category(x) : '']; return `<button class="id-add" data-idea="${esc(x)}" style="--i:${i}" aria-label="Ajouter : ${esc(x)}">${ico(c ? c.ico : 'Sparkles', 'id-ico')}<span>${esc(x)}</span><b aria-hidden="true">+</b></button>`; }).join('');
+  if (old && old.dataset.say === say) { old.dataset.key = key; old.querySelector('.id-list').innerHTML = adds; return; }   // seules les idées changent
+  $('#list').innerHTML = `<li class="empty ideas" data-key="${esc(key)}" data-say="${esc(say)}">
+    <div class="mz-row in id-mz">${mascotHTML('happy', '', late ? 'sleep' : 'wave')}<div class="mz-say on"><p>${esc(say)}</p></div></div>
+    <div class="id-list">${adds}</div>
+    <button class="id-more" data-more>d’autres idées</button></li>`;
+}
+function addIdea(title) {
+  const keep = draft;                                         // les options en cours de réglage ne concernent pas l'idée
+  draft = newDraft(); addTask(title);
+  if (keep.dateSet || keep.freq !== 'once' || keep.time) { draft = keep; renderOpts(); }
+  haptic('light');
+}
 function renderList(dir = 0) {
   const ds = view, isToday = ds === today();
   const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const items = dayTasks(ds), wk = S.settings.week;
-  renderDate(); followView();
+  renderDate(); followView(); renderRing();
   $('#list').hidden = wk; $('#week').hidden = !wk;
   if (wk) { renderWeek(dir); justId = null; return; }
+  if (!items.length && ds >= today() && S.tuto === 1) { renderIdeas(ds); justId = null; return; }
   $('#list').innerHTML = items.length ? items.map(t => taskHTML(t, ds, isToday, nowHM)).join('') : `
     <li class="empty">${S.profile.goal
       ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
@@ -997,15 +1070,32 @@ const MZ_EYE_R = 'M92.3431 66.6258C79.2877 69.3319 41.5446 78.583 41.5446 89C41.
 const MZ_EYE_L = 'M15.9219 107.5C18.4219 101.833 20.3219 87.6 7.92191 76C4.08858 85.1667 0.321912 104.3 15.9219 107.5Z';
 const MZ_SHINE_R = 'M59.5446 93.6857C59.5446 99.5873 53.2662 105 48.0284 105C42.7906 105 38.5446 100.216 38.5446 94.3143C38.5446 88.4127 44.8229 83 50.0607 83C55.2985 83 59.5446 87.7842 59.5446 93.6857Z';
 const MZ_SHINE_L = 'M10.4664 94.5921C11.4504 98.7851 9.91929 103.202 7.88898 103.678C5.85867 104.155 3.41509 101.142 2.43107 96.949C1.44706 92.7561 2.9782 88.3393 5.00851 87.8628C7.03881 87.3863 9.4824 90.3991 10.4664 94.5921Z';
-function mascotSvg(mood = 'happy') {
+/* Positions : le corps est déplacé ou tourné, avec un détail dessiné autour et des yeux qui vont avec.
+   wave « coucou » · sleep couchée, endormie · jump en l'air, ravie · flip la tête en bas · cold emmitouflée dans son écharpe. */
+const MZ_LINE = 'fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"';
+const MZ_POSE = {
+  wave: { t: 'rotate(7 88 230)', deco: `<g class="mz-deco" ${MZ_LINE}><path d="M-12 34Q-24 18-18 0"/><path d="M-30 46Q-48 22-38-4"/></g>` },
+  sleep: { t: 'translate(0 78) rotate(78 88 118)', eyes: 'zz', shadow: [88, 236, 104, 7], deco: `<g class="mz-zzz" ${MZ_LINE}><path d="M84 66h20l-20 24h20"/><path d="M116 28h15l-15 18h15"/><path d="M140 0h11l-11 13h11"/></g>` },
+  jump: { t: 'translate(0 -22) rotate(-9 88 118) scale(1 1.03)', eyes: 'joy', shadow: [88, 238, 26, 4], deco: `<g class="mz-deco" ${MZ_LINE}><path d="M20 214v16"/><path d="M156 206v18"/><path d="M-10 168v12"/></g>` },
+  flip: { t: 'rotate(180 88 118)', eyes: 'wow', deco: `<g class="mz-deco" ${MZ_LINE}><path d="M-6 196Q-20 186-20 170"/><path d="M182 196Q196 186 196 170"/></g>` },
+  cold: { t: '', eyes: 'wow', over: '<g class="mz-scarf"><path d="M42 126Q86 152 128 120L133 139Q88 172 40 146Z"/><path d="M108 142L128 134L139 184L117 190Z"/><path d="M117 176l19-6M112 158l20-7" stroke="rgba(0,0,0,.28)" stroke-width="5" stroke-linecap="round"/></g>' },
+};
+const MZ_SHUT = {
+  zz: ['M46 86Q70 104 95 77', 'M4 92Q10 100 16 91'],        // paupières baissées
+  joy: ['M46 98Q64 66 95 76', 'M6 98Q10 83 17 90'],          // yeux qui rient
+};
+function mascotSvg(mood = 'happy', pose = '') {
   const k = `mz${++mzN}`;   // dégradé et grain par dessin : un autre écran fermé garde les siens
+  const P = MZ_POSE[pose] || {}, shut = MZ_SHUT[P.eyes], sh = P.shadow || [88, 236, 46, 6];
+  if (P.eyes === 'wow') mood = 'wow';
+  const lid = d => `<path d="${d}" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`;
   // Humeurs : « wink » ferme le grand œil (un trait), « wow » ouvre grand les yeux.
   const eyeR = mood === 'wink'
     ? `<path class="mz-wink" d="M45 100Q58 76 94 70" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`
     : `<g class="mz-eye"><path d="${MZ_EYE_R}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_R}" fill="#FBFBFB"/></g>`;
-  return `<svg class="mz-svg mz-${mood}" viewBox="-28 -6 212 252" aria-hidden="true">
+  return `<svg class="mz-svg mz-${mood}${pose ? ' mz-p-' + pose : ''}" viewBox="-28 -6 212 252" aria-hidden="true">
     <defs>
-      <linearGradient id="${k}e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#82F9F5"/><stop offset=".45" stop-color="#D2F5DD"/><stop offset="1" stop-color="#82F9F5"/></linearGradient>
+      <linearGradient id="${k}e" ${shut ? 'gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="106"' : 'x1="0" y1="0" x2="0" y2="1"'}><stop offset="0" stop-color="#82F9F5"/><stop offset=".45" stop-color="#D2F5DD"/><stop offset="1" stop-color="#82F9F5"/></linearGradient>
       <filter id="${k}n" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
         <feTurbulence type="fractalNoise" baseFrequency="2" numOctaves="3" seed="9206" stitchTiles="stitch" result="noise"/>
         <feColorMatrix in="noise" type="luminanceToAlpha" result="a"/>
@@ -1015,20 +1105,20 @@ function mascotSvg(mood = 'happy') {
         <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>
       </filter>
     </defs>
-    <ellipse cx="88" cy="236" rx="46" ry="6" fill="#000" opacity=".4"/>
-    <g class="mz-body">
+    <ellipse cx="${sh[0]}" cy="${sh[1]}" rx="${sh[2]}" ry="${sh[3]}" fill="#000" opacity=".4"/>${P.deco || ''}
+    <g class="mz-float"><g${P.t ? ` transform="${P.t}"` : ''}><g class="mz-body">
       <path d="${MZ_BODY}" fill="#FBFBFB" fill-rule="evenodd"/>
       <g class="mz-tufts">${MZ_TUFTS.map(d => `<path d="${d}" fill="#FBFBFB"/>`).join('')}</g>
-      <g class="mz-eyes">
+      <g class="mz-eyes">${shut ? shut.map(lid).join('') : `
         ${eyeR}
-        <g class="mz-eye"><path d="${MZ_EYE_L}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_L}" fill="#FBFBFB"/></g>
-      </g>
-    </g></svg>`;
+        <g class="mz-eye"><path d="${MZ_EYE_L}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_L}" fill="#FBFBFB"/></g>`}
+      </g>${P.over || ''}
+    </g></g></g></svg>`;
 }
 // Le nuage d'apparition : des bulles blanches qui gonflent puis s'effacent.
 const PUFF = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return `<i style="--x:${(Math.cos(a) * 2.6).toFixed(2)}rem;--y:${(Math.sin(a) * 2.2).toFixed(2)}rem;--s:${(2 + (i % 3) * .7).toFixed(1)}rem;--t:${(i % 4) * .03}s"></i>`; }).join('');
-function mascotHTML(mood, cls = '') {
-  return `<div class="mz ${cls}"><span class="mz-puff">${PUFF}<i class="mz-c" style="--x:0rem;--y:0rem;--s:4.4rem;--t:0s"></i></span>${mascotSvg(mood)}</div>`;
+function mascotHTML(mood, cls = '', pose = '') {
+  return `<div class="mz ${cls}"><span class="mz-puff">${PUFF}<i class="mz-c" style="--x:0rem;--y:0rem;--s:4.4rem;--t:0s"></i></span>${mascotSvg(mood, pose)}</div>`;
 }
 // Bulle : le texte s'écrit lettre par lettre (petit tic toutes les quelques lettres). Renvoie une fonction pour l'arrêter.
 function mascotSay(el, text, delay = 0) {
@@ -1049,7 +1139,7 @@ function mascotSay(el, text, delay = 0) {
 }
 
 // La mascotte et sa bulle, côte à côte. mzShow : le nuage gonfle, la mascotte en sort d'un bond, puis elle parle.
-const mzRow = (mood, cls = '') => `<div class="mz-row ${cls}">${mascotHTML(mood)}<div class="mz-say" role="status"><p></p></div></div>`;
+const mzRow = (mood, cls = '', pose = '') => `<div class="mz-row ${cls}">${mascotHTML(mood, '', pose)}<div class="mz-say" role="status"><p></p></div></div>`;
 function mzShow(row, text, delay = 0) {
   if (!row) return;
   const go = () => { row.classList.add('in'); sfx('pop'); haptic([10]); mascotSay(row.querySelector('.mz-say'), text, calm.matches ? 0 : 420); };
@@ -1547,6 +1637,11 @@ function endSort(ok) {
 
 function bindList() {
   const list = $('#list');
+  list.addEventListener('click', e => {
+    const b = e.target.closest('[data-idea]');
+    if (b) addIdea(b.dataset.idea);
+    else if (e.target.closest('[data-more]')) { ideaTurn++; haptic('tick'); renderList(); }
+  });
 
   list.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1585,6 +1680,7 @@ function bindList() {
       const raw = g.base + dx, gw = goWidth(g.li);
       g.dx = raw > 0 && g.base === 0 ? (raw <= gw ? raw : gw + (raw - gw) * .35) : clamp(raw, -g.li.offsetWidth, 0);
       g.card.style.transform = `translateX(${g.dx}px)`;
+      g.li.style.setProperty('--dx', Math.abs(g.dx) + 'px');             // la poubelle et « en cours » se découvrent au bord de la carte
       g.li.classList.toggle('going', g.dx > 0);
       const go = g.dx >= gw;
       if (go !== g.go) { g.go = go; g.li.classList.toggle('go-on', go); haptic(go ? 'medium' : 'tick'); }
@@ -2541,10 +2637,12 @@ function whenHtml(t) {
   const note = t.freq === 'once' && t.date < td ? `prévue le ${fmtDay(t.date)}, déjà passée`
     : lbl ? (t.freq === 'once' ? `prévue ${lbl}` : `prochaine fois : ${lbl}`) : '';
   const post = t.post ? `<p class="when-next when-post">${ico('ArrowRight')}${postTxt(t)} · prévue au départ le ${fmtDay(t.post.from)}</p>` : '';
+  const rec = bestTaskRun(t), cur = taskRun(t);
+  const run = rec > 1 ? `<p class="when-next when-run">${ico('Flame')}${cur ? `tenue ${cur} ${runUnit(t, cur)}` : 'à reprendre'} · record : ${rec} ${runUnit(t, rec)}</p>` : '';
   // Lien direct vers Google Agenda, tâche déjà remplie : sans compte. Inutile si l'agenda est connecté.
   const g = self.BearingCal && !(LK && LK.gcal && LK.gcal.on) && (t.freq !== 'once' || t.date >= td) ? BearingCal.googleLink(t, zone() || 'Europe/Paris', td) : '';
   const cal = g ? `<a class="link-open when-cal" href="${esc(g)}" target="_blank" rel="noopener noreferrer">${ico('Calendar')}ajouter à google agenda</a>` : '';
-  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${post}${cal}`;
+  return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${run}${post}${cal}`;
 }
 function linkRow(t) {
   return `<input type="url" id="tLink" value="${esc(t.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -3228,7 +3326,7 @@ function showDay() {
     <div class="dy-top">
       <h2 class="dy-title"><span class="dy-zaps l">${zap(-35, .35)}${zap(-70, .45)}${zap(-105, .4)}</span><span class="dy-t">journée<br>terminée !</span><span class="dy-zaps r">${zap(35, .4)}${zap(70, .5)}${zap(105, .45)}</span></h2>
       <div class="dy-cards">${cards.map(([ic, l, v], i) => `<div class="dy-card" style="--i:${i}"><b>${l}</b><span>${ico(ic)}<em data-n="${v}">0</em></span></div>`).join('')}</div>
-      ${mzRow('wink', 'dy-mz')}
+      ${mzRow('happy', 'dy-mz', 'jump')}
     </div>
     <button class="pill solid wide dy-ok" id="dayOk">continuer</button>${confettiHTML(44)}`;
   dyT.forEach(clearTimeout); dyT = [];
@@ -3426,7 +3524,7 @@ function showThaw(n) {
       </div>
       <div class="tw-count"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
       <p class="tw-hint" id="twHint">touche pour dégeler</p>
-      ${mzRow('happy', 'tw-mz')}
+      ${mzRow('happy', 'tw-mz', 'cold')}
     </div>
     <button class="pill solid wide tw-ok" id="thawOk">continuer</button>${confettiHTML(36)}`;
   tw = { taps: 0, need: 3, done: false, msg: n > 1 ? `ouf ! ${n} gels ont protégé ta flamme.` : 'ouf ! ton gel a protégé ta flamme.' };
@@ -4365,6 +4463,13 @@ function bindCoach() {
 
 // À chaque ouverture : dans le navigateur → ajout à l'écran d'accueil ; depuis l'icône → rappels.
 function askOnOpen() {
+  if (backDays) {                                        // retour après une absence : d'abord ce que le compte a reçu d'un autre appareil (3 s au plus)
+    Promise.race([cloudIn, new Promise(r => setTimeout(r, 3000))]).then(() => {
+      if (document.querySelector('dialog[open]')) { document.querySelector('dialog[open]').addEventListener('close', () => setTimeout(askOnOpen, 700), { once: true }); return; }
+      if (!maybeBack()) askOnOpen();
+    });
+    return;
+  }
   if (newsWant) return;                                  // l'annonce d'une nouveauté passe d'abord
   if (recapDue()) return openRecap();                   // dimanche midi : le récap passe avant les invitations
   if (!installed()) askInstall(); else askNotif();
@@ -4467,6 +4572,7 @@ function newsGift(wait = 900) {
   const tryShow = () => {
     const d = document.querySelector('dialog[open]');
     if (d) return d.addEventListener('close', () => setTimeout(tryShow, 700), { once: true });
+    if (backDays) return void setTimeout(tryShow, 700);     // l'accueil de retour passe d'abord
     openNews(ok);
   };
   whenReady(() => setTimeout(tryShow, calm.matches ? 0 : wait));
@@ -4503,9 +4609,48 @@ function bindNews() {
 
 // Pièces du jour : à la première ouverture de chaque journée (ou au passage de minuit, app ouverte).
 // after : un autre message passe d'abord (gel utilisé) → celui des pièces attend son tour.
+/* ---- Retour après une absence (2 jours ou plus sans ouvrir l'app) : la mascotte accueille, dans une position différente
+   selon la durée. Jamais en même temps que l'écran de dégel, et pas si on était simplement sur un autre appareil. */
+let backDays = 0, backNext = null, cloudIn = Promise.resolve();
+const BACK = [
+  { max: 3, pose: 'wave', t: 'te revoilà !', m: ['ça fait plaisir. on reprend en douceur ?', 'je t’ai gardé ta place. une petite tâche pour repartir ?'] },
+  { max: 7, pose: 'sleep', t: 'hein ? déjà là ?', m: ['je faisais une sieste en t’attendant. on s’y remet ?', 'je dormais en t’attendant… une petite tâche pour nous réveiller ?'] },
+  { max: 20, pose: 'flip', t: 'je m’ennuyais !', m: ['à force d’attendre, j’ai appris un nouveau tour. à toi maintenant ?', 'sans toi, tout est à l’envers. on remet ça d’aplomb ?'] },
+  { max: 1e9, pose: 'jump', t: 'enfin toi !', m: ['quel plaisir ! on repart de zéro, sans pression : une seule tâche.', 'c’est un nouveau départ. choisis une chose, la plus petite possible.'] },
+];
+function maybeBack() {
+  if (!backDays) return false;
+  const seen = Object.keys(S.log).filter(d => S.log[d] > 0 && d < today()).sort().pop();
+  const n = Math.min(backDays, seen ? R.dayDiff(seen, today()) - 1 : backDays);
+  backDays = 0;
+  if (n < 2 || S.loginRun > 1 || S.tuto !== 1) { if (backNext) { const f = backNext; backNext = null; f(); } return false; }
+  const b = BACK.find(x => n <= x.max), td = today(), todo = dayTasks(td).filter(t => !t.done[td]).length, rec = bestStreak();
+  $('#backBody').innerHTML = `
+    <div class="bk-n"><b>${n}</b> jours sans toi</div>
+    <h3>${b.t}</h3>
+    ${mzRow('happy', 'bk-mz', b.pose)}
+    <p>${todo ? `${todo} ${plural(todo, 'tâche t’attend', 'tâches t’attendent')} aujourd’hui.` : 'rien de prévu aujourd’hui : la voie est libre.'}${rec > 2 ? ` ton record de ${rec} jours, lui, est toujours là.` : ''}</p>
+    <button class="primary" id="backGo">c’est reparti</button>`;
+  const d = $('#dlgBack');
+  d.showModal(); haptic('success');
+  mzShow(d.querySelector('.mz-row'), b.m[+td.slice(8) % b.m.length], 200);
+  return true;
+}
+function bindBack() {
+  const d = $('#dlgBack');
+  wireDialog(d);
+  d.addEventListener('click', e => { if (e.target.closest('#backGo')) d.close(); });
+  d.addEventListener('close', () => {
+    const f = backNext; backNext = null;
+    if (f) setTimeout(f, 300);
+    if (!newsWant) setTimeout(() => { if (!document.querySelector('dialog[open]')) askOnOpen(); }, f ? 4600 : 900);
+  });
+}
 function dailyLogin(after = false) {
   const td = today();
   if (S.lastLogin === td) return;
+  backDays = S.lastLogin && !after ? Math.max(0, R.dayDiff(S.lastLogin, td) - 1) : 0;
+  if (backDays < 2) backDays = 0;
   S.loginRun = S.lastLogin === addDays(td, -1) ? S.loginRun + 1 : 1;
   S.lastLogin = td;
   const gain = dayCoins(S.loginRun);
@@ -4513,6 +4658,7 @@ function dailyLogin(after = false) {
   if (S.tuto !== 1) return;                          // pendant le tuto : pièces créditées sans message
   const show = () => { toast(`connexion du jour · +${gain} pièces${S.loginRun > 1 ? ` · ${S.loginRun} jours d'affilée` : ''}`, 'boutique', openShop, 4200); sfx('harvest'); };
   if (after && thawWant) thawNext = show;              // après l'écran de dégel
+  else if (backDays) backNext = show;                  // après l'accueil de retour
   else whenReady(() => setTimeout(show, after ? 4200 : 500));
 }
 
@@ -4928,7 +5074,7 @@ function authReturn() {
 }
 function elsewhere() {
   const d = $('#dlgAcct');
-  $('#acctBody').innerHTML = `${mzRow('happy', 'ac-mz')}<button class="primary" id="acOk">ok</button>`;
+  $('#acctBody').innerHTML = `${mzRow('happy', 'ac-mz', 'wave')}<button class="primary" id="acOk">ok</button>`;
   d.oncancel = null;
   d.onclick = e => { if (e.target.closest('#acOk')) d.close(); };
   d.showModal(); mzShow(d.querySelector('.mz-row'), 'c’est bon ! retourne dans bearing.', 200);
@@ -6274,6 +6420,7 @@ function scheduleRecap() {
 
 let lateShown = isLate(), recapWas = recapReady();
 function checkNewDay() {
+  paintSky();
   if (recapReady() !== recapWas) { recapWas = recapReady(); renderRecapBtn(); }
   maybeRecap(); maybeQuestPop();
   if (isLate() !== lateShown) { lateShown = isLate(); if (view === today()) renderList(); }   // 21 h : les flèches apparaissent
@@ -6283,6 +6430,7 @@ function checkNewDay() {
   curDay = td;
   dailyLogin(useFreezes());
   render(); writeMeta(buildMeta()); scheduleReminders();
+  if (backDays) setTimeout(askOnOpen, 600);            // app restée ouverte en arrière-plan pendant des jours
 }
 
 /* ---- Écran de chargement : la tête de la mascotte, immobile, le temps que l'app se prépare ; puis l'app apparaît en
@@ -6300,7 +6448,7 @@ function hideSplash() {
 
 function init() {
   readInvite(); authReturn(); linkReturn();
-  applyTheme(); applyCalm();
+  applyTheme(); applyCalm(); paintSky();
   const login = S.lastLogin !== today();
   dailyLogin(useFreezes());
   newsGift(login ? 1800 : 900);                       // juste après le message des pièces du jour
@@ -6311,7 +6459,7 @@ function init() {
   ['#dlgProfile', '#dlgRankUp', '#dlgAsk', '#dlgStreak', '#dlgChest', '#dlgRecap'].forEach(s => wireDialog($(s)));
   $('#achvBody').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (b && !claimDist(b.dataset.dist)) openDist(b.dataset.dist); });
   $('#distBody').addEventListener('click', e => { if (e.target.closest('#distBack')) closeDist(); });
-  bindStreakUp(); bindChest(); bindNews(); bindQuiz(); bindDay(); bindXp(); bindThaw(); bindRecap(); renderRecapBtn(); scheduleRecap();
+  bindStreakUp(); bindChest(); bindNews(); bindQuiz(); bindDay(); bindXp(); bindThaw(); bindBack(); bindRecap(); renderRecapBtn(); scheduleRecap();
   goalsReady();
   $('#dlgTask').addEventListener('close', () => { editing = null; render(); if (taskHist) { taskHist = false; taskPop = true; history.back(); } });
   $('#askBody').addEventListener('click', async e => {
@@ -6371,7 +6519,7 @@ function init() {
     if (openAmis && S.tuto === 1 && !v) setTab('friends');
     if (v && S.tuto === 1 && !authing) { if (acct && acct.handle) setTimeout(inviteAfterLogin, 600); else if (!acct) { setTab('friends'); openFriend(v.h, v.c); } }
   });
-  cloudStart(); authPoll(); frDot();
+  cloudIn = cloudStart(); authPoll(); frDot();
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tab === 'friends' && S.tuto === 1) { if (document.querySelector('dialog[open]')) return; setTab('friends'); } });
   hideSplash();
 }
