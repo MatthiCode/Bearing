@@ -38,6 +38,7 @@
     <header class="top">
       <button class="me" id="me" aria-label="Ton profil"><span id="meInitial"></span></button>
       <div class="top-stats">
+        <button class="hstat find-btn" id="findBtn" aria-label="Rechercher une tâche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></svg></button>
         <button class="hstat" id="homeStreak" aria-label="Série"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 002.5 2.5z"/></svg><b id="homeStreakN">0</b></button>
         <button class="hstat" id="homeCoins" aria-label="Pièces"><span data-ico="Coin"></span><b id="homeCoinsN">0</b></button>
       </div>
@@ -64,6 +65,7 @@
       <div class="opts" id="addOpts"></div>
     </section>
 
+    <button class="focus-bar" id="focusBar" hidden></button>
     <div id="harvest"></div>
     <ul class="list" id="list"></ul>
     <!-- Vue semaine : les 7 jours de la semaine regardée (bouton à côté de la date) -->
@@ -137,6 +139,9 @@
 <dialog id="dlgQuiz" class="streak-full quiz-full" aria-label="Quiz"><div class="qz" id="quizBody"></div></dialog>
 <section class="page tip-page" id="ranksPage" aria-label="Rangs"><div class="page-inner sub-inner" id="ranksBody"></div></section>
 <section class="page" id="shopPage" aria-label="Boutique"><div class="page-inner sub-inner shop" id="shopBody"></div></section>
+
+<!-- Garde-robe de la mascotte, au-dessus de la boutique -->
+<section class="page tip-page" id="wardPage" aria-label="Garde-robe"><div class="page-inner sub-inner" id="wardBody"></div></section>
 
 <!-- Amis : classement de la semaine, séries à deux, demandes ; profil d'un ami par-dessus -->
 <section class="page" id="friendsPage" aria-label="Amis"><div class="page-inner sub-inner shop fr" id="friendsBody"></div></section>
@@ -231,6 +236,13 @@
   </div>
 </dialog>
 
+<!-- Recherche dans toutes les tâches -->
+<dialog id="dlgFind" class="task-full" aria-label="Rechercher"><div class="page-inner sub-inner task-page">
+  <form class="fd-bar" id="findForm" role="search"><button type="button" class="fd-back" id="findBack" aria-label="Fermer la recherche"><span data-ico="ChevronLeft"></span></button>
+    <input class="inp" id="findQ" type="search" placeholder="rechercher une tâche" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher une tâche" autofocus></form>
+  <div id="findList" aria-live="polite"></div>
+</div></dialog>
+
 <!-- Édition d'une tâche -->
 <dialog id="dlgTask" class="task-full" aria-label="Modifier la tâche"><div class="page-inner sub-inner task-page" id="taskBody"></div></dialog>
 
@@ -254,6 +266,9 @@
 <dialog id="dlgXp" class="streak-full" aria-label="Récolte de l’xp"><div class="xr" id="xpBody"></div></dialog>
 <dialog id="dlgThaw" class="streak-full" aria-label="Dégel"><div class="tw" id="thawBody"></div></dialog>
 <dialog id="dlgRecap" class="chest-full recap-full" aria-label="Récap de la semaine"><div class="rc" id="recapBody" tabindex="-1" autofocus></div></dialog>
+
+<!-- Minuteur de concentration -->
+<dialog id="dlgFocus" class="streak-full" aria-label="Minuteur"><div class="fc" id="focusBody"></div></dialog>
 
 <!-- Tuto de première ouverture -->
 <dialog id="dlgTuto" class="tuto" aria-label="Découvrir bearing"><div class="tuto-body" id="tutoBody"></div></dialog>

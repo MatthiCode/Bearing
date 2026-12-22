@@ -236,12 +236,67 @@ const fmtDay = ds => parse(ds).toLocaleDateString('fr-FR', { day: 'numeric', mon
 const fmtFull = ds => parse(ds).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const plural = (n, a, b) => n > 1 ? b : a;
 
+/* ---- Garde-robe de la mascotte ----
+   Trois emplacements (S.outfit) : chapeau, cou, décor. Ce qui est acheté est dans S.closet. Chaque pièce est dessinée dans le
+   repère du corps (chapeau, cou : elle bouge avec lui) ou derrière la mascotte (décor). box : cadrage de sa vignette. */
+const WEAR_SLOTS = [['hat', 'chapeaux'], ['neck', 'autour du cou'], ['bg', 'décors']];
+const scarfArt = (c, over = '') => `<g class="mz-scarf"${c ? ` style="--sc:${c}"` : ''}><path d="M66 152Q74 172 72 190L87 187Q88 166 78 148Z"/><path class="mz-sc-l" d="M72.6 178L87 175"/><path d="M52 152Q50 176 45 196L62 199Q68 176 70 154Z"/><path class="mz-sc-l" d="M47.6 186L64.4 189"/><path d="M42 133Q72 145 104 128Q111 132 110 142Q80 164 43 157Q33 147 42 133Z"/><path class="mz-sc-l" d="M78 153Q96 149 107 139"/>${over}<rect x="51" y="141" width="20" height="21" rx="8"/><path class="mz-sc-l" d="M57 147Q61 152 59 157"/></g>`;
+const wearStar = (x, y, r, c = '#fff', o = 1) => `<path d="M${x} ${y - r}l${r * .28} ${r * .72} ${r * .72} ${r * .28}-${r * .72} ${r * .28}-${r * .28} ${r * .72}-${r * .28}-${r * .72}-${r * .72}-${r * .28} ${r * .72}-${r * .28}z" fill="${c}" opacity="${o}"/>`;
+const wearBg = (k, id, stops, body) => `<defs><linearGradient id="${k}${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient><clipPath id="${k}${id}c"><circle cx="78" cy="122" r="112"/></clipPath></defs>
+  <g clip-path="url(#${k}${id}c)"><rect x="-40" y="5" width="236" height="236" fill="url(#${k}${id})"/>${body}</g>`;
+const HAT_BOX = '-32 -44 200 116', NECK_BOX = '24 118 100 88', BG_BOX = '-36 8 228 228';
+const WEAR = [
+  { id: 'fleur', slot: 'hat', name: 'fleur', price: 60, box: '70 -6 84 84', art: () => `<g transform="translate(112 36)">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-15" rx="11" ry="14" fill="#ff8fb8" stroke="#d9608f" stroke-width="2" transform="rotate(${a})"/>`).join('')}<circle r="9" fill="#ffd24a" stroke="#d99a1c" stroke-width="2"/></g>` },
+  { id: 'bonnet', slot: 'hat', name: 'bonnet', price: 90, box: HAT_BOX, art: () => `<g stroke="#235a9e" stroke-width="2" stroke-linejoin="round"><path d="M25 50Q20 -6 72 -12Q124 -12 127 34Q78 24 25 50Z" fill="#3f86dd"/><path d="M48 34Q48 2 66 -10M75 27Q78 2 74 -11M102 27Q102 2 84 -11" fill="none" stroke-width="3" opacity=".6"/><path d="M17 58Q12 46 23 40Q76 14 125 23Q136 27 132 40Q80 32 28 63Q20 65 17 58Z" fill="#eef4fc" stroke="#a9bfd9"/><circle cx="71" cy="-20" r="14" fill="#eef4fc" stroke="#a9bfd9"/></g>` },
+  { id: 'casquette', slot: 'hat', name: 'casquette', price: 110, box: HAT_BOX, art: () => `<g stroke="#9c2b22" stroke-width="2" stroke-linejoin="round"><path d="M27 48Q26 -4 78 -8Q124 -6 126 36Q80 28 27 48Z" fill="#e8584c"/><path d="M78 -8Q58 6 60 37M80 -8Q104 6 102 31" fill="none" stroke-width="2.5" opacity=".55"/><path d="M30 38Q56 30 82 31Q80 40 60 45Q24 50 -18 62Q-26 62 -22 54Q-6 40 30 38Z" fill="#c83f34"/><circle cx="79" cy="-9" r="5" fill="#c83f34"/></g>` },
+  { id: 'paille', slot: 'hat', name: 'chapeau de paille', price: 150, box: HAT_BOX, art: () => `<g transform="rotate(-9 76 34)" stroke="#b98a35" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="84" ry="16" fill="#f0cd7a"/><ellipse cx="76" cy="33" rx="64" ry="10" fill="#d9ae55" stroke="none"/><path d="M36 33Q38 -20 76 -22Q114 -20 116 33Q76 46 36 33Z" fill="#f6da92"/><path d="M36.5 20Q76 33 115.5 20L116 33Q76 46 36 33Z" fill="#e2574c" stroke="#a93a31"/><path d="M46 6Q76 14 106 6M52 -8Q76 -2 100 -8" fill="none" opacity=".55"/></g>` },
+  { id: 'sorcier', slot: 'hat', name: 'chapeau de sorcier', price: 220, box: '-40 -76 230 150', art: () => `<g transform="rotate(-8 76 34)" stroke="#33206f" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="80" ry="15" fill="#5b3db3"/><path d="M34 34Q58 -10 74 -58Q92 -66 112 -44Q98 -46 98 -34Q104 6 118 34Q76 48 34 34Z" fill="#7150d1"/><path d="M41 21Q76 34 113 21L118 34Q76 48 34 34Z" fill="#ffc94d" stroke="#b98218"/></g>${wearStar(70, -4, 11, '#ffe08a')}${wearStar(88, -30, 6, '#ffe08a')}` },
+  { id: 'couronne', slot: 'hat', name: 'couronne', price: 350, box: HAT_BOX, art: () => `<g transform="rotate(-7 76 24)" stroke="#b5790f" stroke-width="2.5" stroke-linejoin="round"><path d="M36 36L28 -14L53 8L76 -24L99 8L124 -14L116 36Q76 48 36 36Z" fill="#ffcb3d"/><path d="M37 26Q76 38 115 26L116 36Q76 48 36 36Z" fill="#f0a91d"/><circle cx="28" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="-26" r="7" fill="#ffe39a"/><circle cx="124" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="15" r="7" fill="#ff5f7a" stroke="#b02a45"/><circle cx="51" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/><circle cx="101" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/></g>` },
+  { id: 'rouge', slot: 'neck', name: 'écharpe rouge', price: 60, box: NECK_BOX, art: () => scarfArt('#e0483f') },
+  { id: 'noeud', slot: 'neck', name: 'nœud papillon', price: 90, box: NECK_BOX, art: () => '<g transform="translate(66 146) rotate(-5)" stroke="#173a7a" stroke-width="2" stroke-linejoin="round"><path d="M-4 0Q-22 -18 -34 -15Q-39 0 -34 15Q-22 18 -4 0Z" fill="#3a78e0"/><path d="M4 0Q22 -18 34 -15Q39 0 34 15Q22 18 4 0Z" fill="#3a78e0"/><rect x="-8" y="-9" width="16" height="18" rx="6" fill="#6aa0f5"/></g>' },
+  { id: 'rayee', slot: 'neck', name: 'écharpe rayée', price: 110, box: NECK_BOX, art: () => scarfArt('#2f9e6e', '<g stroke="#f4f1ea" stroke-width="6" fill="none"><path d="M83 139L87 154M97 134L103 149"/><path d="M50 172L67 175M74 166L86 163"/></g>') },
+  { id: 'medaille', slot: 'neck', name: 'médaille d’or', price: 180, box: NECK_BOX, art: () => `<path d="M38 134Q62 146 70 168L78 166Q86 146 108 128L102 126Q82 142 73 158Q62 142 42 131Z" fill="#4f7df0" stroke="#24459c" stroke-width="2" stroke-linejoin="round"/><circle cx="74" cy="180" r="17" fill="#ffcb3d" stroke="#b5790f" stroke-width="2.5"/><circle cx="74" cy="180" r="11.5" fill="none" stroke="#e09a18" stroke-width="2"/>${wearStar(74, 180, 9, '#fff6d6')}` },
+  { id: 'etoiles', slot: 'bg', name: 'nuit étoilée', price: 150, box: BG_BOX, art: k => wearBg(k, 'be', ['#0d1440', '#27357f', '#5a4fa8'], `<circle cx="146" cy="62" r="17" fill="#ffe9b0"/><circle cx="154" cy="56" r="15" fill="#1a2560"/>${wearStar(2, 74, 8)}${wearStar(-12, 128, 5, '#fff', .8)}${wearStar(166, 122, 7)}${wearStar(150, 166, 4, '#fff', .8)}${wearStar(40, 28, 5, '#fff', .8)}${wearStar(8, 172, 4, '#fff', .7)}`) },
+  { id: 'montagne', slot: 'bg', name: 'montagne', price: 180, box: BG_BOX, art: k => wearBg(k, 'bm', ['#6fb7ea', '#cfeaf7'], '<path d="M-40 190L14 92L58 160L118 70L196 190V240H-40Z" fill="#5f7fa6"/><path d="M14 92L-3 123L10 116L19 126L32 120ZM118 70L95 105L110 98L121 110L134 100L141 106Z" fill="#fff"/><path d="M-40 206Q40 174 100 196T196 190V240H-40Z" fill="#3f8a5c"/>') },
+  { id: 'plage', slot: 'bg', name: 'plage', price: 180, box: BG_BOX, art: k => wearBg(k, 'bp', ['#ff8f6b', '#ffc27a', '#ffe3a6'], '<circle cx="138" cy="128" r="24" fill="#fff3c9"/><rect x="-40" y="146" width="236" height="52" fill="#2f9fc4"/><path d="M-20 160h36M120 158h44M136 172h34M-24 178h26" stroke="#bdeaf5" stroke-width="4" stroke-linecap="round"/><path d="M-40 202Q40 184 110 196T196 192V240H-40Z" fill="#f0cf8e"/>') },
+  { id: 'neige', slot: 'bg', name: 'forêt enneigée', price: 200, box: BG_BOX, art: k => wearBg(k, 'bn', ['#24405f', '#6d93b5'], `<path d="M-4 108L-28 160H-14L-34 200H26L6 160H20ZM152 96L126 152H140L120 198H184L164 152H178Z" fill="#1f5a4c"/><path d="M-4 108L-15 132L-4 127L7 132ZM152 96L140 121L152 116L164 121Z" fill="#fff"/><path d="M-40 204Q40 182 100 198T196 192V240H-40Z" fill="#eef6fb"/>${[[24, 40], [60, 22], [118, 46], [148, 70], [-10, 84], [176, 118], [108, 20], [12, 66], [-22, 128]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${3 + i % 3}" fill="#fff" opacity=".85"/>`).join('')}`) },
+];
+const wearOf = id => WEAR.find(w => w.id === id);
+const ownsWear = id => S.premium || S.closet.includes(id);
+const wearIco = w => `<svg class="wd-art" viewBox="${w.box}" aria-hidden="true">${w.art('wi')}</svg>`;
+// Au moins une pièce portée n'est plus à soi (code promo désactivé) : elle retourne en boutique.
+function dropUnowned() { for (const [k] of WEAR_SLOTS) if (S.outfit[k] && !ownsWear(S.outfit[k])) S.outfit[k] = ''; }
+function openWard() { renderWard(); openSub('wardPage'); haptic('light'); }
+function renderWard() {
+  $('#wardBody').innerHTML = `<nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b>${S.coins.toLocaleString('fr-FR')}</b></span></nav>
+    <h1 class="sub-t">garde-robe</h1>
+    <div class="wd-hero" id="wdHero">${mascotSvg('happy')}</div>
+    ${WEAR_SLOTS.map(([slot, name]) => `<h2 class="sh-sec">${name}</h2><div class="wd-grid">${WEAR.filter(w => w.slot === slot).map(w => {
+      const own = ownsWear(w.id), on = S.outfit[slot] === w.id;
+      return `<button class="sh-card wd-item ${on ? 'on' : ''}" data-wear="${w.id}"${own ? ` aria-pressed="${on}"` : ''}>
+        ${wearIco(w)}<b>${w.name}</b>${on ? `<span class="wd-st on">${ico('Check')}porté</span>` : own ? '<span class="wd-st">mettre</span>'
+          : `<span class="sh-price ${S.coins < w.price ? 'short' : ''}">${ico('Coin')}${w.price}</span>`}</button>`; }).join('')}</div>`).join('')}`;
+}
+function setWear(w, on) {
+  S.outfit[w.slot] = on ? w.id : '';
+  save(); renderWard(); if (tab === 'shop') renderShop();
+  haptic(on ? 'light' : 'tick'); sfx(on ? 'pop' : 'uncheck');
+  const h = $('#wdHero'); if (h && on) h.classList.add('pop');
+}
+function tapWear(id) {
+  const w = wearOf(id); if (!w) return;
+  if (ownsWear(id)) return setWear(w, S.outfit[w.slot] !== id);
+  // Avant d'acheter, la fenêtre montre la mascotte avec la pièce sur elle.
+  confirmBuy(w.name, w.price, `<div class="wd-try">${mascotSvg('happy', '', { ...S.outfit, [w.slot]: id })}</div>`, () => { S.closet.push(id); S.outfit[w.slot] = id; setTimeout(() => { const h = $('#wdHero'); if (h) h.classList.add('pop'); }); });
+}
+
 /* ============================== État & stockage ============================== */
 const fresh = () => ({
   v: 1,
   profile: { name: '', goal: '', avatar: '', banner: '', bannerColor: '' },
   tasks: [], rewards: [], xp: 0, log: {}, since: today(),
   coins: 0, lastLogin: '', loginRun: 0, premium: false, promoFz: 0, freezes: 0, frozen: {}, owned: [], shop: [], bought: [],
+  closet: [], outfit: { hat: '', neck: '', bg: '' },   // garde-robe de la mascotte : pièces achetées, pièces portées
   achv: {}, stats: { done: 0, subs: 0, early: 0, night: 0, noon: 0, sugg: 0, sportEarly: 0, cats: {}, pop: '', tried: 0, am: 0, chestsOpen: 0 },
   read: {},                                         // fiches de conseils lues : id → date
   rubChest: {},                                     // coffres du parcours des rubriques déjà ouverts : id de rubrique → 1
@@ -259,7 +314,7 @@ const fresh = () => ({
   tuto: 0,                                          // tuto : 0 jamais vu, 2 guidage en cours, 1 terminé
   news: ANNOUNCE.id, newsPop: ANNOUNCE.id,          // annonce : coffre offert et fenêtre vue dernière annonce reçue (son coffre offert) ; une nouvelle installation est à jour
   coach: { i: 0, t0: 0 },                           // guidage : étape en cours, début (pour retrouver la tâche du tuto)
-  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '', calm: false, week: false },
+  settings: { notif: false, time: '09:00', level: 'regular', haptics: true, sound: true, theme: '', calm: false, week: false, doneOpen: false },
 });
 
 // Lien d'une tâche : http(s) seulement ; « exemple.fr/page » devient « https://exemple.fr/page ».
@@ -281,6 +336,9 @@ const QTY_MAX = 99;
 // Bio du profil : 50 caractères au plus, sur une ligne, sans caractères invisibles.
 const BIO_MAX = 50;
 const cleanBio = v => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()].slice(0, BIO_MAX).join('').trim() : '';
+// Note d'une tâche : texte libre, sur plusieurs lignes.
+const NOTE_MAX = 2000;
+const cleanNote = v => { const n = str(v, NOTE_MAX).replace(/\r\n?/g, '\n'); return n.trim() ? n : ''; };
 function cleanQty(q) {
   if (!q || typeof q !== 'object') return null;
   const n = Math.floor(Number(q.n));
@@ -298,6 +356,7 @@ function cleanTask(t) {
     subs: [], done: {}, subDone: {}, created: Number(t.created) || Date.now(),
     cat: CAT[t.cat] ? t.cat : '',
     link: cleanLink(t.link) || '',
+    note: cleanNote(t.note),
     skip: {},                                      // jours sautés d'une tâche récurrente (repoussée au lendemain)
     prog: {},                                      // jours où elle a été passée « en cours » (glisser à droite)
     qty: cleanQty(t.qty), count: {},               // quantité : n fois une dose (ex. 10 × 100 ml), et où on en est chaque jour
@@ -374,11 +433,13 @@ function sanitize(o) {
   const bo = o.boost || {};
   s.boost = Number(bo.until) > Date.now() ? { x: clamp(Math.round(Number(bo.x)) || 2, 2, 3), until: Math.min(Number(bo.until), Date.now() + 864e5) } : { x: 1, until: 0 };                    // sauvegarde d'avant les paliers : marqués au démarrage (voir init)
   s.owned = Array.isArray(o.owned) ? THEMES.filter(t => t.id && o.owned.includes(t.id)).map(t => t.id) : [];
+  s.closet = Array.isArray(o.closet) ? WEAR.filter(w => o.closet.includes(w.id)).map(w => w.id) : [];
+  WEAR_SLOTS.forEach(([k]) => { const w = o.outfit && wearOf(o.outfit[k]); if (w && w.slot === k && (s.premium || s.closet.includes(w.id))) s.outfit[k] = w.id; });
   s.shop = (Array.isArray(o.shop) ? o.shop : []).filter(x => x && typeof x.title === 'string' && x.title.trim())
     .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
   s.bought = (Array.isArray(o.bought) ? o.bought : []).filter(x => x && isDate(x.date)).slice(0, 50).map(x => ({ title: str(x.title, 40), price: Math.max(0, Math.round(Number(x.price) || 0)), date: x.date }));
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '', calm: st.calm === true, week: st.week === true };
+  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '', calm: st.calm === true, week: st.week === true, doneOpen: st.doneOpen === true };
   if (s.settings.theme && !s.owned.includes(s.settings.theme)) s.owned.push(s.settings.theme);   // couleur choisie avant la boutique : offerte
   return s;
 }
@@ -767,6 +828,7 @@ function taskHTML(t, ds, isToday, nowHM) {
   const q = qtyOf(t), k = countOf(t, ds);
   if (q) meta.unshift(`<span class="q-amt">${esc(qtyLabel(q, k))}</span>`);
   if (t.link) meta.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
+  if (t.note) meta.push(`<span class="t-hasnote">${ico('Pen')}note</span>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
     `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
@@ -974,7 +1036,10 @@ function renderList(dir = 0) {
   $('#list').hidden = wk; $('#week').hidden = !wk;
   if (wk) { renderWeek(dir); justId = null; return; }
   if (!items.length && ds >= today() && S.tuto === 1) { renderIdeas(ds); justId = null; return; }
-  $('#list').innerHTML = items.length ? items.map(t => taskHTML(t, ds, isToday, nowHM)).join('') : `
+  // Les tâches faites sont repliées sous « 3 faites » (sauf pendant le tuto, qui montre la tâche cochée).
+  const row = t => taskHTML(t, ds, isToday, nowHM), done = S.tuto === 2 ? [] : items.filter(t => t.done[ds]), open = S.settings.doneOpen;
+  const fold = done.length ? `<li class="fold"><button data-fold aria-expanded="${open}">${ico('Check')}<span>${done.length} ${plural(done.length, 'faite', 'faites')}</span>${ico('ChevronDown', 'fold-ch')}</button></li>` : '';
+  $('#list').innerHTML = items.length ? items.filter(t => !done.includes(t)).map(row).join('') + fold + (open ? done.map(row).join('') : '') : `
     <li class="empty">${S.profile.goal
       ? `<b>quelle est la prochaine action vers « ${esc(S.profile.goal)} » ?</b>`
       : '<b>rien de prévu.</b>'}<br>écris-la ci-dessus.</li>`;
@@ -1010,7 +1075,7 @@ function heatInfo(el) {
   $('#heatInfo').textContent = `${fmtFull(el.dataset.d)} · ${n ? `${n} ${plural(n, 'action', 'actions')}` : S.frozen[el.dataset.d] ? 'série gelée' : 'rien'}`;
 }
 
-function render() { renderProfile(); renderStats(); renderBoost(); renderChest(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (tab === 'shop') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (tab === 'settings') renderSettings(); }
+function render() { renderProfile(); renderStats(); renderBoost(); renderChest(); renderHarvest(); renderList(); renderHeat(); renderAchv(); renderCoins(); if (tab === 'shop') renderShop(); if (sub === 'streakPage') renderStreakPage(); if (sub === 'wardPage') renderWard(); if ($('#dlgFind').open) renderFind(); renderFocusBar(); if (tab === 'settings') renderSettings(); }
 
 /* ============================== Toast & effets ============================== */
 let toastT;
@@ -1078,14 +1143,15 @@ const MZ_POSE = {
   sleep: { t: 'translate(0 78) rotate(78 88 118)', eyes: 'zz', shadow: [88, 236, 104, 7], deco: `<g class="mz-zzz" ${MZ_LINE}><path d="M84 66h20l-20 24h20"/><path d="M116 28h15l-15 18h15"/><path d="M140 0h11l-11 13h11"/></g>` },
   jump: { t: 'translate(0 -22) rotate(-9 88 118) scale(1 1.03)', eyes: 'joy', shadow: [88, 238, 26, 4], deco: `<g class="mz-deco" ${MZ_LINE}><path d="M20 214v16"/><path d="M156 206v18"/><path d="M-10 168v12"/></g>` },
   flip: { t: 'rotate(180 88 118)', eyes: 'wow', deco: `<g class="mz-deco" ${MZ_LINE}><path d="M-6 196Q-20 186-20 170"/><path d="M182 196Q196 186 196 170"/></g>` },
-  cold: { t: '', eyes: 'wow', over: '<g class="mz-scarf"><path d="M66 152Q74 172 72 190L87 187Q88 166 78 148Z"/><path class="mz-sc-l" d="M72.6 178L87 175"/><path d="M52 152Q50 176 45 196L62 199Q68 176 70 154Z"/><path class="mz-sc-l" d="M47.6 186L64.4 189"/><path d="M42 133Q72 145 104 128Q111 132 110 142Q80 164 43 157Q33 147 42 133Z"/><path class="mz-sc-l" d="M78 153Q96 149 107 139"/><rect x="51" y="141" width="20" height="21" rx="8"/><path class="mz-sc-l" d="M57 147Q61 152 59 157"/></g>' },
+  cold: { t: '', eyes: 'wow', over: scarfArt('') },
 };
 const MZ_SHUT = {
   zz: ['M46 86Q70 104 95 77', 'M4 92Q10 100 16 91'],        // paupières baissées
   joy: ['M46 98Q64 66 95 76', 'M6 98Q10 83 17 90'],          // yeux qui rient
 };
-function mascotSvg(mood = 'happy', pose = '') {
+function mascotSvg(mood = 'happy', pose = '', fit = S.outfit) {
   const k = `mz${++mzN}`;   // dégradé et grain par dessin : un autre écran fermé garde les siens
+  const hat = wearOf(fit.hat), neck = wearOf(fit.neck), bg = wearOf(fit.bg);
   const P = MZ_POSE[pose] || {}, shut = MZ_SHUT[P.eyes], sh = P.shadow || [88, 236, 46, 6];
   if (P.eyes === 'wow') mood = 'wow';
   const lid = d => `<path d="${d}" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`;
@@ -1105,14 +1171,14 @@ function mascotSvg(mood = 'happy', pose = '') {
         <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>
       </filter>
     </defs>
-    <ellipse cx="${sh[0]}" cy="${sh[1]}" rx="${sh[2]}" ry="${sh[3]}" fill="#000" opacity=".4"/>${P.deco || ''}
+    ${bg ? bg.art(k) : ''}<ellipse cx="${sh[0]}" cy="${sh[1]}" rx="${sh[2]}" ry="${sh[3]}" fill="#000" opacity=".4"/>${P.deco || ''}
     <g class="mz-float"><g${P.t ? ` transform="${P.t}"` : ''}><g class="mz-body">
       <path d="${MZ_BODY}" fill="#FBFBFB" fill-rule="evenodd"/>
       <g class="mz-tufts">${MZ_TUFTS.map(d => `<path d="${d}" fill="#FBFBFB"/>`).join('')}</g>
       <g class="mz-eyes">${shut ? shut.map(lid).join('') : `
         ${eyeR}
         <g class="mz-eye"><path d="${MZ_EYE_L}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_L}" fill="#FBFBFB"/></g>`}
-      </g>${P.over || ''}
+      </g>${neck ? neck.art(k) : P.over || ''}${hat ? hat.art(k) : ''}
     </g></g></g></svg>`;
 }
 // Le nuage d'apparition : des bulles blanches qui gonflent puis s'effacent.
@@ -1353,6 +1419,13 @@ function slideRender(id) {
   list.querySelectorAll('.task').forEach(li => before.set(li.dataset.id, li.getBoundingClientRect()));
   render();
   const lis = [...list.querySelectorAll('.task')], mover = lis.find(l => l.dataset.id === id), m0 = mover && before.get(id);
+  if (!calm.matches && !mover && before.has(id)) {        // rangée sous « 3 faites » : les suivantes remontent, le compteur sursaute
+    lis.forEach(li => {
+      const b = before.get(li.dataset.id), dy = b ? b.top - li.getBoundingClientRect().top : 0;
+      if (dy && li.animate) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+    });
+    const f = list.querySelector('.fold'); if (f) f.classList.add('bump');
+  }
   if (calm.matches || !mover || !m0 || !mover.animate) return;
   // Rang dans la liste avant / après (la liste entière peut aussi glisser, ex. quand la récolte d'xp apparaît au-dessus).
   const shift = list.getBoundingClientRect().top - l0, rel = li => li.getBoundingClientRect().top - shift;
@@ -1468,7 +1541,7 @@ function qtyRows(n, u, p) {
    Les réglages d'une tâche sont rangés par rubrique : une seule s'affiche à la fois, un point marque celles qui sont réglées. */
 let optTab = 'when', taskTab = 'subs';
 const OPT_TABS = [['when', 'quand'], ['qty', 'quantité'], ['link', 'lien'], ['cat', 'catégorie']];
-const TASK_TABS = [['subs', 'étapes'], ...OPT_TABS];
+const TASK_TABS = [['subs', 'étapes'], ['note', 'note'], ...OPT_TABS];
 const tabBar = (tabs, cur) => `<div class="otabs" role="tablist">${tabs.map(([k, l]) =>
   `<button type="button" role="tab" data-otab="${k}" class="${k === cur ? 'on' : ''}" aria-selected="${k === cur}">${l}</button>`).join('')}</div>`;
 const pane = (k, cur, html) => `<div class="opane" data-pane="${k}" role="tabpanel"${k === cur ? '' : ' hidden'}>${html}</div>`;
@@ -1479,7 +1552,7 @@ function showTab(root, k) {
 }
 function markTabs(root, set) { root.querySelectorAll('[data-otab]').forEach(b => b.classList.toggle('set', !!set[b.dataset.otab])); }
 const draftSet = () => ({ when: draft.freq !== 'once' || !!draft.time || draft.dateSet, qty: draft.qn > 1, link: !!draft.link, cat: draft.cat !== null });
-const taskSet = t => ({ subs: t.subs.length > 0, when: t.freq !== 'once' || !!t.time, qty: !!qtyOf(t), link: !!t.link, cat: !!t.cat });
+const taskSet = t => ({ subs: t.subs.length > 0, note: !!cleanNote(t.note), when: t.freq !== 'once' || !!t.time, qty: !!qtyOf(t), link: !!t.link, cat: !!t.cat });
 function markTaskTabs() { const t = task(editing), b = $('#taskBody'); if (t && b) markTabs(b, taskSet(t)); }
 const qtyN = v => clamp(Math.floor(Number(v)) || 1, 1, QTY_MAX);
 function markOpts() {
@@ -1627,7 +1700,7 @@ function endSort(ok) {
   if (!ok || so.to === so.from) { clean(); if (ok) li.classList.add('settle'); return; }
   const ids = so.group.map(x => x.dataset.id);
   ids.splice(so.to, 0, ids.splice(so.from, 1)[0]);
-  const others = so.all.map(x => x.dataset.id).filter(x => !ids.includes(x));
+  const others = dayTasks(view).map(t => t.id).filter(x => !ids.includes(x));   // les tâches repliées comptent aussi
   const doneFirst = !!(task(id) || { done: {} }).done[view];
   setOrder(doneFirst ? [...others, ...ids] : [...ids, ...others]);
   haptic('light');
@@ -1640,6 +1713,7 @@ function bindList() {
   list.addEventListener('click', e => {
     const b = e.target.closest('[data-idea]');
     if (b) addIdea(b.dataset.idea);
+    else if (e.target.closest('[data-fold]')) { S.settings.doneOpen = !S.settings.doneOpen; save(); haptic('tick'); closeRows(); renderList(); const f = $('#list [data-fold]'); if (f) f.focus({ preventScroll: true }); }
     else if (e.target.closest('[data-more]')) { ideaTurn++; haptic('tick'); renderList(); }
   });
 
@@ -2612,9 +2686,11 @@ function renderTaskDlg(focusSub) {
     <nav class="pg-bar"><button class="pill soft" id="tBack">${ico('ChevronLeft')}retour</button></nav>
     <h1 class="sub-t">modifier la tâche</h1>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <button class="pill soft fc-open" id="tFocus">${ico('Clock')}${fc && fc.id === t.id ? 'voir le minuteur' : 'se concentrer dessus'}</button>
     ${tabBar(TASK_TABS, tb)}
     ${pane('subs', tb, `${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
       <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>`)}
+    ${pane('note', tb, `<textarea class="inp t-note" id="tNote" maxlength="${NOTE_MAX}" rows="6" placeholder="détails, adresse, idées…" aria-label="Note">\n${esc(t.note || '')}</textarea>`)}
     ${pane('when', tb, `<div class="t-when" id="tWhen">${whenHtml(t)}</div>`)}
     ${pane('qty', tb, `<div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>`)}
     ${pane('link', tb, `<div class="link-row" id="tLinkRow">${linkRow(t)}</div>`)}
@@ -2704,6 +2780,14 @@ function bindTaskDlg() {
     if (t && v) { t.title = v; save(); render(); }
     else if (t) e.target.value = t.title;
   });
+  // La note s'enregistre pendant qu'on l'écrit : rien n'est perdu si l'app se ferme.
+  let noteT = 0;
+  body.addEventListener('input', e => {
+    const t = task(editing); if (!t || e.target.id !== 'tNote') return;
+    t.note = cleanNote(e.target.value); markTaskTabs();
+    clearTimeout(noteT); noteT = setTimeout(save, 400);
+  });
+  dlg.addEventListener('close', () => { if (noteT) { clearTimeout(noteT); noteT = 0; save(); } });
   body.addEventListener('click', () => setTimeout(markTaskTabs));         // le point des rubriques suit les réglages
   body.addEventListener('change', () => setTimeout(markTaskTabs));
   body.addEventListener('click', e => {
@@ -2723,6 +2807,7 @@ function bindTaskDlg() {
     if (e.target.closest('#tWhen [data-rem-add]')) { remAdd.tw = !remAdd.tw; haptic('tick'); renderWhen(); if (remAdd.tw) $('#twRemN').select(); return; }
     if (e.target.closest('#tWhen [data-rem-ok]')) { remAddOk('tw'); return; }
     if (e.target.closest('#tWhen [data-rem-notif]')) { setNotif(true).then(renderWhen); return; }
+    if (e.target.closest('#tFocus')) { const id = t.id; dlg.close(); if ($('#dlgFind').open) $('#dlgFind').close(); openFocus(id); return; }
     if (cb) { setCat(t, cb.dataset.cat); markCat(cb); haptic('tick'); save(); render(); achv(); return; }
     if (rm) { t.subs = t.subs.filter(s => s.id !== rm.dataset.rm); save(); render(); renderTaskDlg(); }
     else if (e.target.closest('#tOk, #tBack')) dlg.close();
@@ -2731,6 +2816,184 @@ function bindTaskDlg() {
 
 // ---- Rangs : une page plein écran. En haut, le badge du rang actuel et ce qu'il manque pour le suivant ; puis comment
 // gagner de l'xp ; puis tous les rangs avec leur badge (ceux pas encore atteints sont éteints).
+/* ============================== Recherche ==============================
+   Dans toutes les tâches, passées comprises : titre, étapes, note, catégorie et lien. Sans accents ni majuscules ; tous les
+   mots tapés doivent s'y trouver, dans n'importe quel ordre. */
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`]/g, "'");
+const FIND_MAX = 60;
+let findQ = '';
+// Texte échappé, avec les mots trouvés surlignés (les accents du texte d'origine sont gardés).
+function markHits(text, words) {
+  let flat = ''; const at = [];                         // at[i] : caractère d'origine de la i-ième lettre sans accent
+  const chars = [...text];
+  chars.forEach((c, i) => { const p = plain(c); for (let k = 0; k < p.length; k++) at.push(i); flat += p; });
+  const on = new Set();
+  words.forEach(w => { for (let i = flat.indexOf(w); i >= 0; i = flat.indexOf(w, i + w.length)) for (let k = 0; k < w.length; k++) on.add(at[i + k]); });
+  let out = '', open = false;
+  chars.forEach((c, i) => { if (on.has(i) !== open) { out += open ? '</mark>' : '<mark>'; open = !open; } out += esc(c); });
+  return out + (open ? '</mark>' : '');
+}
+// Bout de note autour du premier mot trouvé.
+function noteBit(note, words) {
+  const flat = note.replace(/\s+/g, ' ').trim(), p = plain(flat), i = Math.min(...words.map(w => p.indexOf(w)).filter(k => k >= 0));
+  if (!Number.isFinite(i)) return '';
+  const a = Math.max(0, i - 24);
+  return (a ? '…' : '') + flat.slice(a, a + 90) + (a + 90 < flat.length ? '…' : '');
+}
+// Jour à montrer pour une tâche : sa date, sinon sa prochaine fois, sinon la dernière où elle a été faite.
+const findDay = t => t.freq === 'once' ? t.date : nextOn(t) || Object.keys(t.done).sort().pop() || t.date;
+function findTasks(words) {
+  const td = today();
+  return S.tasks.filter(t => { const h = plain([t.title, ...t.subs.map(s => s.title), t.note, t.cat ? CAT[t.cat].name : '', t.link].join('\n')); return words.every(w => h.includes(w)); })
+    .map(t => { const day = findDay(t), p = plain(t.title); return { t, day, past: day < td || (t.freq === 'once' && !!t.done[day]), top: words.every(w => p.includes(w)) }; })
+    .sort((a, b) => (a.past - b.past) || (b.top - a.top) || (a.past ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)));
+}
+function renderFind() {
+  const words = [...new Set(plain(findQ).split(/\s+/).filter(Boolean))], td = today(), el = $('#findList');
+  if (!words.length) { el.innerHTML = `<p class="note fd-note">${S.tasks.length ? 'cherche un titre, une étape, une note ou une catégorie, même dans les tâches passées.' : 'aucune tâche pour l’instant.'}</p>`; return; }
+  const all = findTasks(words), list = all.slice(0, FIND_MAX);
+  const row = ({ t, day, past }) => {
+    const ok = t.freq === 'once' && !!t.done[day], sub = t.subs.find(s => words.some(w => plain(s.title).includes(w))), bit = t.note ? noteBit(t.note, words) : '';
+    const when = t.freq === 'once' ? (day === td ? 'aujourd’hui' : day === addDays(td, 1) ? 'demain' : fmtDay(day) + (day.slice(0, 4) !== td.slice(0, 4) ? ' ' + day.slice(0, 4) : '')) : esc(freqLabel(t));
+    return `<li class="fd-row"><button class="fd-open ${ok ? 'done' : ''}" data-find="${esc(t.id)}"><b>${markHits(t.title, words)}</b>
+      <span class="meta"><span>${when}</span>${t.time ? `<span>${t.time}</span>` : ''}${catTag(t)}${ok ? `<span class="fd-ok">${ico('Check')}faite</span>` : past && t.freq === 'once' ? '<span>pas faite</span>' : ''}</span>
+      ${sub ? `<small>étape : ${markHits(sub.title, words)}</small>` : ''}${bit ? `<small>note : ${markHits(bit, words)}</small>` : ''}</button>
+      <button class="fd-day" data-find-day="${day}" aria-label="Voir le ${fmtDay(day)}">${ico('Calendar')}</button></li>`;
+  };
+  const part = (name, l) => l.length ? `<h2 class="sec">${name}</h2><ul class="fd-list">${l.map(row).join('')}</ul>` : '';
+  el.innerHTML = all.length ? part('à venir', list.filter(x => !x.past)) + part('passées ou faites', list.filter(x => x.past))
+      + (all.length > FIND_MAX ? `<p class="note fd-note">${all.length - FIND_MAX} autres : précise ta recherche.</p>` : '')
+    : `<p class="note fd-note">rien pour « ${esc(findQ.trim())} ».</p>`;
+}
+function bindFind() {
+  const d = $('#dlgFind'), q = $('#findQ');
+  $('#findBtn').onclick = () => { findQ = q.value = ''; renderFind(); d.showModal(); d.scrollTop = 0; q.focus(); haptic('tick'); };
+  $('#findBack').onclick = () => d.close();
+  $('#findForm').addEventListener('submit', e => { e.preventDefault(); q.blur(); });
+  q.addEventListener('input', () => { findQ = q.value; renderFind(); });
+  $('#findList').addEventListener('click', e => {
+    const day = e.target.closest('[data-find-day]'), o = e.target.closest('[data-find]');
+    if (o) { haptic('light'); openTask(o.dataset.find); }
+    else if (day) { view = day.dataset.findDay; S.settings.week = false; save(); d.close(); haptic('light'); renderList(); scrollTo({ top: 0 }); }
+  });
+}
+
+/* ============================== Minuteur de concentration ==============================
+   Lancé depuis la fiche d'une tâche. L'heure de fin est gardée à part (FOCUS_KEY, sur cet appareil) : il continue de compter si
+   on réduit l'écran, si l'app passe en arrière-plan ou si elle est relancée. fc = { id, dur, left, end, on } en millisecondes. */
+const FOCUS_KEY = 'bearing:focus', FOCUS_MIN = [5, 15, 25, 45, 60];
+let fc = null, fcFor = null, fcPick = 25, fcT = 0, fcLock = null;
+const fcLeft = () => !fc ? 0 : fc.on ? Math.max(0, fc.end - Date.now()) : fc.left;
+const fcClock = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600); return (h ? h + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60); };
+function fcSave() { try { fc ? localStorage.setItem(FOCUS_KEY, JSON.stringify(fc)) : localStorage.removeItem(FOCUS_KEY); } catch {} }
+// L'écran reste allumé tant que le minuteur tourne sous les yeux.
+async function fcWake() {
+  const want = !!(fc && fc.on) && $('#dlgFocus').open && !document.hidden;
+  if (!want) { if (fcLock) { fcLock.release().catch(() => {}); fcLock = null; } return; }
+  if (fcLock || !navigator.wakeLock) return;
+  try { const l = await navigator.wakeLock.request('screen'); if (fcLock) return l.release(); fcLock = l; l.addEventListener('release', () => { if (fcLock === l) fcLock = null; }); if (!(fc && fc.on) || !$('#dlgFocus').open) fcWake(); } catch {}
+}
+function fcSync() { clearInterval(fcT); fcT = fc && fc.on ? setInterval(fcTick, 250) : 0; fcSave(); renderFocusBar(); fcWake(); }
+function openFocus(id) {
+  if (!task(id)) return;
+  fcFor = id; renderFocus();
+  if (!$('#dlgFocus').open) $('#dlgFocus').showModal();
+  fcWake();
+}
+function startFocus() {
+  const t = task(fcFor), td = today(); if (!t) return;
+  const ms = fcPick * 60000;
+  fc = { id: t.id, dur: ms, left: ms, end: Date.now() + ms, on: true };
+  if (occursOn(t, td) && !t.done[td]) { t.prog = t.prog || {}; if (!t.prog[td]) { t.prog[td] = 1; save(); renderList(); } }   // la tâche passe « en cours »
+  haptic('medium'); sfx('node'); fcSync(); renderFocus();
+}
+function toggleFocus() {
+  if (!fc) return;
+  if (fc.on) { fc.left = fcLeft(); fc.on = false; if (!fc.left) return fcEnd(); } else { fc.end = Date.now() + fc.left; fc.on = true; }
+  haptic('tick'); sfx('toggle', fc.on); fcSync(); renderFocus();
+}
+function moreFocus(min) {
+  if (!fc) return;
+  const ms = min * 60000, was = fcLeft();
+  if (!was) { fc.dur = fc.left = ms; fc.end = Date.now() + ms; fc.on = true; }
+  else { fc.dur += ms; if (fc.on) fc.end += ms; else fc.left += ms; }
+  haptic('tick'); sfx('next'); fcSync(); renderFocus();
+}
+function stopFocus() { fc = null; fcSync(); $('#dlgFocus').close(); }
+function fcEnd() {
+  fc.on = false; fc.left = 0; fcSync();
+  const t = task(fc.id);
+  sfx('win'); haptic('success');
+  if (document.hidden && notifOn()) showNotif({ title: 'minuteur terminé', body: t.title }, 'focus').catch(() => {});
+  if ($('#dlgFocus').open ? fcFor === fc.id : !document.querySelector('dialog[open]')) openFocus(fc.id);
+  else toast('minuteur terminé');
+}
+function fcTick() {
+  if (!fc) return;
+  if (!task(fc.id)) { fc = null; fcSync(); if ($('#dlgFocus').open) $('#dlgFocus').close(); return; }   // tâche supprimée entre-temps
+  if (fc.on && !fcLeft()) return fcEnd();
+  paintFocus();
+}
+function paintFocus() {
+  if (!fc) return;
+  const left = fcLeft(), txt = fcClock(left), a = $('#fcTime'), b = $('#fbTime'), run = $('#fcRun');
+  if (b && b.textContent !== txt) b.textContent = txt;
+  if (fcFor !== fc.id) return;
+  if (a && a.textContent !== txt) a.textContent = txt;
+  if (run) run.style.strokeDashoffset = (100 * (1 - left / fc.dur)).toFixed(2);
+}
+// Barre de l'accueil : le minuteur réduit. La toucher le rouvre.
+function renderFocusBar() {
+  const el = $('#focusBar'), t = fc && task(fc.id);
+  el.hidden = !t; if (!t) return;
+  const end = !fcLeft();
+  el.classList.toggle('end', end);
+  el.innerHTML = `${ico(end ? 'Check' : 'Clock')}<span>${esc(t.title)}</span>${end ? '<b>terminé</b>' : `${fc.on ? '' : '<small>en pause</small>'}<b id="fbTime">${fcClock(fcLeft())}</b>`}`;
+  el.setAttribute('aria-label', `Ouvrir le minuteur : ${t.title}`);
+}
+function renderFocus() {
+  const t = task(fcFor); if (!t) return;
+  const mine = !!fc && fc.id === fcFor, left = mine ? fcLeft() : fcPick * 60000, end = mine && !left, td = today();
+  const can = occursOn(t, td) && !t.done[td], other = fc && !mine && fcLeft() ? task(fc.id) : null;
+  $('#focusBody').innerHTML = `
+    <nav class="pg-bar"><button class="pill soft" data-fc="close">${ico(mine && !end ? 'ChevronDown' : 'ChevronLeft')}${mine && !end ? 'réduire' : 'retour'}</button></nav>
+    <div class="fc-mid"><p class="fc-k">${end ? 'temps écoulé' : mine ? (fc.on ? 'concentration' : 'en pause') : 'se concentrer sur'}</p>
+      <h2 class="fc-t">${esc(t.title)}</h2>
+      <div class="fc-ring ${end ? 'end' : ''}" role="timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="54"/><circle class="run" id="fcRun" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:${mine ? (100 * (1 - left / fc.dur)).toFixed(2) : 0}"/></svg>
+        ${end ? ico('Check', 'fc-ok') : `<b id="fcTime">${fcClock(left)}</b>`}</div>
+      ${mine ? '' : `<div class="fc-pick" role="radiogroup" aria-label="Durée">${FOCUS_MIN.map(m => `<button role="radio" aria-checked="${m === fcPick}" class="${m === fcPick ? 'on' : ''}" data-fc-min="${m}">${m}<small>min</small></button>`).join('')}</div>`}
+      ${other ? `<p class="note">remplace le minuteur de « ${esc(other.title)} ».</p>` : ''}</div>
+    <div class="fc-foot">${!mine ? '<button class="pill solid wide" data-fc="start">démarrer</button>'
+      : end ? `${can ? `<button class="pill solid wide" data-fc="done">${qtyOf(t) ? 'ajouter une fois' : 'cocher la tâche'}</button>` : ''}<button class="pill soft wide" data-fc="more">encore 5 min</button><button class="ghost" data-fc="stop">fermer</button>`
+      : `<button class="pill solid wide" data-fc="toggle">${fc.on ? 'pause' : 'reprendre'}</button><button class="pill soft wide" data-fc="more">+ 5 min</button><button class="ghost" data-fc="stop">arrêter</button>`}</div>`;
+}
+function bindFocus() {
+  const d = $('#dlgFocus');
+  $('#focusBody').addEventListener('click', e => {
+    const m = e.target.closest('[data-fc-min]'), b = e.target.closest('[data-fc]');
+    if (m) { fcPick = +m.dataset.fcMin; haptic('tick'); renderFocus(); return; }
+    if (!b) return;
+    const k = b.dataset.fc;
+    if (k === 'close') { if (fc && fc.id === fcFor && !fcLeft()) stopFocus(); else d.close(); }
+    else if (k === 'start') startFocus();
+    else if (k === 'toggle') toggleFocus();
+    else if (k === 'more') moreFocus(5);
+    else if (k === 'stop') stopFocus();
+    else if (k === 'done') {
+      const id = fcFor; stopFocus();
+      if (tab !== 'home') setTab('home');
+      view = today(); if (S.settings.week) S.settings.week = false; renderList();
+      setTimeout(() => { const t = task(id); if (t && !t.done[today()]) toggleTask(id); }, calm.matches ? 0 : 250);
+    }
+  });
+  d.addEventListener('close', () => { fcWake(); renderFocusBar(); });
+  $('#focusBar').onclick = () => { if (fc) openFocus(fc.id); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fcTick(); fcWake(); });
+  const o = readJ(FOCUS_KEY);
+  if (o && task(o.id) && o.dur > 0 && o.end > Date.now() - 6 * 36e5 && Number.isFinite(o.left)) fc = { id: o.id, dur: +o.dur, left: Math.max(0, +o.left), end: +o.end, on: o.on === true };
+  fcSync();
+}
+
 function openRanks() {
   const cur = rankIndex(S.xp), next = RANKS[cur + 1];
   const left = next ? next.xp - S.xp : 0;
@@ -3276,7 +3539,8 @@ function tickBoost() {
 // Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
 // Icône d'un coffre, selon sa rareté (commun = rare, rare = épique, epique = légendaire).
 const CHEST_ICO = { commun: 'ChestRare', rare: 'ChestEpic', epique: 'ChestLegend' };
-const CHEST_COL = { commun: ['#ffd98a', '#e0963a', '#9a5a26'], rare: ['#f4f8fc', '#a9b6c4', '#5f6b79'], epique: ['#ffc4f2', '#b06dff', '#4f22a0'] };   // dégradé de chaque rareté
+// Une couleur par rareté, la même partout (boutique, ouverture) : rare bleu, épique violet, légendaire orange.
+const CHEST_COL = { commun: ['#a9ceff', '#4a8bf0', '#1f4fa6'], rare: ['#dcc6ff', '#9a63f2', '#54269f'], epique: ['#ffe0a0', '#f79a2b', '#b04f08'] };
 const chestIco = (cls = '', rar = 'commun') => ico(CHEST_ICO[rar] || CHEST_ICO.commun, ('chest-ico ' + cls).trim());
 let chestAuto = false, dayAuto = false, ch = null, chT = [];
 // Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
@@ -3624,9 +3888,9 @@ const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.subst
 // volume, une sangle et une plaque de serrure claires (à la couleur de la rareté), et le couvercle à part, qui
 // s'ouvre par le haut et laisse voir l'intérieur lumineux.
 const CHEST_LOOK = {
-  commun: { body: ['#363b4b', '#14171f'], lid: ['#424859', '#1f222c'], side: ['#b3c1e2', '#5e6c91'], strap: ['#ffffff', '#d8dfeb'] },
+  commun: { body: ['#1f4690', '#0c1f49'], lid: ['#28549f', '#14305f'], side: ['#b9d6ff', '#5f8fdc'], strap: ['#ffffff', '#d8dfeb'] },
   rare: { body: ['#4d3786', '#1f1440'], lid: ['#5a4198', '#2a1b51'], side: ['#cdb7ff', '#7d60cf'], strap: ['#fff6cc', '#f4bd40'] },
-  epique: { body: ['#5e2475', '#280d35'], lid: ['#6d2c88', '#34134a'], side: ['#ffb5e6', '#c35bb0'], strap: ['#fff8dc', '#ffbd38'] },
+  epique: { body: ['#8f3f0a', '#451a02'], lid: ['#a64d10', '#5a2505'], side: ['#ffdc9a', '#d9822a'], strap: ['#fff8dc', '#ffbd38'] },
 };
 function chestSvg(rar) {
   const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = 'cz' + rar;
@@ -4678,6 +4942,7 @@ function dropPromo() {
   S.premium = false;
   S.freezes = Math.min(S.freezes, S.promoFz); S.promoFz = 0;
   if (S.settings.theme && !S.owned.includes(S.settings.theme)) { S.settings.theme = ''; applyTheme(); }   // couleur offerte : retour au noir
+  dropUnowned();
   save(); render(); renderSettings();
   haptic('tick'); sfx('toggle', false);
   toast('code désactivé');
@@ -4706,8 +4971,8 @@ const SHOP_ART = (() => {
   const chest = (r = 'commun') => {
     const c = CHEST_COL[r] || CHEST_COL.commun, k = 'sc' + r, art = self.ICONS[CHEST_ICO[r] || CHEST_ICO.commun];
     const aura = r === 'epique' ? `<circle cx="32" cy="31" r="30" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="31" r="28" fill="url(#${k}a)"/>` : '';
-    const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#b57bff" stop-opacity=".6"/><stop offset="1" stop-color="#b57bff" stop-opacity="0"/></radialGradient>`
-      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#cfe6ff" stop-opacity=".3"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient>` : '';
+    const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#ffab3d" stop-opacity=".55"/><stop offset="1" stop-color="#ffab3d" stop-opacity="0"/></radialGradient>`
+      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#a06bff" stop-opacity=".4"/><stop offset="1" stop-color="#a06bff" stop-opacity="0"/></radialGradient>` : '';
     // Épaisseur : la même silhouette répétée derrière, décalée vers la droite et le haut, de plus en plus sombre.
     const depth = Array.from({ length: 8 }, (_, j) => { const i = 8 - j;
       return `<g transform="translate(${(6 + i * .42).toFixed(2)} ${(4 - i * .3).toFixed(2)}) scale(2.1667)"><g fill="${mixHex(mixHex(c[1], c[2], .55), mixHex(c[2], '#000000', .45), i / 8)}">${art}</g></g>`; }).join('');
@@ -4803,6 +5068,10 @@ function renderShop() {
     ${card({ buy: 'reroll', art: SHOP_ART.reroll, name: 'relance de quête', meta: S.premium ? '' : `${S.rerolls}/${REROLL_MAX}`, off: S.premium || S.rerolls >= REROLL_MAX,
       right: S.premium ? '<span class="sh-price free">∞</span>' : S.rerolls >= REROLL_MAX ? '<span class="sh-price max">max</span>' : price(REROLL_PRICE) })}
 
+    <h2 class="sh-sec">mascotte</h2>
+    <button class="sh-card" id="wardBtn"><span class="sh-art wd-mini">${mascotSvg('happy')}</span>
+      <span class="sh-name"><b>garde-robe</b><small>${WEAR.filter(w => ownsWear(w.id)).length}/${WEAR.length} · chapeaux, écharpes, décors</small></span>${ico('ChevronRight', 'wd-go')}</button>
+
     <h2 class="sh-sec">couleurs</h2>
     <div class="sh-themes">
       ${THEMES.filter(t => t.id).map(t => {
@@ -4837,8 +5106,10 @@ function bindShop() {
       const r = e.target.closest('[data-buy^="chest-"]').dataset.buy.slice(6);
       if (!CHEST[r] || S.chests.length >= CHEST_MAX) return;
       confirmBuy(`un coffre ${CHEST[r].name}`, CHEST_PRICE[r], SHOP_ART.chest(r), () => { giveChest(r); setTimeout(openChest, calm.matches ? 0 : 350); });
-    } else if (th) pickTheme(th.dataset.theme);
+    } else if (e.target.closest('#wardBtn')) openWard();
+    else if (th) pickTheme(th.dataset.theme);
   });
+  $('#wardBody').addEventListener('click', e => { const w = e.target.closest('[data-wear]'); if (w) tapWear(w.dataset.wear); });
   body.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id === 'promoForm') redeem($('#promoIn').value);
@@ -5993,7 +6264,7 @@ function exportData() {
 
 HOLDS.resetBtn = () => resetAll();
 function resetAll() {
-  localStorage.removeItem(KEY); try { localStorage.removeItem(FOLD_KEY); } catch {}
+  localStorage.removeItem(KEY); fc = null; fcSync();
   S = fresh(); S.tuto = 1; view = today(); save(); applyTheme(); applyCalm(); setTab('home'); render(); openProfile(true);
 }
 function bindData() {
@@ -6071,7 +6342,7 @@ function bindNav() {
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = () => openAchv();
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
-  bindShop(); bindFriends(); wireDialog($('#dlgAcct'));
+  bindShop(); bindFind(); bindFriends(); wireDialog($('#dlgAcct'));
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   $('#statStreak').onclick = openStreakPage;
   $('#streakPageBody').addEventListener('click', e => { const f = e.target.closest('.sp-flame'); if (f) pokeFlame(f); });
@@ -6481,7 +6752,7 @@ function init() {
   if (!S.dist) { distReady(); save(); }              // ancienne sauvegarde : niveaux déjà atteints marqués, sans coffre
   if (checkAchv().length) save();                    // succès déjà mérités par une sauvegarde existante : débloqués sans fanfare
   document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });   // icônes des éléments fixes de la page
-  bindList(); bindHold(); bindPress(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach();
+  bindList(); bindHold(); bindPress(); bindProfile(); bindTaskDlg(); bindNotif(); bindData(); bindComposer(); bindNav(); bindTips(); bindTuto(); bindCoach(); bindFocus();
   render();
   requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
 

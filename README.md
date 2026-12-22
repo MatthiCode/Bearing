@@ -8,14 +8,17 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 
 - **Tâches** : écris-la, Entrée, c'est ajouté. Options (bouton à droite du champ) : répétition, jour, heure et rappels, quantité (« 10 × 100 ml »), lien, catégorie (devinée d'après le titre ; dans le choix, les plus utilisées viennent en premier).
 - **Gestes** : toucher = fait · glisser à droite = en cours, puis finie · glisser à gauche = supprimer (avec « annuler ») · **appui long** = la tâche se soulève : relâcher l'ouvre (titre, étapes, réglages), **glisser vers le haut ou le bas la déplace**. Au clavier : Entrée coche, Alt + ↑ / ↓ déplace.
-- **Ordre** : à faire puis fait ; dans chaque groupe, l'ordre choisi à la main, sinon l'heure. Une tâche ajoutée ensuite se range après.
+- **Ordre** : à faire puis fait ; dans chaque groupe, l'ordre choisi à la main, sinon l'heure. Une tâche ajoutée ensuite se range après. Les tâches faites sont repliées sous « 3 faites » : toucher la ligne les montre (le choix est gardé).
+- **Note** : fiche d'une tâche → note. Texte libre (2 000 caractères), enregistré pendant l'écriture. Elle n'est pas envoyée à Google Agenda ni à Notion.
+- **Recherche** : la loupe en haut de l'accueil cherche dans toutes les tâches, passées comprises (titre, étapes, note, catégorie, lien), sans tenir compte des accents. Toucher un résultat ouvre sa fiche, le calendrier à droite va à son jour.
+- **Minuteur** : fiche d'une tâche → « se concentrer dessus », de 5 à 60 minutes. Démarrer passe la tâche « en cours » ; réduit, il reste en barre sur l'accueil. Il continue de compter si l'app est fermée, mais la notification de fin ne part que si le téléphone laisse l'app tourner en arrière-plan (elle ne passe pas par le serveur).
 - **Le soir** (dès 21 h) : une flèche repousse à demain une tâche pas faite. La tâche porte alors « repoussée » (ou « repoussée 3 fois »), en orange ; sa fiche rappelle le jour prévu au départ.
 - **Jour ou semaine** : le bouton « semaine » à côté de la date montre les 7 jours (lundi → dimanche) avec leurs tâches ; flèches ou glisser pour changer de semaine, toucher un jour pour l'ouvrir. La date ouvre le calendrier.
 - **Accueil** : l'anneau autour de la photo montre la part des tâches du jour déjà faites ; la lumière du fond suit l'heure (aube, jour, soir, nuit), mêlée à la couleur de l'app ; un jour sans tâche, la mascotte propose 3 idées à ajouter d'un toucher.
 - **Tenue d'une tâche** : une tâche qui se répète affiche depuis combien de jours (ou de fois) elle est tenue, et son record dans sa fiche. Pour information : ni xp, ni pièces. Les jours non prévus et les jours gelés ne la cassent pas.
 - **Retour après une absence** (2 jours ou plus) : la mascotte accueille, dans une position qui dépend de la durée (`BACK`, `MZ_POSE` dans `app.js`).
 - **Progression** : xp (tâche +20, étape +5, bonus de série), 10 rangs de F à Ω, série quotidienne avec gels, paliers et flamme qui évolue, succès et distinctions, récap du dimanche.
-- **Pièces et boutique** : des pièces chaque jour d'ouverture ; boost d'xp ×2, coffres, gels de série, couleurs de l'app.
+- **Pièces et boutique** : des pièces chaque jour d'ouverture ; boost d'xp ×2, coffres (rare bleu, épique violet, légendaire orange), gels de série, couleurs de l'app, **garde-robe** de la mascotte (chapeaux, écharpes, décors : `WEAR` dans `app.js`), portée partout où elle apparaît.
 - **Rubriques** : 24 fiches de conseils en 6 rubriques, un quiz par rubrique, présentées en parcours.
 - **Paramètres** : profil, compte, couleur, rappels, vibrations, **mode calme**, sons, tuto, confidentialité, export / import / effacement des données.
 - **Mode calme** (paramètres → animations) : coupe toutes les animations et transitions de l'app (écrans de série, coffres, flammes vivantes, bulle de la barre…). Il s'active aussi tout seul si le téléphone demande moins d'animations. Seules les jauges d'appui maintenu restent, puisqu'elles disent combien de temps tenir.

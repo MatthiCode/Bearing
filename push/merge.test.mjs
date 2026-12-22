@@ -51,3 +51,12 @@ test('un seul côté a changé : on obtient ce côté', () => {
   const b = St({ tasks: [T('a')], xp: 5 }), t = copy(b); t.tasks.push(T('b')); done(t, 'a');
   for (const o of [merge(b, copy(b), t), merge(b, t, copy(b))]) for (const k of Object.keys(t)) assert.deepEqual(o[k], t[k], k);
 });
+test('note écrite d’un côté, titre changé de l’autre : les deux gardés', () => {
+  const b = St({ tasks: [T('a', { note: '' })] }), m = copy(b), t = copy(b); m.tasks[0].note = 'ligne 1\nligne 2'; t.tasks[0].title = 'neuf';
+  const a = merge(b, m, t).tasks[0]; assert.deepEqual([a.note, a.title], ['ligne 1\nligne 2', 'neuf']);
+});
+test('garde-robe : achats des deux côtés gardés, tenue emplacement par emplacement', () => {
+  const b = St({ closet: ['fleur'], outfit: { hat: 'fleur', neck: '', bg: '' } }), m = copy(b), t = copy(b);
+  m.closet.push('rouge'); m.outfit.neck = 'rouge'; t.closet.push('plage'); t.outfit.bg = 'plage';
+  const o = merge(b, m, t); assert.deepEqual([o.closet.sort(), o.outfit], [['fleur', 'plage', 'rouge'], { hat: 'fleur', neck: 'rouge', bg: 'plage' }]);
+});

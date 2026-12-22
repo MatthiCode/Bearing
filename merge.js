@@ -64,6 +64,8 @@
     o.chests = bag3(base && (B.chests || []), m.chests, t.chests);
     o.distOpen = bag3(base && (B.distOpen || []), m.distOpen, t.distOpen);
     o.owned = set3(B.owned, m.owned, t.owned);
+    o.closet = [...new Set([...(m.closet || []), ...(t.closet || [])])];   // garde-robe : un achat n'est jamais perdu
+    o.outfit = map3(B.outfit, m.outfit, t.outfit);
     o.shop = list3(B.shop, m.shop, t.shop, 'id');
     ['chestDay', 'questPop', 'recapSeen', 'lastLogin'].forEach(k => { o[k] = (m[k] || '') > (t[k] || '') ? m[k] : t[k]; });
     o.loginRun = m.lastLogin === t.lastLogin ? Math.max(m.loginRun, t.loginRun) : (m.lastLogin > t.lastLogin ? m : t).loginRun;
