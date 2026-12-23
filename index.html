@@ -152,19 +152,26 @@
 
 <!-- Barre de navigation flottante -->
 <nav class="tabbar" id="tabbar" aria-label="Navigation">
+  <!-- Sur ordinateur : le nom de l’app en haut de la barre, les raccourcis en bas -->
+  <span class="tab-brand" aria-hidden="true"><img src="icons/favicon.svg?v=5" alt="" width="34" height="34"><b>bearing</b></span>
   <span class="tab-pill" id="tabPill" aria-hidden="true"></span>
   <button class="tab on" data-tab="home" aria-label="Aujourd’hui" aria-current="page">
     <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m5.63 4.223a1 1 0 0 0-1.407.148l-5.773 7.136-2.213-2.214-.077-.068a1 1 0 0 0-1.338 1.482l2.214 2.214a2 2 0 0 0 2.97-.156l5.772-7.136a1 1 0 0 0-.149-1.406" fill-rule="evenodd" clip-rule="evenodd"/></svg>
+    <b class="tab-l" aria-hidden="true">aujourd’hui</b><kbd class="tab-k" aria-hidden="true">1</kbd>
   </button>
   <button class="tab" data-tab="tips" aria-label="Rubriques">
     <span data-ico="Rubrique"></span>
+    <b class="tab-l" aria-hidden="true">rubriques</b><kbd class="tab-k" aria-hidden="true">2</kbd>
   </button>
   <button class="tab" data-tab="shop" aria-label="Boutique">
     <span data-ico="Basket"></span>
+    <b class="tab-l" aria-hidden="true">boutique</b><kbd class="tab-k" aria-hidden="true">3</kbd>
   </button>
   <button class="tab" data-tab="friends" aria-label="Amis">
     <span data-ico="Users"></span>
+    <b class="tab-l" aria-hidden="true">amis</b><kbd class="tab-k" aria-hidden="true">4</kbd>
   </button>
+  <span class="tab-keys" aria-hidden="true"><span><kbd>N</kbd>nouvelle tâche</span><span><kbd>/</kbd>rechercher</span></span>
 </nav>
 
 <!-- Tuto actif : contour vert sur l'élément à toucher + bulle d'explication -->

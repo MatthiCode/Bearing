@@ -240,22 +240,25 @@ const plural = (n, a, b) => n > 1 ? b : a;
    Trois emplacements (S.outfit) : chapeau, cou, décor. Ce qui est acheté est dans S.closet. Chaque pièce est dessinée dans le
    repère du corps (chapeau, cou : elle bouge avec lui) ou derrière la mascotte (décor). box : cadrage de sa vignette. */
 const WEAR_SLOTS = [['hat', 'chapeaux'], ['neck', 'autour du cou'], ['bg', 'décors']];
-const scarfArt = (c, over = '') => `<g class="mz-scarf"${c ? ` style="--sc:${c}"` : ''}><path d="M66 152Q74 172 72 190L87 187Q88 166 78 148Z"/><path class="mz-sc-l" d="M72.6 178L87 175"/><path d="M52 152Q50 176 45 196L62 199Q68 176 70 154Z"/><path class="mz-sc-l" d="M47.6 186L64.4 189"/><path d="M42 133Q72 145 104 128Q111 132 110 142Q80 164 43 157Q33 147 42 133Z"/><path class="mz-sc-l" d="M78 153Q96 149 107 139"/>${over}<rect x="51" y="141" width="20" height="21" rx="8"/><path class="mz-sc-l" d="M57 147Q61 152 59 157"/></g>`;
+const scarfArt = (c, over = '') => `<g class="mz-scarf"${c ? ` style="--sc:${c}"` : ''}><path d="M66 152Q74 172 72 190L87 187Q88 166 78 148Z"/><path class="mz-sc-l" d="M72.6 178L87 175"/><path d="M52 152Q50 176 45 196L62 199Q68 176 70 154Z"/><path class="mz-sc-l" d="M47.6 186L64.4 189"/><path d="M42 133Q72 145 104 128Q111 132 110 142Q80 164 43 157Q33 147 42 133Z"/><path class="mz-sc-l" d="M78 153Q96 149 107 139"/>${over}${lo('M46 151Q80 160 109 134Q112 138 110 142Q80 164 43 157Q38 152 39 148Z', .2)}${shine('M46 138Q72 147 98 133', 3.5, .3)}<rect x="51" y="141" width="20" height="21" rx="8"/>${shine('M56 145.5H63', 3, .4)}<path class="mz-sc-l" d="M57 147Q61 152 59 157"/></g>`;
+// Lumière et ombre des accessoires, dans le même sens que celles de la mascotte (d'en haut à gauche).
+const lo = (d, o = .2) => `<path d="${d}" fill="#0a1238" opacity="${o}" stroke="none"/>`;
+const shine = (d, w = 3.5, o = .6) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
 const wearStar = (x, y, r, c = '#fff', o = 1) => `<path d="M${x} ${y - r}l${r * .28} ${r * .72} ${r * .72} ${r * .28}-${r * .72} ${r * .28}-${r * .28} ${r * .72}-${r * .28}-${r * .72}-${r * .72}-${r * .28} ${r * .72}-${r * .28}z" fill="${c}" opacity="${o}"/>`;
 const wearBg = (k, id, stops, body) => `<defs><linearGradient id="${k}${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient><clipPath id="${k}${id}c"><circle cx="78" cy="122" r="112"/></clipPath></defs>
   <g clip-path="url(#${k}${id}c)"><rect x="-40" y="5" width="236" height="236" fill="url(#${k}${id})"/>${body}</g>`;
 const HAT_BOX = '-32 -44 200 116', NECK_BOX = '24 118 100 88', BG_BOX = '-36 8 228 228';
 const WEAR = [
-  { id: 'fleur', slot: 'hat', name: 'fleur', price: 60, box: '70 -6 84 84', art: () => `<g transform="translate(112 36)">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-15" rx="11" ry="14" fill="#ff8fb8" stroke="#d9608f" stroke-width="2" transform="rotate(${a})"/>`).join('')}<circle r="9" fill="#ffd24a" stroke="#d99a1c" stroke-width="2"/></g>` },
-  { id: 'bonnet', slot: 'hat', name: 'bonnet', price: 90, box: HAT_BOX, art: () => `<g stroke="#235a9e" stroke-width="2" stroke-linejoin="round"><path d="M25 50Q20 -6 72 -12Q124 -12 127 34Q78 24 25 50Z" fill="#3f86dd"/><path d="M48 34Q48 2 66 -10M75 27Q78 2 74 -11M102 27Q102 2 84 -11" fill="none" stroke-width="3" opacity=".6"/><path d="M17 58Q12 46 23 40Q76 14 125 23Q136 27 132 40Q80 32 28 63Q20 65 17 58Z" fill="#eef4fc" stroke="#a9bfd9"/><circle cx="71" cy="-20" r="14" fill="#eef4fc" stroke="#a9bfd9"/></g>` },
-  { id: 'casquette', slot: 'hat', name: 'casquette', price: 110, box: HAT_BOX, art: () => `<g stroke="#9c2b22" stroke-width="2" stroke-linejoin="round"><path d="M27 48Q26 -4 78 -8Q124 -6 126 36Q80 28 27 48Z" fill="#e8584c"/><path d="M78 -8Q58 6 60 37M80 -8Q104 6 102 31" fill="none" stroke-width="2.5" opacity=".55"/><path d="M30 38Q56 30 82 31Q80 40 60 45Q24 50 -18 62Q-26 62 -22 54Q-6 40 30 38Z" fill="#c83f34"/><circle cx="79" cy="-9" r="5" fill="#c83f34"/></g>` },
-  { id: 'paille', slot: 'hat', name: 'chapeau de paille', price: 150, box: HAT_BOX, art: () => `<g transform="rotate(-9 76 34)" stroke="#b98a35" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="84" ry="16" fill="#f0cd7a"/><ellipse cx="76" cy="33" rx="64" ry="10" fill="#d9ae55" stroke="none"/><path d="M36 33Q38 -20 76 -22Q114 -20 116 33Q76 46 36 33Z" fill="#f6da92"/><path d="M36.5 20Q76 33 115.5 20L116 33Q76 46 36 33Z" fill="#e2574c" stroke="#a93a31"/><path d="M46 6Q76 14 106 6M52 -8Q76 -2 100 -8" fill="none" opacity=".55"/></g>` },
-  { id: 'sorcier', slot: 'hat', name: 'chapeau de sorcier', price: 220, box: '-40 -76 230 150', art: () => `<g transform="rotate(-8 76 34)" stroke="#33206f" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="80" ry="15" fill="#5b3db3"/><path d="M34 34Q58 -10 74 -58Q92 -66 112 -44Q98 -46 98 -34Q104 6 118 34Q76 48 34 34Z" fill="#7150d1"/><path d="M41 21Q76 34 113 21L118 34Q76 48 34 34Z" fill="#ffc94d" stroke="#b98218"/></g>${wearStar(70, -4, 11, '#ffe08a')}${wearStar(88, -30, 6, '#ffe08a')}` },
-  { id: 'couronne', slot: 'hat', name: 'couronne', price: 350, box: HAT_BOX, art: () => `<g transform="rotate(-7 76 24)" stroke="#b5790f" stroke-width="2.5" stroke-linejoin="round"><path d="M36 36L28 -14L53 8L76 -24L99 8L124 -14L116 36Q76 48 36 36Z" fill="#ffcb3d"/><path d="M37 26Q76 38 115 26L116 36Q76 48 36 36Z" fill="#f0a91d"/><circle cx="28" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="-26" r="7" fill="#ffe39a"/><circle cx="124" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="15" r="7" fill="#ff5f7a" stroke="#b02a45"/><circle cx="51" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/><circle cx="101" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/></g>` },
+  { id: 'fleur', slot: 'hat', name: 'fleur', price: 60, box: '70 -6 84 84', art: () => `<g transform="translate(112 36)">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-15" rx="11" ry="14" fill="#ff8fb8" stroke="#d9608f" stroke-width="2" transform="rotate(${a})"/><ellipse cx="-3" cy="-19" rx="4" ry="6" fill="#fff" opacity=".45" transform="rotate(${a})"/><path d="M0 -8V-15" stroke="#d9608f" stroke-width="2" stroke-linecap="round" transform="rotate(${a})"/>`).join('')}<circle r="9" fill="#ffd24a" stroke="#d99a1c" stroke-width="2"/><circle cx="-2.5" cy="-3" r="3" fill="#fff" opacity=".6"/><path d="M12 20Q24 20 30 32Q16 34 12 20Z" fill="#4fc98a" stroke="#247a52" stroke-width="2" stroke-linejoin="round"/></g>` },
+  { id: 'bonnet', slot: 'hat', name: 'bonnet', price: 90, box: HAT_BOX, art: () => `<g stroke="#235a9e" stroke-width="2" stroke-linejoin="round"><path d="M25 50Q20 -6 72 -12Q124 -12 127 34Q78 24 25 50Z" fill="#3f86dd"/><path d="M48 34Q48 2 66 -10M75 27Q78 2 74 -11M102 27Q102 2 84 -11" fill="none" stroke-width="3" opacity=".6"/>${lo('M96 -9Q124 -2 127 34L92 29Q112 12 96 -9Z', .22)}${shine('M36 28Q38 6 56 -4')}<path d="M17 58Q12 46 23 40Q76 14 125 23Q136 27 132 40Q80 32 28 63Q20 65 17 58Z" fill="#eef4fc" stroke="#a9bfd9"/><path d="M33 40l3 17M50 33l3 17M68 28l2 17M86 26l1 16M104 25l0 15M120 26l-1 13" fill="none" stroke="#a9bfd9" stroke-width="2.5" stroke-linecap="round"/><circle cx="71" cy="-20" r="14" fill="#eef4fc" stroke="#a9bfd9"/>${lo('M71 -6A14 14 0 0 0 84 -25Q82 -11 64 -8Z', .16)}${shine('M62 -23Q64 -29 70 -30', 3, .95)}</g>` },
+  { id: 'casquette', slot: 'hat', name: 'casquette', price: 110, box: HAT_BOX, art: () => `<g stroke="#9c2b22" stroke-width="2" stroke-linejoin="round"><path d="M27 48Q26 -4 78 -8Q124 -6 126 36Q80 28 27 48Z" fill="#e8584c"/><path d="M78 -8Q58 6 60 37M80 -8Q104 6 102 31" fill="none" stroke-width="2.5" opacity=".55"/><path d="M30 38Q56 30 82 31Q80 40 60 45Q24 50 -18 62Q-26 62 -22 54Q-6 40 30 38Z" fill="#c83f34"/>${lo('M100 -4Q124 4 126 36L104 32Q116 14 100 -4Z')}${shine('M38 24Q42 6 58 0')}${shine('M-10 52Q8 43 30 41', 3, .4)}<circle cx="79" cy="-9" r="5" fill="#c83f34"/></g>` },
+  { id: 'paille', slot: 'hat', name: 'chapeau de paille', price: 150, box: HAT_BOX, art: () => `<g transform="rotate(-9 76 34)" stroke="#b98a35" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="84" ry="16" fill="#f0cd7a"/><ellipse cx="76" cy="33" rx="64" ry="10" fill="#d9ae55" stroke="none"/>${shine('M4 33Q18 25 34 24', 3, .55)}<path d="M36 33Q38 -20 76 -22Q114 -20 116 33Q76 46 36 33Z" fill="#f6da92"/><path d="M52 -14Q46 8 46 24M66 -20Q63 6 64 28M88 -20Q92 6 91 28M101 -13Q107 8 107 24" fill="none" stroke-width="1.5" opacity=".4"/>${lo('M96 -18Q114 -10 116 33L100 36Q108 8 96 -18Z', .14)}${shine('M45 14Q46 -6 58 -15')}<path d="M36.5 20Q76 33 115.5 20L116 33Q76 46 36 33Z" fill="#e2574c" stroke="#a93a31"/><path d="M46 6Q76 14 106 6M52 -8Q76 -2 100 -8" fill="none" opacity=".55"/></g>` },
+  { id: 'sorcier', slot: 'hat', name: 'chapeau de sorcier', price: 220, box: '-40 -76 230 150', art: () => `<g transform="rotate(-8 76 34)" stroke="#33206f" stroke-width="2" stroke-linejoin="round"><ellipse cx="76" cy="36" rx="80" ry="15" fill="#5b3db3"/><path d="M34 34Q58 -10 74 -58Q92 -66 112 -44Q98 -46 98 -34Q104 6 118 34Q76 48 34 34Z" fill="#7150d1"/>${lo('M98 -34Q104 6 118 34L100 37Q100 6 86 -20Q88 -40 98 -34Z', .28)}${shine('M46 16Q62 -14 74 -46', 4, .32)}${shine('M4 34Q16 27 32 26', 3, .35)}<path d="M41 21Q76 34 113 21L118 34Q76 48 34 34Z" fill="#ffc94d" stroke="#b98218"/><rect x="67" y="25" width="19" height="16" rx="3" fill="#fff3c2" stroke="#b98218"/><rect x="72" y="29.5" width="9" height="7" rx="1" fill="#7150d1" stroke="#b98218" stroke-width="1.5"/></g>${wearStar(70, -4, 11, '#ffe08a')}${wearStar(88, -30, 6, '#ffe08a')}` },
+  { id: 'couronne', slot: 'hat', name: 'couronne', price: 350, box: HAT_BOX, art: () => `<g transform="rotate(-7 76 24)" stroke="#b5790f" stroke-width="2.5" stroke-linejoin="round"><path d="M36 36L28 -14L53 8L76 -24L99 8L124 -14L116 36Q76 48 36 36Z" fill="#ffcb3d"/><path d="M37 26Q76 38 115 26L116 36Q76 48 36 36Z" fill="#f0a91d"/>${lo('M100 9L124 -14L116 36L98 40Z', .13)}${shine('M35 0L39 24', 4, .7)}${shine('M60 6L74 -12', 3, .6)}<circle cx="28" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="-26" r="7" fill="#ffe39a"/><circle cx="124" cy="-16" r="6" fill="#ffe39a"/><circle cx="76" cy="15" r="7" fill="#ff5f7a" stroke="#b02a45"/><circle cx="51" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/><circle cx="101" cy="17" r="4.5" fill="#5fc8ff" stroke="#2377ad"/><g fill="#fff" stroke="none"><circle cx="74" cy="12.5" r="2"/><circle cx="49.5" cy="15.5" r="1.4"/><circle cx="99.5" cy="15.5" r="1.4"/><circle cx="74" cy="-28" r="2"/><circle cx="26.5" cy="-18" r="1.7"/><circle cx="122.5" cy="-18" r="1.7"/></g></g>` },
   { id: 'rouge', slot: 'neck', name: 'écharpe rouge', price: 60, box: NECK_BOX, art: () => scarfArt('#e0483f') },
-  { id: 'noeud', slot: 'neck', name: 'nœud papillon', price: 90, box: NECK_BOX, art: () => '<g transform="translate(66 146) rotate(-5)" stroke="#173a7a" stroke-width="2" stroke-linejoin="round"><path d="M-4 0Q-22 -18 -34 -15Q-39 0 -34 15Q-22 18 -4 0Z" fill="#3a78e0"/><path d="M4 0Q22 -18 34 -15Q39 0 34 15Q22 18 4 0Z" fill="#3a78e0"/><rect x="-8" y="-9" width="16" height="18" rx="6" fill="#6aa0f5"/></g>' },
+  { id: 'noeud', slot: 'neck', name: 'nœud papillon', price: 90, box: NECK_BOX, art: () => `<g transform="translate(66 146) rotate(-5)" stroke="#173a7a" stroke-width="2" stroke-linejoin="round"><path d="M-4 0Q-22 -18 -34 -15Q-39 0 -34 15Q-22 18 -4 0Z" fill="#3a78e0"/><path d="M4 0Q22 -18 34 -15Q39 0 34 15Q22 18 4 0Z" fill="#3a78e0"/>${lo('M8 2Q22 4 36 2Q36 10 34 15Q22 18 6 3ZM-8 3Q-22 5 -36 2Q-36 10 -34 15Q-22 18 -8 3Z', .22)}${shine('M-30 -9Q-22 -10 -14 -5M14 -6Q22 -11 30 -9', 3, .5)}<rect x="-8" y="-9" width="16" height="18" rx="6" fill="#6aa0f5"/></g>` },
   { id: 'rayee', slot: 'neck', name: 'écharpe rayée', price: 110, box: NECK_BOX, art: () => scarfArt('#2f9e6e', '<g stroke="#f4f1ea" stroke-width="6" fill="none"><path d="M83 139L87 154M97 134L103 149"/><path d="M50 172L67 175M74 166L86 163"/></g>') },
-  { id: 'medaille', slot: 'neck', name: 'médaille d’or', price: 180, box: NECK_BOX, art: () => `<path d="M38 134Q62 146 70 168L78 166Q86 146 108 128L102 126Q82 142 73 158Q62 142 42 131Z" fill="#4f7df0" stroke="#24459c" stroke-width="2" stroke-linejoin="round"/><circle cx="74" cy="180" r="17" fill="#ffcb3d" stroke="#b5790f" stroke-width="2.5"/><circle cx="74" cy="180" r="11.5" fill="none" stroke="#e09a18" stroke-width="2"/>${wearStar(74, 180, 9, '#fff6d6')}` },
+  { id: 'medaille', slot: 'neck', name: 'médaille d’or', price: 180, box: NECK_BOX, art: () => `<path d="M38 134Q62 146 70 168L78 166Q86 146 108 128L102 126Q82 142 73 158Q62 142 42 131Z" fill="#4f7df0" stroke="#24459c" stroke-width="2" stroke-linejoin="round"/><circle cx="74" cy="180" r="17" fill="#ffcb3d" stroke="#b5790f" stroke-width="2.5"/><circle cx="74" cy="180" r="11.5" fill="none" stroke="#e09a18" stroke-width="2"/>${shine('M61 175Q64 168 71 166', 3, .85)}${lo('M74 197A17 17 0 0 0 91 180Q86 192 74 197Z', .22)}${wearStar(74, 180, 9, '#fff6d6')}` },
   { id: 'etoiles', slot: 'bg', name: 'nuit étoilée', price: 150, box: BG_BOX, art: k => wearBg(k, 'be', ['#0d1440', '#27357f', '#5a4fa8'], `<circle cx="146" cy="62" r="17" fill="#ffe9b0"/><circle cx="154" cy="56" r="15" fill="#1a2560"/>${wearStar(2, 74, 8)}${wearStar(-12, 128, 5, '#fff', .8)}${wearStar(166, 122, 7)}${wearStar(150, 166, 4, '#fff', .8)}${wearStar(40, 28, 5, '#fff', .8)}${wearStar(8, 172, 4, '#fff', .7)}`) },
   { id: 'montagne', slot: 'bg', name: 'montagne', price: 180, box: BG_BOX, art: k => wearBg(k, 'bm', ['#6fb7ea', '#cfeaf7'], '<path d="M-40 190L14 92L58 160L118 70L196 190V240H-40Z" fill="#5f7fa6"/><path d="M14 92L-3 123L10 116L19 126L32 120ZM118 70L95 105L110 98L121 110L134 100L141 106Z" fill="#fff"/><path d="M-40 206Q40 174 100 196T196 190V240H-40Z" fill="#3f8a5c"/>') },
   { id: 'plage', slot: 'bg', name: 'plage', price: 180, box: BG_BOX, art: k => wearBg(k, 'bp', ['#ff8f6b', '#ffc27a', '#ffe3a6'], '<circle cx="138" cy="128" r="24" fill="#fff3c9"/><rect x="-40" y="146" width="236" height="52" fill="#2f9fc4"/><path d="M-20 160h36M120 158h44M136 172h34M-24 178h26" stroke="#bdeaf5" stroke-width="4" stroke-linecap="round"/><path d="M-40 202Q40 184 110 196T196 192V240H-40Z" fill="#f0cf8e"/>') },
@@ -1133,8 +1136,34 @@ const MZ_TUFTS = ['M71.1762 3.91538C33.7088 18.9901 12.5763 45.4405 6.58911 57.0
   'M144.641 22.1133C126.998 22.1251 94.0929 36.8737 78.1715 45.1914L114.138 60.2016C134.172 46.5445 144.063 35.3292 148.224 28.4868C150.05 25.4855 148.154 22.111 144.641 22.1133Z'];
 const MZ_EYE_R = 'M92.3431 66.6258C79.2877 69.3319 41.5446 78.583 41.5446 89C41.5445 94.5899 41.5445 97.4439 43.3247 99.4844C49.8602 106.976 62.4761 105.479 71.5464 101.409C90.2303 93.0258 96.5199 75.8154 96.5438 68.9217C96.5512 66.7749 94.4452 66.1901 92.3431 66.6258Z';
 const MZ_EYE_L = 'M15.9219 107.5C18.4219 101.833 20.3219 87.6 7.92191 76C4.08858 85.1667 0.321912 104.3 15.9219 107.5Z';
-const MZ_SHINE_R = 'M59.5446 93.6857C59.5446 99.5873 53.2662 105 48.0284 105C42.7906 105 38.5446 100.216 38.5446 94.3143C38.5446 88.4127 44.8229 83 50.0607 83C55.2985 83 59.5446 87.7842 59.5446 93.6857Z';
-const MZ_SHINE_L = 'M10.4664 94.5921C11.4504 98.7851 9.91929 103.202 7.88898 103.678C5.85867 104.155 3.41509 101.142 2.43107 96.949C1.44706 92.7561 2.9782 88.3393 5.00851 87.8628C7.03881 87.3863 9.4824 90.3991 10.4664 94.5921Z';
+const MZ_BODY_FILL = `<path d="${MZ_BODY}" fill-rule="evenodd"/>`;
+// Volume : tout est peint à l'intérieur de la silhouette (découpe), sans filtre, pour rester léger. La lumière vient d'en
+// haut à gauche ; l'ombre bleutée tourne sous le menton, le long du dos et derrière le bras ; un reflet turquoise au bord.
+const MZ_VOL = k => `<g clip-path="url(#${k}c)">
+      <rect x="-10" y="-5" width="180" height="250" fill="url(#${k}w)"/>
+      <ellipse cx="72" cy="78" rx="98" ry="84" transform="rotate(-24 72 78)" fill="url(#${k}h)"/>
+      <path d="M20 130Q72 146 101 130.5Q114 123 122 114L152 150V180H20Z" fill="url(#${k}n)"/>
+      <path d="M101 133Q92 150 98 168Q108 178 128 187L122 199L128 224L150 240V160Q124 140 101 133Z" fill="#8fa5d3" opacity=".2"/>
+      <path d="M99 160Q109 175 124 182" fill="none" stroke="#7088bd" stroke-opacity=".55" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="64" cy="184" rx="22" ry="32" transform="rotate(9 64 184)" fill="url(#${k}y)"/>
+      <path d="M38 214Q56 232 80 212V240H36Z" fill="#8fa5d3" opacity=".3"/><path d="M94 224Q112 236 130 224V244H94Z" fill="#8fa5d3" opacity=".34"/>
+      <path d="M52 224q1 3 4 4M59 223q1 3 4 4M110 230q1 3 4 4M117 229q1 3 4 3" fill="none" stroke="#7088bd" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
+      <path d="M133 160Q142 156 146 164" fill="none" stroke="#7088bd" stroke-opacity=".4" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M2 62Q-4 110 26 130" fill="none" stroke="#7df3ee" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="60" cy="42" rx="34" ry="14" transform="rotate(-26 60 42)" fill="#fff" opacity=".85"/>
+    </g>`;
+// Les aigrettes : blanches à la base, turquoise vers la pointe, avec leurs plumes marquées.
+const MZ_TUFT_ART = k => MZ_TUFTS.map((d, i) => `<path d="${d}" fill="url(#${k}${i < 2 ? 't' : 'u'})"/>`).join('')
+  + '<g fill="none" stroke="#6f8ec4" stroke-opacity=".5" stroke-width="2.2" stroke-linecap="round"><path d="M64 14Q42 27 29 43"/><path d="M141 9Q121 18 108 28"/><path d="M137 29Q120 38 110 45"/></g>';
+// Un œil : blanc nacré teinté, iris turquoise, pupille, deux reflets, et une paupière sombre qui donne le regard.
+const mzEye = (k, d, side) => side === 'r'
+  ? `<g class="mz-eye"><path d="M41.5 90Q52 69 94.5 67.5Q88 86 70 90Z" fill="url(#${k}e)"/><path d="${d}" fill="url(#${k}e)"/><g clip-path="url(#${k}er)"><ellipse cx="65" cy="87" rx="18" ry="20" fill="url(#${k}i)"/><ellipse cx="63" cy="87" rx="8.5" ry="12" fill="#06303d"/><path d="M36 92Q52 74 100 71V58H36Z" fill="#06303d" opacity=".25"/></g><path d="M41.5 90Q52 69 94.5 67.5" fill="none" stroke="#0d3a49" stroke-width="4.6" stroke-linecap="round"/><ellipse cx="55.5" cy="83.5" rx="5" ry="4.4" fill="#fff"/><circle cx="70" cy="96" r="2.4" fill="#fff" opacity=".85"/></g>`
+  : `<g class="mz-eye"><path d="${d}" fill="url(#${k}e)"/><g clip-path="url(#${k}el)"><ellipse cx="9" cy="94" rx="7" ry="12" fill="url(#${k}i)"/><ellipse cx="8" cy="94" rx="3.4" ry="7.5" fill="#06303d"/></g><path d="M8.5 77Q18 87 17 98" fill="none" stroke="#0d3a49" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="6.8" cy="89" rx="2" ry="2.6" fill="#fff"/></g>`;
+const MZ_MOUTH = {
+  smile: '<path d="M20 114Q26 121 35 116" fill="none" stroke="#2b5364" stroke-width="3" stroke-linecap="round"/>',
+  open: '<path d="M19 113Q28 116 37 113Q36 126 27 125Q20 124 19 113Z" fill="#2b5364"/><path d="M22.5 121Q28 117.5 33.5 121Q31 125 27 125Q24 124.5 22.5 121Z" fill="#ff8fa6"/>',
+  oh: '<ellipse cx="27" cy="117" rx="4.2" ry="5.2" fill="#2b5364"/>',
+};
 /* Positions : le corps est déplacé ou tourné, avec un détail dessiné autour et des yeux qui vont avec.
    wave « coucou » · sleep couchée, endormie · jump en l'air, ravie · flip la tête en bas · cold emmitouflée dans son écharpe. */
 const MZ_LINE = 'fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"';
@@ -1154,31 +1183,32 @@ function mascotSvg(mood = 'happy', pose = '', fit = S.outfit) {
   const hat = wearOf(fit.hat), neck = wearOf(fit.neck), bg = wearOf(fit.bg);
   const P = MZ_POSE[pose] || {}, shut = MZ_SHUT[P.eyes], sh = P.shadow || [88, 236, 46, 6];
   if (P.eyes === 'wow') mood = 'wow';
-  const lid = d => `<path d="${d}" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`;
-  // Humeurs : « wink » ferme le grand œil (un trait), « wow » ouvre grand les yeux.
-  const eyeR = mood === 'wink'
-    ? `<path class="mz-wink" d="M45 100Q58 76 94 70" fill="none" stroke="url(#${k}e)" stroke-width="8" stroke-linecap="round"/>`
-    : `<g class="mz-eye"><path d="${MZ_EYE_R}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_R}" fill="#FBFBFB"/></g>`;
+  const lid = d => `<path d="${d}" fill="none" stroke="#12707c" stroke-width="7.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4fe3e0" stroke-width="3" stroke-linecap="round"/>`;
+  // Humeurs : « wink » ferme le grand œil (un trait), « wow » ouvre grand les yeux et la bouche.
+  const eyeR = mood === 'wink' ? `<g class="mz-wink">${lid('M45 97Q62 76 93 77')}</g>` : mzEye(k, MZ_EYE_R, 'r');
+  const mouth = P.eyes === 'zz' ? '' : MZ_MOUTH[P.eyes === 'joy' || mood === 'wink' ? 'open' : mood === 'wow' ? 'oh' : 'smile'];
+  const g = (id, x1, y1, x2, y2, stops) => `<linearGradient id="${k}${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
   return `<svg class="mz-svg mz-${mood}${pose ? ' mz-p-' + pose : ''}" viewBox="-28 -6 212 252" aria-hidden="true">
     <defs>
-      <linearGradient id="${k}e" ${shut ? 'gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="106"' : 'x1="0" y1="0" x2="0" y2="1"'}><stop offset="0" stop-color="#82F9F5"/><stop offset=".45" stop-color="#D2F5DD"/><stop offset="1" stop-color="#82F9F5"/></linearGradient>
-      <filter id="${k}n" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="2" numOctaves="3" seed="9206" stitchTiles="stitch" result="noise"/>
-        <feColorMatrix in="noise" type="luminanceToAlpha" result="a"/>
-        <feComponentTransfer in="a" result="d"><feFuncA type="discrete" tableValues="1 1 1 1 1 0 0 0 0 0"/></feComponentTransfer>
-        <feComposite operator="in" in2="SourceGraphic" in="d" result="dc"/>
-        <feFlood flood-color="rgba(0,0,0,.25)"/><feComposite operator="in" in2="dc"/>
-        <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>
-      </filter>
+      ${g('w', 30, 0, 110, 240, [[0, '#ffffff'], [.6, '#f4f8ff'], [1, '#dfe8f8']])}
+      ${g('t', 60, 34, 10, 56, [[0, '#ffffff'], [.45, '#e9fbfb'], [1, '#8feeea']])}
+      ${g('u', 98, 40, 154, 4, [[0, '#ffffff'], [.4, '#eafafb'], [1, '#79e8e5']])}
+      ${g('e', 0, 66, 0, 106, [[0, '#bff5f0'], [.5, '#f2fffb'], [1, '#d3faf4']])}
+      ${g('i', 0, 72, 0, 106, [[0, '#0b7f92'], [.45, '#19bcc4'], [1, '#7ffbf0']])}
+      <radialGradient id="${k}h"><stop offset=".62" stop-color="#8da6da" stop-opacity="0"/><stop offset=".86" stop-color="#8da6da" stop-opacity=".34"/><stop offset="1" stop-color="#7b93cc" stop-opacity=".5"/></radialGradient>
+      <linearGradient id="${k}n" gradientUnits="userSpaceOnUse" x1="66" y1="134" x2="72" y2="170"><stop offset="0" stop-color="#6f88c4" stop-opacity=".62"/><stop offset="1" stop-color="#6f88c4" stop-opacity="0"/></linearGradient>
+      <radialGradient id="${k}y"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${k}b"><stop offset="0" stop-color="#ff9db4" stop-opacity=".7"/><stop offset="1" stop-color="#ff9db4" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${k}s"><stop offset=".3" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <clipPath id="${k}c"><path d="${MZ_BODY}" clip-rule="evenodd"/></clipPath><clipPath id="${k}er"><path d="${MZ_EYE_R}"/><path d="M41.5 90Q52 69 94.5 67.5L80 90Z"/></clipPath><clipPath id="${k}el"><path d="${MZ_EYE_L}"/></clipPath>
     </defs>
-    ${bg ? bg.art(k) : ''}<ellipse cx="${sh[0]}" cy="${sh[1]}" rx="${sh[2]}" ry="${sh[3]}" fill="#000" opacity=".4"/>${P.deco || ''}
+    ${bg ? bg.art(k) : ''}<ellipse cx="${sh[0]}" cy="${sh[1]}" rx="${sh[2] * 1.2}" ry="${sh[3] * 1.5}" fill="url(#${k}s)"/>${P.deco || ''}
     <g class="mz-float"><g${P.t ? ` transform="${P.t}"` : ''}><g class="mz-body">
-      <path d="${MZ_BODY}" fill="#FBFBFB" fill-rule="evenodd"/>
-      <g class="mz-tufts">${MZ_TUFTS.map(d => `<path d="${d}" fill="#FBFBFB"/>`).join('')}</g>
-      <g class="mz-eyes">${shut ? shut.map(lid).join('') : `
-        ${eyeR}
-        <g class="mz-eye"><path d="${MZ_EYE_L}" fill="url(#${k}e)" filter="url(#${k}n)"/><path d="${MZ_SHINE_L}" fill="#FBFBFB"/></g>`}
-      </g>${neck ? neck.art(k) : P.over || ''}${hat ? hat.art(k) : ''}
+      <g fill="#f7faff">${MZ_BODY_FILL}</g>${MZ_VOL(k)}
+      <g class="mz-tufts">${MZ_TUFT_ART(k)}</g>
+      <g class="mz-face"><ellipse cx="74" cy="114" rx="13" ry="8" fill="url(#${k}b)"/>${mouth}</g>
+      <g class="mz-eyes">${shut ? shut.map(lid).join('') : eyeR + mzEye(k, MZ_EYE_L, 'l')}
+      </g>${neck ? neck.art(k) : P.over || ''}${hat ? `${hat.id === 'fleur' ? '' : `<path d="M6 60Q70 28 138 44L134 56Q74 44 12 74Z" fill="#3f5796" opacity=".28" clip-path="url(#${k}c)"/>`}${hat.art(k)}` : ''}
     </g></g></g></svg>`;
 }
 // Le nuage d'apparition : des bulles blanches qui gonflent puis s'effacent.
@@ -1911,9 +1941,10 @@ function claim(scope, el) {
 }
 
 /* ============================== Navigation : barre flottante ============================== */
+// Grand écran (iPad, ordinateur) : la barre est à la verticale, à gauche ; sur ordinateur, elle porte le nom des onglets.
 // Onglets : « home » (l'écran principal), « tips » (rubriques), « panel » (progression, plein écran sur téléphone ;
 // sur grand écran il est toujours affiché à droite, l'onglet disparaît).
-const wide = matchMedia('(min-width: 980px)');
+const wide = matchMedia('(min-width: 744px) and (min-height: 500px)');
 let tab = 'home';
 const PAGES = { panel: '#panel', tips: '#tips', settings: '#settings', shop: '#shopPage', friends: '#friendsPage' };
 function setTab(name, fromHistory) {
@@ -1952,13 +1983,16 @@ function applyCalm() {
 }
 calmOS.addEventListener?.('change', () => document.documentElement.classList.toggle('calm', calm.matches));
 let pillAt = null;                                   // position actuelle de la bulle { x, w }
-function setPill(x, w) { const p = $('#tabPill'); p.style.width = w + 'px'; p.style.transform = `translateX(${x}px)`; pillAt = { x, w }; }
+// Le long de la barre : x et w sont une position et une longueur, horizontales ou verticales selon l'écran.
+const tabAt = b => wide.matches ? { x: b.offsetTop, w: b.offsetHeight } : { x: b.offsetLeft, w: b.offsetWidth };
+const pillCss = (x, w, sq = 1) => wide.matches ? { width: '', height: w + 'px', transform: `translateY(${x}px) scaleX(${sq})` } : { width: w + 'px', height: '', transform: `translateX(${x}px) scaleY(${sq})` };
+function setPill(x, w) { Object.assign($('#tabPill').style, pillCss(x, w)); pillAt = { x, w }; }
 function placePill(instant) {
   const btn = document.querySelector(`.tab[data-tab="${tab}"]`), pill = $('#tabPill');
   document.querySelectorAll('.tab[data-tab]').forEach(b => { const on = b === btn; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   pill.style.opacity = btn ? '' : '0';                // profil et paramètres : pas d'onglet, la bulle s'efface
   if (!btn || !btn.offsetWidth) return;
-  const from = pillAt, to = { x: btn.offsetLeft, w: btn.offsetWidth };
+  const from = pillAt, to = tabAt(btn);
   if (pill.getAnimations) pill.getAnimations().forEach(a => a.cancel());
   setPill(to.x, to.w);
   if (instant === true || !from || calm.matches || !pill.animate || (Math.abs(from.x - to.x) < 1 && Math.abs(from.w - to.w) < 1)) return;
@@ -1968,7 +2002,7 @@ function placePill(instant) {
     const l = right ? fl + (tl - fl) * trail : fl + (tl - fl) * lead, r = right ? fr + (tr - fr) * lead : fr + (tr - fr) * trail;
     return { l, w: Math.max(r - l, 8) };
   };
-  const k = (f, sy) => ({ width: f.w + 'px', transform: `translateX(${f.l}px) scaleY(${sy})` });
+  const k = (f, sq) => { const c = pillCss(f.l, f.w, sq); return wide.matches ? { height: c.height, transform: c.transform } : { width: c.width, transform: c.transform }; };
   const over = right ? { l: tl + 3, w: to.w - 1 } : { l: tl - 3, w: to.w - 1 };
   pill.animate([
     { ...k({ l: fl, w: from.w }, 1), easing: 'cubic-bezier(.4,0,.6,1)' },
@@ -1982,27 +2016,29 @@ function placePill(instant) {
 function wobble() {
   const bar = $('#tabbar');
   if (calm.matches || !bar.animate) return;
+  if (wide.matches) return;                          // à la verticale, la bulle bouge seule
   bar.animate([{ scale: '1 1' }, { scale: '1.025 .96' }, { scale: '.992 1.015' }, { scale: '1 1' }], { duration: 480, easing: 'ease-out' });
 }
 
 function bindTabbar() {
   const bar = $('#tabbar'), pill = $('#tabPill'), tabs = [...bar.querySelectorAll('.tab')];
   let d = null, eat = false;
-  const under = x => tabs.reduce((a, b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - x) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - x) ? b : a);
+  const mid = b => { const p = tabAt(b); return p.x + p.w / 2; }, along = e => wide.matches ? e.clientY : e.clientX;
+  const under = x => tabs.reduce((a, b) => Math.abs(mid(b) - x) < Math.abs(mid(a) - x) ? b : a);
   bar.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    d = { x0: e.clientX, id: e.pointerId, on: false, hov: null };
+    d = { x0: along(e), id: e.pointerId, on: false, hov: null };
   });
   bar.addEventListener('pointermove', e => {
     if (!d || e.pointerId !== d.id) return;
     if (!d.on) {
-      if (Math.abs(e.clientX - d.x0) < 8) return;
+      if (Math.abs(along(e) - d.x0) < 8) return;
       d.on = true; try { bar.setPointerCapture(d.id); } catch {}
       if (pill.getAnimations) pill.getAnimations().forEach(a => a.cancel());
       pill.classList.add('drag'); bar.classList.add('dragging');
     }
-    const x = e.clientX - bar.getBoundingClientRect().left, h = under(x), first = tabs[0], last = tabs[tabs.length - 1];
-    const w = h.offsetWidth, min = first.offsetLeft, max = last.offsetLeft + last.offsetWidth - w;
+    const box = bar.getBoundingClientRect(), x = along(e) - (wide.matches ? box.top : box.left), h = under(x), first = tabs[0], last = tabs[tabs.length - 1];
+    const w = tabAt(h).w, min = tabAt(first).x, max = tabAt(last).x + tabAt(last).w - w;
     setPill(clamp(x - w / 2, min - 6, max + 6), w);                 // un peu d'élasticité au bout de la barre
     if (h !== d.hov) { if (d.hov) d.hov.classList.remove('hov'); h.classList.add('hov'); if (d.hov) haptic('tick'); d.hov = h; }
   });
@@ -2028,11 +2064,11 @@ function bindTabbar() {
 function liquidLens() {
   const bar = $('#tabbar');
   if (IOS || !/Chrome\//.test(navigator.userAgent) || !bar.offsetWidth) return;
-  const W = Math.round(bar.offsetWidth), H = Math.round(bar.offsetHeight), r = H / 2, band = Math.min(18, r);
+  const W = Math.round(bar.offsetWidth), H = Math.round(bar.offsetHeight), r = Math.min(W, H) / 2, band = Math.min(18, r);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), img = g.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const cx = clamp(x + .5, r, W - r), vx = x + .5 - cx, vy = y + .5 - r, len = Math.hypot(vx, vy) || 1;
+    const cx = clamp(x + .5, r, W - r), cy = clamp(y + .5, r, H - r), vx = x + .5 - cx, vy = y + .5 - cy, len = Math.hypot(vx, vy) || 1;
     const edge = r - len, m = edge < band ? Math.pow(1 - Math.max(edge, 0) / band, 2) : 0;
     const i = (y * W + x) * 4;
     img.data[i] = 128 - (vx / len) * m * 127; img.data[i + 1] = 128 - (vy / len) * m * 127; img.data[i + 2] = 128; img.data[i + 3] = 255;
@@ -2114,7 +2150,7 @@ function renderTips() {
         ${ptPop === qid ? quizPopHTML(r, qOk, qLocked) : ''}</div>` : '';
     const opened = !!S.rubChest[r.id], key = 'chest:' + r.id;
     const chest = `<div class="pt-row" style="--x:${x(r.tips.length + 1)}">
-      ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${chestIco()}</button>${opened ? `<span class="pt-chk" aria-hidden="true">${ico('Check')}</span>` : ''}
+      ${full && !opened ? SPARK : ''}<button class="pt-chest ${opened ? 'opened' : full ? 'ready' : 'locked'}" data-chest="${r.id}" aria-label="Coffre de la rubrique ${esc(r.name)}">${opened || full ? chestArt('commun', { open: opened }) : chestIco()}</button>${opened ? `<span class="pt-chk" aria-hidden="true">${ico('Check')}</span>` : ''}
       ${ptPop === key ? chestPopHTML(r, opened, all - n, qOk) : ''}</div>`;
     // Une rubrique encore fermée (sa 1re étape est verrouillée) : tout son chemin est grisé, mascotte comprise.
     const shut = stepLocked(r.tips[0] ? r.tips[0].id : 'quiz:' + r.id);
@@ -3128,296 +3164,248 @@ function reachGoals(n) {
   if (got.length) { save(); renderCoins(); renderChest(); }
   return got;
 }
-// Flamme de la série, en aplat : une silhouette ronde avec une grande pointe et une petite à gauche, et un cœur en goutte
-// plus clair. Les deux tracés ont 6 courbes, comme toutes les formes de la transformation (pour passer de l'une à l'autre).
+// Flamme de la série : une silhouette ronde avec une grande pointe et une petite à gauche, une couche intermédiaire et
+// un cœur en goutte plus clair. Les tracés ont 6 courbes : la couche du milieu est à mi-chemin entre les deux autres.
 const FLAME = {
   out: [60, 6, 66, 10, 90, 48, 89, 76, 88, 100, 70, 114, 50, 114, 30, 114, 11, 100, 11, 78, 11, 62, 15, 46, 23, 36, 27, 36, 36, 50, 41, 52, 44, 34, 54, 10, 60, 6],
   core: [53, 60, 62, 74, 70, 84, 70, 94, 70, 104, 61, 110, 50, 110, 39, 110, 30, 104, 30, 94, 30, 86, 34, 80, 39, 74, 43, 70, 47, 66, 50, 62, 51, 61, 52, 60, 53, 60],
 };
+FLAME.mid = FLAME.out.map((v, i) => v + (FLAME.core[i] - v) * .5);
 const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
-const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/><path class="ff-l" d="M0 0"/></svg>`;
+const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-l" d="M0 0"/><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-m" d="${flamePath(FLAME.mid)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
 
 /* ---- Flammes vivantes ----
-   Chaque flamme allumée à l'écran (.fl-live) est redessinée à chaque image, comme un vrai feu : le pied reste posé, et
-   plus on monte, plus ça bouge. Tout est indépendant : la grande pointe lèche vers le haut par à-coups, la petite
-   pointe a son propre rythme, des ondulations remontent le long des flancs, le cœur bouge en décalé, et de temps en
-   temps une petite langue de feu se détache de la pointe et s'envole. Le mouvement mélange des sinusoïdes de
-   fréquences sans rapport entre elles : il ne se répète jamais. Chaque flamme a sa graine, deux flammes ne bougent pas
-   ensemble. Une flamme éteinte ne bouge pas ; rien ne bouge si l'appareil demande moins d'animations. */
+   Chaque flamme allumée à l'écran (.fl-live) est redessinée à chaque image. Son contour est découpé en une quarantaine
+   de points, et c'est un courant d'air chaud qui les emporte : des ondes naissent au pied et montent en s'amplifiant,
+   la flamme serpente au lieu de se balancer d'un bloc, elle enfle et se pince au passage de chaque bouffée. Sa grande
+   pointe s'étire puis retombe ; la petite, à gauche, et une troisième qui pousse sur le flanc droit grandissent, se
+   courbent et se détachent en langues de feu, qui montent en s'éteignant. Le milieu et le cœur suivent en retard.
+   _gust : un coup de vent (embrasement, toucher) qui se calme en une seconde. Chaque flamme a sa graine. Une flamme
+   éteinte ne bouge pas ; rien ne bouge en mode calme. */
 const LIVE = (() => {
-  const N = (t, s) => Math.sin(t * 1.9 + s) * .45 + Math.sin(t * 3.3 + s * 1.7) * .33 + Math.sin(t * 5.9 + s * 2.9) * .22;
-  const near = (x, y, c, r2) => c ? Math.exp(-((x - c[0]) ** 2 + (y - c[1]) ** 2) / r2) : 0;
-  // a : tracé de base ; big / small : centres des pointes (la petite pointe n'existe que sur le contour).
-  function bend(a, t, k, sd, big, small) {
-    const sway = N(t * .8, sd) * 8 * k, lean = N(t * 1.3, sd + 30) * .05 * k;          // le haut se balance, s'élargit
-    const stretch = N(t * 1.6, sd + 4) * 5 * k;                                          // s'allonge, se tasse
-    const lick = Math.max(0, N(t * 2.7, sd + 9)) * 11 * k;                               // la pointe lèche vers le haut
-    const smX = N(t * 2.2, sd + 13) * 7 * k, smY = N(t * 3.1, sd + 17) * 5 * k;          // la petite pointe, à son rythme
-    const out = new Array(a.length);
+  const SUB = 7;                                                     // points par courbe
+  const cutUp = a => { const p = []; for (let i = 0; i + 7 < a.length; i += 6) for (let j = 0; j < SUB; j++) {
+    const t = j / SUB, u = 1 - t, b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    p.push(b[0] * a[i] + b[1] * a[i + 2] + b[2] * a[i + 4] + b[3] * a[i + 6], b[0] * a[i + 1] + b[1] * a[i + 3] + b[2] * a[i + 5] + b[3] * a[i + 7]); } return p; };
+  const PTS = { out: cutUp(FLAME.out), mid: cutUp(FLAME.mid), core: cutUp(FLAME.core) };
+  const near = (x, y, cx, cy, r2) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / r2);
+  // Une langue grandit lentement puis lâche d'un coup : 0 → 1 en 80 % du cycle, retombée rapide.
+  const grow = p => p < .8 ? (p / .8) ** 1.6 : (1 - (p - .8) / .2) ** 2;
+  const cyc = (t, s, d) => { const p = t / d + s; return p - Math.floor(p); };
+  function shape(a, t, k, s, tips) {
+    const out = new Array(a.length), gu = 1 + .3 * Math.sin(t * .9 + s) + .25 * Math.sin(t * 2.3 + s * 1.7);     // le vent se lève et tombe
+    const lick = grow(cyc(t, s * .37, 1.15)), left = grow(cyc(t, s * .61, .93)), right = grow(cyc(t, s * .83 + .4, 1.37));
     for (let i = 0; i < a.length; i += 2) {
-      const x = a[i], y = a[i + 1], h = Math.max(0, (114 - y) / 108), h2 = h * h;
-      const ripple = N(t * 2.4 - y * .045, sd + 21) * 3.8 * k * h;                       // l'onde monte le long des flancs
-      const dB = near(x, y, big, 450), dS = near(x, y, small, 220);
-      out[i] = x + sway * h2 + ripple + smX * dS + (x - 50) * h * lean;
-      out[i + 1] = y - stretch * h2 - lick * dB - smY * dS;
+      const x = a[i], y = a[i + 1], h = Math.max(0, (114 - y) / 108), up = h ** 1.45;
+      const snake = (Math.sin(t * 5.4 - h * 4.6 + s) * 5.6 + Math.sin(t * 8.7 - h * 8.3 + s * 2.1) * 2.6) * gu;  // l'onde qui monte
+      const puff = 1 + (Math.sin(t * 6.8 - h * 7.4 + s * 1.3) * .1 + Math.sin(t * 3.1 - h * 4 + s) * .05) * Math.min(1, h * 2.2) * k;
+      let dx = snake * up * k, dy = -(Math.sin(t * 4.1 + s) * 2.4 + 1.5) * h * h * k;
+      if (tips) {
+        const T = near(x, y, 60, 6, 420), L = near(x, y, 24, 38, 150), R = near(x, y, 87, 60, 190);
+        dy -= (lick * 17 * T + left * 17 * L + right * 13 * R) * k;
+        dx += (lick * Math.sin(t * 7 + s) * 5 * T - left * 3 * L + right * 7 * R) * k;
+      } else dy -= lick * 9 * near(x, y, 54, 58, 260) * k;
+      out[i] = 50 + (x - 50) * puff + dx; out[i + 1] = y + dy;
     }
     return out;
   }
-  const drop = (x, y, r) => { const f = v => +v.toFixed(1);
-    return `M${f(x)},${f(y - 2.2 * r)}C${f(x + .4 * r)},${f(y - 1.2 * r)} ${f(x + r)},${f(y - .5 * r)} ${f(x + r)},${f(y + .1 * r)}C${f(x + r)},${f(y + .7 * r)} ${f(x + .55 * r)},${f(y + r)} ${f(x)},${f(y + r)}C${f(x - .55 * r)},${f(y + r)} ${f(x - r)},${f(y + .7 * r)} ${f(x - r)},${f(y + .1 * r)}C${f(x - r)},${f(y - .5 * r)} ${f(x - .4 * r)},${f(y - 1.2 * r)} ${f(x)},${f(y - 2.2 * r)}Z`; };
+  // Contour lissé : chaque point devient le sommet d'une courbe entre les milieux de ses voisins.
+  const path = a => { const n = a.length, f = v => Math.round(v * 10) / 10; let d = '';
+    for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, mx = (a[i] + a[j]) / 2, my = (a[i + 1] + a[j + 1]) / 2;
+      d += i ? `Q${f(a[i])} ${f(a[i + 1])} ${f(mx)} ${f(my)}` : `M${f((a[0] + a[n - 2]) / 2)} ${f((a[1] + a[n - 1]) / 2)}Q${f(a[0])} ${f(a[1])} ${f(mx)} ${f(my)}`; }
+    return d + 'Z'; };
+  // Une langue détachée : une goutte pointue, courbée par le vent.
+  const tongue = (x, y, r, b) => { const f = v => Math.round(v * 10) / 10;
+    return `M${f(x + b)} ${f(y - 2.5 * r)}C${f(x + .5 * r + b * .5)} ${f(y - 1.2 * r)} ${f(x + r)} ${f(y - .5 * r)} ${f(x + r)} ${f(y + .1 * r)}C${f(x + r)} ${f(y + 1.25 * r)} ${f(x - r)} ${f(y + 1.25 * r)} ${f(x - r)} ${f(y + .1 * r)}C${f(x - r)} ${f(y - .5 * r)} ${f(x - .4 * r + b * .5)} ${f(y - 1.2 * r)} ${f(x + b)} ${f(y - 2.5 * r)}Z`; };
+  const REST = { o: flamePath(FLAME.out), m: flamePath(FLAME.mid), c: flamePath(FLAME.core) };
+  const TIPS = [[0, .37, 1.15, 0], [27 * 2, .61, .93, 0], [11 * 2, .83, 1.37, .4]];      // [point du contour, graine, cycle, départ]
   let els = [], dirty = true, raf = 0;
-  const lit = el => el.closest('.lit, .sp-evo.on, .sf');
+  const lit = el => el.closest('.lit, .sp-evo.on, .sf-fire.hot, .sf-evo');
   function frame(now) {
     raf = 0;
     if (dirty) { els = [...document.querySelectorAll('.fl-live')]; dirty = false; }
-    if (calm.matches || document.hidden || !els.length) return;
+    if (calm.matches || document.hidden || !els.length) {
+      if (calm.matches) els.forEach(el => { if (el._lv) rest(el); });
+      return;
+    }
     const t = now / 1000;
     for (const el of els) {
-      const o = el.querySelector('.ff-o'), c = el.querySelector('.ff-c'), l = el.querySelector('.ff-l');
-      if (!o || !c) continue;
+      const v0 = el._lv || (el._lv = { p: ['.ff-o', '.ff-m', '.ff-c', '.ff-l'].map(q => el.querySelector(q)), on: false });
+      if (!v0.p[0]) continue;
       const box = el.getBoundingClientRect();
       if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;            // pas à l'écran : on ne dessine pas
-      if (!lit(el)) {                                                                  // éteinte : posée, immobile
-        if (el._lv) { o.setAttribute('d', flamePath(FLAME.out)); c.setAttribute('d', flamePath(FLAME.core)); if (l) l.setAttribute('d', 'M0 0'); el._lv = null; }
-        continue;
-      }
-      const v = el._lv || (el._lv = { sd: Math.random() * 100, born: t, next: t + .6 + Math.random() * 1.5, fly: null });
-      const k = Math.min(1, (t - v.born) / .45), tt = t + v.sd;                      // la flamme s'éveille en douceur
-      const out = bend(FLAME.out, tt, k, v.sd, [60, 6], [25, 38]);
-      o.setAttribute('d', flamePath(out));
-      c.setAttribute('d', flamePath(bend(FLAME.core, tt * 1.12 + .7, k * .8, v.sd + 50, [53, 60], null)));
-      if (!l) continue;
-      if (box.width < 40) { if (v.fly !== 0) { l.setAttribute('d', 'M0 0'); v.fly = 0; } continue; }   // trop petite pour ça
-      if (!v.fly && t >= v.next) v.fly = { t0: t, x: out[0], y: out[1], dx: (Math.random() - .5) * 10, du: .5 + Math.random() * .3, r: 3.5 + Math.random() * 2 };
-      if (v.fly) {                                                                     // une langue de feu s'envole
-        const p = (t - v.fly.t0) / v.fly.du;
-        if (p >= 1) { l.setAttribute('d', 'M0 0'); v.fly = null; v.next = t + .9 + Math.random() * 2.2; }
-        else { l.setAttribute('d', drop(v.fly.x + v.fly.dx * p, v.fly.y + 6 - 28 * p, v.fly.r * (1 - .75 * p))); l.style.opacity = (1 - p) ** 1.5; }
-      }
+      if (!lit(el)) { if (v0.on) rest(el); continue; }                                 // éteinte : posée, immobile
+      if (!v0.on) Object.assign(v0, { on: true, sd: Math.random() * 100, born: t, last: [], fly: [] });
+      const v = v0, gust = el._gust ? el._gust.a * Math.exp(-(t - el._gust.t) * 2.6) : 0;
+      const k = Math.min(1, (t - v.born) / .35) * (1 + Math.max(0, gust)), tt = t + v.sd;
+      const out = shape(PTS.out, tt, k, v.sd, true);
+      v.p[0].setAttribute('d', path(out));
+      if (v.p[1]) v.p[1].setAttribute('d', path(shape(PTS.mid, tt - .07, k * .85, v.sd, false)));
+      v.p[2].setAttribute('d', path(shape(PTS.core, tt - .13, k * .7, v.sd, false)));
+      if (!v.p[3] || box.width < 40) continue;                                         // trop petite pour les langues
+      TIPS.forEach(([pt, a, d, o], i) => {                                             // une pointe lâche : sa langue s'envole
+        const n = Math.floor(tt / d + v.sd * a + o - .8);
+        if (v.last[i] != null && n > v.last[i]) v.fly.push({ t, x: out[pt], y: out[pt + 1] + 5, vx: (Math.random() - .4) * 14, r: (i ? 3 : 4.4) + Math.random() * 1.6, du: .55 + Math.random() * .3, s: Math.random() * 9 });
+        v.last[i] = n;
+      });
+      v.fly = v.fly.filter(f => t - f.t < f.du);
+      v.p[3].setAttribute('d', v.fly.map(f => { const p = (t - f.t) / f.du, sw = Math.sin(t * 9 + f.s) * 3 * p; return tongue(f.x + f.vx * p + sw, f.y - 36 * p ** .85, f.r * (1 - p) ** .75, sw); }).join('') || 'M0 0');
     }
     raf = requestAnimationFrame(frame);
   }
+  function rest(el) { const p = el._lv.p; p[0].setAttribute('d', REST.o); if (p[1]) p[1].setAttribute('d', REST.m); p[2].setAttribute('d', REST.c); if (p[3]) p[3].setAttribute('d', 'M0 0'); el._lv = null; }
   const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
   new MutationObserver(() => { dirty = true; go(); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', go);
   calm.addEventListener?.('change', go);
-  return { go, bend };
+  return { go, gust: (el, a = 1.5) => { if (el) el._gust = { t: performance.now() / 1000, a }; } };
 })();
-// Formes de la transformation (viewBox de la flamme, 100 × 120, sol à y = 114) : flamme grise → sa pointe plie → elle
-// fond → galet (il prend la couleur) → boule qui décolle → goutte → elle flotte → chute étirée → flaque à l'impact →
-// la flamme pointe → elle jaillit étirée, s'écrase, se pose. Les formes à 4 courbes sont recoupées en 6 (sans changer
-// leur dessin) pour suivre celles de la flamme.
-// Fluidité : une courbe continue passe par toutes les formes (vitesse qui ne retombe pas à zéro à chaque étape, sauf
-// aux arrêts voulus ; cassure nette à l'impact), puis elle est échantillonnée à 60 images par seconde.
-const MORPH = (() => {
-  const S4 = {
-    slump: [64, 60, 76, 60, 88, 76, 88, 92, 88, 108, 70, 114, 50, 114, 30, 114, 13, 107, 13, 93, 13, 74, 40, 58, 64, 60],
-    pill: [50, 86, 70, 86, 86, 88, 86, 100, 86, 112, 70, 114, 50, 114, 30, 114, 14, 112, 14, 100, 14, 88, 30, 86, 50, 86],
-    pill2: [50, 84, 71, 84, 87, 87, 87, 99, 87, 112, 70, 114, 50, 114, 30, 114, 13, 112, 13, 99, 13, 87, 29, 84, 50, 84],
-    ball: [50, 48, 64, 49, 76, 61, 76, 76, 76, 92, 64, 104, 50, 104, 36, 104, 24, 92, 24, 76, 24, 61, 36, 49, 50, 48],
-    drop: [50, 6, 57, 22, 76, 38, 76, 58, 76, 73, 64, 84, 50, 84, 36, 84, 24, 73, 24, 58, 24, 38, 43, 22, 50, 6],
-    fall: [50, 20, 56, 38, 70, 62, 70, 84, 70, 101, 61, 112, 50, 112, 39, 112, 30, 101, 30, 84, 30, 62, 44, 38, 50, 20],
-    splat: [50, 90, 74, 90, 91, 96, 91, 106, 91, 113, 72, 114, 50, 114, 28, 114, 9, 113, 9, 106, 9, 96, 26, 90, 50, 90],
-    rise: [56, 68, 70, 76, 87, 90, 87, 104, 87, 113, 70, 114, 50, 114, 30, 114, 13, 113, 13, 104, 13, 90, 40, 80, 56, 68],
-  };
-  // Recoupe la 4e courbe (flanc gauche → sommet) en trois, au tiers puis à la moitié du reste (de Casteljau).
-  const cut = (p, t) => { const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const [a, b, c, e] = p, ab = l(a, b), bc = l(b, c), ce = l(c, e), abc = l(ab, bc), bce = l(bc, ce), m = l(abc, bce);
-    return [[a, ab, abc, m], [m, bce, ce, e]]; };
-  const six = s => { const pt = i => [s[i], s[i + 1]], last = [pt(18), pt(20), pt(22), pt(24)];
-    const [q1, rest] = cut(last, 1 / 3), [q2, q3] = cut(rest, .5);
-    return [...s.slice(0, 20), ...[q1, q2, q3].flatMap(q => [...q[1], ...q[2], ...q[3]])]; };
-  const F = FLAME.out, FC = FLAME.core, K = {};
-  for (const k in S4) K[k] = six(S4[k]);
-  const up = (a, dy) => a.map((v, i) => i % 2 ? v + dy : v);
-  // Étirer / écraser depuis le pied (50, 114) ; pencher : le haut glisse de côté (plus il est haut, plus il bouge).
-  const sq = (a, sx, sy) => a.map((v, i) => i % 2 ? 114 - (114 - v) * sy : 50 + (v - 50) * sx);
-  const lean = (a, dx, sy = 1) => a.map((v, i, r) => { if (i % 2) return 114 - (114 - v) * sy; const h = (114 - r[i + 1]) / 108; return v + dx * h * h; });
-  // Le cœur des formes intermédiaires : la forme elle-même, plus petite et posée plus bas.
-  const core = a => { let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < a.length; i += 2) { y0 = Math.min(y0, a[i]); y1 = Math.max(y1, a[i]); }
-    const cy = (y0 + y1) / 2, k = .42, dy = (y1 - y0) * .2; return a.map((v, i) => i % 2 ? cy + (v - cy) * k + dy : 50 + (v - 50) * k); };
-  // [temps (ms), contour, cœur, mode] — mode : 'stop' (vitesse nulle), 'sharp' (cassure : l'impact), sinon continu.
-  const KEYS = [
-    [0, F, FC, 'stop'],
-    [45, lean(sq(F, 1.04, .9), 10), lean(sq(FC, 1.04, .92), 5)],        // la pointe plie
-    [95, K.slump, core(K.slump)],                                        // elle fond
-    [150, K.pill, core(K.pill)],                                         // galet
-    [270, K.pill2, core(K.pill2)],
-    [325, K.ball, core(K.ball)],                                         // boule qui décolle
-    [395, K.drop, core(K.drop)],                                         // goutte
-    [470, up(K.drop, -4), core(up(K.drop, -4)), 'stop'],                 // en haut, elle flotte
-    [580, up(K.drop, -2), core(up(K.drop, -2)), 'stop'],
-    [640, K.fall, core(K.fall), 'sharp'],                                // chute étirée
-    [670, K.splat, core(K.splat), 'sharp'],                              // impact
-    [715, K.rise, core(K.rise)],                                         // la flamme pointe
-    [770, sq(F, .86, 1.16), sq(FC, .88, 1.14)],                          // elle jaillit, étirée
-    [840, sq(F, 1.07, .93), sq(FC, 1.05, .95)],                          // s'écrase
-    [910, sq(F, .98, 1.02), sq(FC, .99, 1.01)],
-    [990, F, FC, 'stop'],                                                // posée
-  ];
-  const END = KEYS[KEYS.length - 1][0];
-  // Hermite cubique par coordonnée : tangentes de Catmull-Rom (un peu tendues), nulles aux arrêts, cassées à l'impact.
-  const TENS = .8;
-  const sample = (keys, col, t, loop) => {
-    const n = keys.length;
-    let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
-    const [t0, , , m0] = keys[i], t1 = keys[i + 1][0], h = t1 - t0, u = Math.min(1, Math.max(0, (t - t0) / h));
-    const P = j => keys[j][col];
-    const tan = (j, side) => {
-      const mode = keys[j][3];
-      if (mode === 'stop') return () => 0;
-      const a = loop ? (j === 0 ? n - 2 : j - 1) : Math.max(0, j - 1), b = loop ? (j === n - 1 ? 1 : j + 1) : Math.min(n - 1, j + 1);
-      const ta = loop && j === 0 ? keys[n - 2][0] - END_L : keys[a][0], tb = loop && j === n - 1 ? keys[1][0] + END_L : keys[b][0];
-      if (mode === 'sharp') return side > 0 ? k => (keys[b][col][k] - keys[j][col][k]) / (tb - keys[j][0]) : k => (keys[j][col][k] - keys[a][col][k]) / (keys[j][0] - ta);
-      return k => TENS * (keys[b][col][k] - keys[a][col][k]) / (tb - ta || 1);
-    };
-    const ma = tan(i, 1), mb = tan(i + 1, -1), A = P(i), B = P(i + 1);
-    const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-    return A.map((v, k) => h00 * v + h10 * h * ma(k) + h01 * B[k] + h11 * h * mb(k));
-  };
-  let END_L = 0;
-  const frames = (keys, col, dur, fps, loop) => { const out = [], N = Math.round(dur / 1000 * fps); END_L = loop ? dur : 0;
-    for (let f = 0; f <= N; f++) out.push(flamePath(sample(keys, col, f / N * dur, loop))); return out.join(';'); };
-  const main = col => `<animate class="mo-a" attributeName="d" values="${frames(KEYS, col, END, 60)}" dur="${END / 1000}s" begin="indefinite" fill="freeze"/>`;
-  const p = (sh, attr, anim) => `<path d="${flamePath(sh)}" ${attr}>${anim}</path>`;
-  return {
-    end: END,
-    drop: { o: up(K.drop, -4), c: core(up(K.drop, -4)) },        // la goutte en haut de son saut (470 ms)
-    svg: () => `<svg class="sf-morph" viewBox="0 0 100 120" aria-hidden="true" overflow="visible">
-    <g class="mo-gray">${p(F, 'fill="#3a3a3d"', main(1))}${p(FC, 'fill="#5c5c61"', main(2))}</g>
-    <g class="mo-col">${p(F, 'class="ff-o" style="fill:var(--accent)"', main(1))}${p(FC, 'class="ff-c" style="fill:var(--flame-core)"', main(2))}<path class="ff-l" d="M0 0" style="fill:var(--accent)"/></g></svg>`,
-  };
-})();
-/* ---- Apparition de la flamme : l'envol en spirale ----
-   Plus la série est longue, plus l'apparition est spectaculaire. Dès la flamme vive (7 jours), quand la goutte arrive
-   en haut de son saut, elle devient une petite flamme qui s'envole en spirale : elle tournoie en montant, penche dans
-   le sens de sa course, passe devant puis derrière (elle grossit, rapetisse), et des rubans de lumière s'enroulent
-   derrière elle en semant des étincelles ; le nombre défile pendant son vol. Puis elle revient, redevient goutte,
-   retombe sur son ombre et s'écrase : la gerbe jaillit, un arc de lumière s'ouvre au-dessus, et la flamme jaillit de la
-   flaque. Chaque forme de flamme allonge le vol, monte plus haut, ajoute des tours, des rubans, des étincelles et des
-   effets à l'impact : ondes de choc, halo, étoiles, salto, éclair, colonne de lumière, secousse, arc-en-ciel. Après un
-   an, chaque année en ajoute encore un peu. Le vol est dessiné en direct sur un canevas (60 images par seconde). */
-const FLIGHT = [
-  null,                                                                                              // étincelle : le saut simple
-  { ms: 700, rib: 1, turns: 1, h: .8, sp: 10 },                                                      // flamme vive
-  { ms: 850, rib: 2, turns: 1.3, h: .9, sp: 16, ring: 1 },                                           // brasier
-  { ms: 1000, rib: 2, turns: 1.6, h: 1, sp: 24, ring: 2, glow: 1 },                                  // flamme bleue
-  { ms: 1150, rib: 3, turns: 2, h: 1.1, sp: 32, ring: 2, glow: 1, stars: 1, flash: 1, flip: 1 },     // astrale
-  { ms: 1300, rib: 3, turns: 2.3, h: 1.2, sp: 40, ring: 3, glow: 1, stars: 1, flash: 1, flip: 1, pillar: 1, shake: 1 },   // d'or
-  { ms: 1500, rib: 4, turns: 2.7, h: 1.3, sp: 56, ring: 3, glow: 1, stars: 1, flash: 1, flip: 1, pillar: 1, shake: 1, rainbow: 1 },   // éternelle
+
+/* ---- Apparition de la flamme : la braise ----
+   1. La flamme de la veille, froide et grise, s'affaisse et se condense en une braise posée au sol.
+   2. La braise respire : elle aspire la lumière alentour, bat de plus en plus fort, une onde au sol à chaque battement.
+   3. Elle retient son souffle : tout se resserre en un point, noir, un dixième de seconde.
+   4. Embrasement : une colonne de feu jaillit, l'air se déchire en étincelles, et la flamme se dresse, trop grande,
+      puis trouve sa taille dans un ressort. Elle est déjà vivante (LIVE) : rien ne se fige entre l'entrée et la suite.
+   Chaque forme de flamme ajoute quelque chose : deux geysers (brasier), une double hélice (bleue), des étoiles et un
+   éclair (astrale), des ailes de feu et la terre qui tremble (d'or), toutes les couleurs (éternelle). Après un an,
+   chaque année en ajoute encore un peu. Le feu est dessiné en direct sur un canevas qui couvre tout l'écran. */
+const BLAZE = [
+  { ms: 620, beats: 2, rate: 90, h: 1, sparks: 14 },                                                                              // étincelle
+  { ms: 850, beats: 2, rate: 150, h: 1.25, sparks: 22 },                                                                          // flamme vive
+  { ms: 1000, beats: 3, rate: 180, h: 1.35, sparks: 30, ring: 1, jets: 1 },                                                       // brasier
+  { ms: 1150, beats: 3, rate: 190, h: 1.5, sparks: 36, ring: 2, jets: 1, helix: 1 },                                              // flamme bleue
+  { ms: 1300, beats: 4, rate: 200, h: 1.6, sparks: 42, ring: 2, helix: 1, stars: 18, flash: 1 },                                  // astrale
+  { ms: 1450, beats: 4, rate: 210, h: 1.7, sparks: 52, ring: 3, helix: 1, stars: 22, flash: 1, wings: 1, pillar: 1, shake: 1 },   // d'or
+  { ms: 1650, beats: 5, rate: 220, h: 1.85, sparks: 64, ring: 3, helix: 1, stars: 30, flash: 1, wings: 1, pillar: 1, shake: 1, rainbow: 1 },   // éternelle
 ];
-function flightOf(n) {
-  const c = FLIGHT[flameOf(n).k], y = Math.max(0, Math.floor(n / 365) - 1);
-  return !c ? null : y ? { ...c, ms: Math.min(1900, c.ms + y * 80), sp: Math.min(90, c.sp + y * 6) } : c;
+const HOLD = 110;                                                    // le souffle retenu, avant l'embrasement
+function blazeOf(n) {
+  const c = BLAZE[flameOf(n).k], y = Math.max(0, Math.floor(n / 365) - 1);
+  return y ? { ...c, ms: Math.min(2100, c.ms + y * 80), sparks: Math.min(110, c.sparks + y * 8) } : c;
 }
-const FLY_AT = 470;                                 // la goutte est en haut de son saut : elle s'envole
-// Couleurs (en rgb, pour les fondre) : celles de la flamme d'avant, puis celles de la nouvelle (to : sa forme).
-function flightPal(flame, to) {
-  const read = el => {
-    const i = document.createElement('i'); el.appendChild(i);
-    const g = v => { i.style.color = `var(${v})`; const c = getComputedStyle(i).color, m = (c.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
-      return /^color\(/.test(c) ? m.map(x => x * 255) : m; };
-    const o = { a: g('--accent'), k: g('--flame-core') }; i.remove(); return o;
-  };
-  const probe = document.createElement('i'); probe.dataset.ft = to; flame.appendChild(probe);
-  const out = [read(flame), read(probe)]; probe.remove(); return out;
+// Couleurs (rgb) d'une forme de flamme, lues dans la feuille de style : l'accent et le cœur.
+function flamePal(host, ft) {
+  const i = document.createElement('i'); if (ft != null) i.dataset.ft = ft; host.appendChild(i);
+  const g = v => { i.style.color = `var(${v})`; const c = getComputedStyle(i).color, m = (c.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number); return /^color\(/.test(c) ? m.map(x => x * 255) : m; };
+  const o = { a: g('--accent'), k: g('--flame-core') }; i.remove(); return o;
 }
-function runFlight(cv, flame, cfg, to) {
-  const dpr = Math.min(2, devicePixelRatio || 1), rc = cv.getBoundingClientRect(), rf = flame.getBoundingClientRect();
+function runBlaze(cv, svg, cfg, ft) {
+  const rc = cv.getBoundingClientRect(), rf = svg.getBoundingClientRect(), dpr = Math.min(rc.width > 900 ? 1.5 : 2, devicePixelRatio || 1);
   cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
-  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, sc = rf.height / 120 * dpr, S = 100 * sc;
-  const ox = (rf.left - rc.left) * dpr + (rf.width * dpr - S) / 2, oy = (rf.top - rc.top) * dpr;
-  const px = a => a.map((v, i) => i % 2 ? oy + v * sc : ox + v * sc);                // tracé de la flamme → pixels du canevas
-  const [c0, c1] = flightPal(flame, to), TAU = Math.PI * 2, x0 = ox + 50 * sc, y0 = oy + 46 * sc;
-  const small = a => a.map((v, i) => i % 2 ? 46 + (v - 60) * .62 : 50 + (v - 50) * .62);   // la petite flamme, centrée sur la goutte
-  const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-  const ribs = Array.from({ length: cfg.rib + 1 }, (_, j) => ({ j, h: [] })), sparks = [], LEN = 14 + cfg.rib * 5;
-  const sd = Math.random() * 100, t0 = performance.now(), V = cfg.ms;
-  let rot = 0, lx = x0, last = t0;
-  const star = (x, y, r) => { ctx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * .3 : r, an = k * Math.PI / 4; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); };
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, TAU = Math.PI * 2, U = rf.height * dpr;      // U : hauteur de la flamme
+  const gx = (rf.left - rc.left + rf.width / 2) * dpr, gy = (rf.top - rc.top + rf.height * .95) * dpr;       // le sol, sous la flamme
+  const rnd = (a, b) => a + Math.random() * (b - a), bell = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1;
+  const { a: A, k: K } = flamePal(svg.parentNode, ft), rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const puff = css => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 1], [.3, .62], [.65, .16], [1, 0]].forEach(([o, a]) => r.addColorStop(o, css(a))); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c; };
+  const WHITE = puff(a => rgba([255, 252, 240], a)), HOT = puff(a => rgba(K, a)), WARM = puff(a => rgba(A, a)), DEEP = puff(a => rgba(A.map(v => v * .6), a));
+  const RAIN = cfg.rainbow ? Array.from({ length: 12 }, (_, i) => puff(a => `hsla(${i * 30},100%,62%,${a})`)) : null;
+  const glow = (s, x, y, r, a) => { if (r <= 0 || a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(s, x - r, y - r, r * 2, r * 2); };
+  const fire = [], sparks = [], motes = [], stars = [], waves = [], soft = Math.min(...A) > 200 ? .5 : 1;     // flamme blanche : plus légère
+  const flame = (x, y, vx, vy, r, life, hue) => fire.length < 520 && fire.push({ x, y, vx, vy, r, life, b: 0, hue });
+  const t0 = performance.now(), boom = cfg.ms + HOLD, span = 420 + cfg.rate;
+  let last = t0, owed = 0, nextBeat = 0, burst = false;
+  const beatAt = Array.from({ length: cfg.beats }, (_, i) => cfg.ms * (.42 + .5 * i / Math.max(1, cfg.beats - 1)));
+  const star = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * .26 : r, a = i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); };
   const draw = now => {
-    const e = now - t0, p = Math.min(1, e / V), dt = Math.min(.05, (now - last) / 1000); last = now;
-    if (!sf || (e > V && !ribs.some(r => r.h.length) && !sparks.length)) { ctx.clearRect(0, 0, W, H); return; }
-    ctx.clearRect(0, 0, W, H);
-    const cm = Math.min(1, Math.max(0, (p - .15) / .6)), A = lerp(c0.a, c1.a, cm), K = lerp(c0.k, c1.k, cm);
-    const flying = e < V, s = Math.sin(Math.PI * p);
-    let x = x0, y = y0, z = 1, th = 0;
-    if (flying) {                                                // la spirale : elle monte en tournant, puis redescend
-      th = TAU * cfg.turns * (p - Math.sin(TAU * p) / TAU * .35);
-      const R = S * .55 * cfg.h * s ** .9, h = S * 1.25 * cfg.h * s ** .7, depth = Math.cos(th);
-      x = x0 + R * Math.sin(th); y = y0 - h - R * depth * .3; z = 1 + .22 * depth * s;
-      rot += (Math.max(-.8, Math.min(.8, (x - lx) / S * 6)) - rot) * .25; lx = x;   // elle penche dans le sens de sa course
-      ribs.forEach(r => {                                        // les rubans : son sillage, et d'autres qui tournent autour d'elle
-        let rx = x, ry = y + S * .08;
-        if (r.j) { const ph = th * 1.7 + r.j * TAU / cfg.rib + e * .004, rr = S * .3 * z * (.55 + .45 * s); rx += Math.cos(ph) * rr; ry += Math.sin(ph) * rr * .5; }
-        r.h.push([rx, ry]); if (r.h.length > LEN) r.h.shift();
-      });
-      if (Math.random() < cfg.sp * dt) {                         // des étincelles se détachent des rubans
-        const r = ribs[Math.floor(Math.random() * ribs.length)], hd = r.h[r.h.length - 1];
-        sparks.push({ x: hd[0], y: hd[1], vx: (Math.random() - .5) * S * 1.2, vy: -Math.random() * S * .8, b: now, star: cfg.stars && Math.random() < .3, r: S * (.012 + Math.random() * .016) });
+    const e = now - t0, dt = Math.min(.04, (now - last) / 1000); last = now;
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
+    if (!sf || !cv.isConnected || (e > boom + span && !fire.length && !sparks.length && !stars.length)) { svg.style.transform = svg.style.opacity = ''; return; }
+    ctx.globalCompositeOperation = 'lighter';
+    if (e < boom) {                                                  // ---- la flamme froide s'affaisse, la braise respire
+      const p = Math.min(1, e / cfg.ms), sink = Math.min(1, p / .42), s3 = sink * sink * (3 - 2 * sink), held = Math.max(0, (e - cfg.ms) / HOLD);
+      svg.style.transform = `scale(${(1 + .16 * Math.sin(sink * Math.PI) - .84 * s3).toFixed(3)},${(1 - .9 * s3).toFixed(3)})`;
+      svg.style.opacity = (1 - Math.max(0, (sink - .75) / .25)).toFixed(2);
+      while (nextBeat < beatAt.length && e >= beatAt[nextBeat]) waves.push({ b: now, k: (nextBeat++ + 1) / beatAt.length });
+      const beat = beatAt.reduce((m, b) => e >= b ? Math.max(m, Math.exp(-(e - b) / 95)) : m, 0);
+      const r = U * (.05 + .07 * p + .06 * beat * p) * Math.min(1, p / .3) * (1 - held) ** 2, ey = gy - U * .07;
+      if (p < .93) { owed += dt * (50 + cfg.rate * .8 * p); while (owed > 1) { owed--; const a = rnd(-Math.PI * 1.02, Math.PI * .02); motes.push({ a, d: U * rnd(.55, .9 + cfg.h * .5), sw: rnd(.5, 1.3) * (Math.random() < .5 ? -1 : 1), b: now, du: rnd(300, 520), h: Math.random() * 12 | 0 }); } }
+      for (let i = motes.length - 1; i >= 0; i--) {                  // la lumière est aspirée en tournoyant
+        const m = motes[i], q = (now - m.b) / m.du; if (q >= 1) { motes.splice(i, 1); continue; }
+        const at = u => { const d = m.d * (1 - u ** 2.1), a = m.a + m.sw * u; return [gx + Math.cos(a) * d, ey + Math.sin(a) * d * .9]; };
+        const [x1, y1] = at(q), [x0, y0] = at(Math.max(0, q - .09));
+        ctx.globalAlpha = Math.min(1, q * 3); ctx.lineCap = 'round'; ctx.lineWidth = U * .017 * (.5 + q); ctx.strokeStyle = RAIN ? `hsl(${m.h * 30} 100% 68%)` : rgba(m.h % 3 ? A : K, 1);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
       }
-    } else ribs.forEach(r => r.h.splice(0, 2));                  // elle est rentrée : les rubans se résorbent
-    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (const r of ribs) {
-      const n = r.h.length;
-      for (let i = 1; i < n; i++) {
-        const f = i / n;
-        ctx.strokeStyle = cfg.rainbow ? `hsla(${(e * .3 + r.j * 70 + f * 90) % 360},100%,65%,${f})` : rgba(r.j % 2 ? K : A, f * (r.j ? .95 : .6));
-        ctx.lineWidth = S * (r.j ? .065 : .14) * f ** 1.2;
-        ctx.beginPath(); ctx.moveTo(r.h[i - 1][0], r.h[i - 1][1]); ctx.lineTo(r.h[i][0], r.h[i][1]); ctx.stroke();
+      glow(WARM, gx, ey, r * 5.5, (.32 + .4 * beat) * soft); glow(WARM, gx, ey, r * 2.4, .9 * soft); glow(HOT, gx, ey, r * 1.5, 1); glow(WHITE, gx, ey, r * (.8 + .4 * beat), .95);
+    } else {                                                         // ---- l'embrasement
+      const s = (e - boom) / 1000, D = span / 1000;
+      if (!burst) {
+        burst = true; motes.length = 0; svg.style.opacity = '';
+        for (let i = 0; i < cfg.sparks; i++) { const a = rnd(-Math.PI * .97, -Math.PI * .03), v = U * rnd(2.2, 5.6); sparks.push({ x: gx, y: gy - U * .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 1.1, b: now, du: rnd(500, 1050), w: rnd(.012, .026), h: Math.random() * 12 | 0 }); }
+        for (let i = 0; i < 26; i++) flame(gx, gy - U * .04, (i % 2 ? 1 : -1) * U * rnd(1.2, 4.4), -U * rnd(0, .35), U * rnd(.06, .14), rnd(.22, .42), i);      // le feu court au sol
+        for (let i = 0; i < (cfg.stars || 0); i++) { const a = rnd(0, TAU), v = U * rnd(.7, 2.1); stars.push({ x: gx, y: gy - U * .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * .5, b: now + rnd(0, 180), du: rnd(900, 1700), r: U * rnd(.03, .075), sp: rnd(-2, 2), h: Math.random() * 12 | 0 }); }
+        waves.push({ b: now, k: 2.6 });
       }
+      // La flamme se dresse trop haut, s'écrase, trouve sa taille (ressort).
+      const sp = Math.exp(-5.4 * s) * Math.cos(13.5 * s), sy = s > 1.3 ? 1 : 1 - sp + (cfg.h - 1) * .5 * Math.exp(-(((s - .22) / .13) ** 2)), sx = s > 1.3 ? 1 : 1 + sp * .32 - .6 * Math.exp(-s * 16);
+      svg.style.transform = s > 1.3 ? '' : `scale(${Math.max(.05, sx).toFixed(3)},${Math.max(.02, sy).toFixed(3)})`;
+      if (s < D) {
+        const f = 1 - s / D; owed += dt * cfg.rate * 1.5 * (.35 + f);
+        while (owed > 1) { owed--;                                    // la colonne de feu
+          const g = bell(); flame(gx + g * U * .2, gy - U * rnd(.02, .3), g * U * .75, -U * rnd(1.6, 4.6) * cfg.h * (.45 + .55 * f), U * rnd(.1, .24) * (.6 + .4 * f), rnd(.38, .8), s * 20 + g * 3);
+          if (cfg.jets && s < .3) for (const d of [-1, 1]) if (Math.random() < .3) { const a = -Math.PI / 2 + d * rnd(.75, .95), v = U * rnd(2.6, 4.6); flame(gx + d * U * .2, gy - U * .06, Math.cos(a) * v, Math.sin(a) * v, U * rnd(.06, .13), rnd(.35, .6), 4); }
+          if (cfg.helix) for (const d of [0, Math.PI]) if (Math.random() < .28) { const a = s * 17 + d; flame(gx + Math.sin(a) * U * .5, gy - U * (.1 + s * 3.4), Math.cos(a) * U * .5, -U * 1.1, U * .11 * (1 + .4 * Math.cos(a)), .45, 7 + d * 2); }
+          if (cfg.wings && s > .06) for (const d of [-1, 1]) if (Math.random() < .62) {          // les ailes s'ouvrent, puis se replient vers le haut
+            const op = Math.min(1, (s - .06) / .3), q = Math.random() ** .8 * op, feather = Math.random(), lift = Math.sin(Math.min(1, s / D) * Math.PI) * .35;
+            flame(gx + d * U * (.28 + 1.55 * q), gy - U * (.5 + (1.25 + lift) * Math.sin(q * 2.2) - feather * .55 * Math.sin(q * 2.6)), d * U * .55, -U * rnd(.05, .5) + feather * U * .5, U * rnd(.06, .13) * (1.25 - .6 * q), rnd(.3, .55), q * 9 + 2);
+          }
+        }
+      }
+      if (s < .5) glow(WHITE, gx, gy - U * .45, U * (.5 + s * 4), Math.max(0, 1 - s / .32) ** 2 * .8 * soft);          // l'éclat
+      glow(WARM, gx, gy - U * .45, U * (1.2 + Math.min(1, s * 2) * .6), Math.max(0, 1 - s / 1.4) * .5 * soft);
     }
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const o = sparks[i], age = (now - o.b) / 600;
-      if (age >= 1) { sparks.splice(i, 1); continue; }
-      o.vy += S * 2.2 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
-      ctx.fillStyle = cfg.rainbow ? `hsla(${(o.b * .2) % 360},100%,70%,${1 - age})` : rgba(Math.random() < .5 ? K : A, 1 - age);
-      if (o.star) star(o.x, o.y, o.r * 3); else { ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.fill(); }
+    for (let i = fire.length - 1; i >= 0; i--) {                     // le feu : blanc, puis le cœur, puis l'accent, puis il s'assombrit
+      const f = fire[i]; f.b += dt; const q = f.b / f.life; if (q >= 1) { fire.splice(i, 1); continue; }
+      const drag = Math.exp(-2.6 * dt); f.vx = f.vx * drag + Math.sin(f.y / U * 7 + now * .011) * U * 2.4 * dt; f.vy = f.vy * drag - U * .5 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      const sp = q < .07 ? WHITE : RAIN ? RAIN[((f.hue + now * .004) % 12 + 12) % 12 | 0] : q < .38 ? HOT : q < .78 ? WARM : DEEP;
+      glow(sp, f.x, f.y, f.r * (.75 + .7 * Math.sin(Math.min(1, q * 1.25) * Math.PI)), (1 - q) ** .8 * .4 * soft);
     }
-    ctx.globalCompositeOperation = 'source-over';
-    if (flying) {                                                // la petite flamme (goutte au départ et à l'arrivée)
-      const m = p < .12 ? p / .12 : p > .88 ? (1 - p) / .12 : 1, tt = e / 1000 + sd;
-      const fo = small(LIVE.bend(FLAME.out, tt * 1.6, 1, sd, [60, 6], [25, 38])), fc = small(LIVE.bend(FLAME.core, tt * 1.7 + .7, .8, sd + 50, [53, 60], null));
-      const flip = cfg.flip ? TAU * Math.max(0, Math.min(1, (p - .35) / .3)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, (p - .35) / .3))) : 0;
-      ctx.save(); ctx.translate(x, y); ctx.rotate((rot + flip) * m); ctx.scale(z, z); ctx.translate(-x0, -y0);
-      if (cfg.glow) { ctx.shadowColor = rgba(A, .9); ctx.shadowBlur = S * .25 * m; }
-      ctx.fillStyle = cfg.rainbow ? `hsl(${(e * .3) % 360} 100% 64%)` : rgba(A, 1); ctx.fill(new Path2D(flamePath(px(lerp(MORPH.drop.o, fo, m)))));
-      ctx.shadowBlur = 0; ctx.fillStyle = rgba(K, 1); ctx.fill(new Path2D(flamePath(px(lerp(MORPH.drop.c, fc, m)))));
-      ctx.restore();
+    ctx.lineCap = 'round';
+    for (let i = sparks.length - 1; i >= 0; i--) {                   // les étincelles filent et retombent
+      const o = sparks[i], q = (now - o.b) / o.du; if (q >= 1) { sparks.splice(i, 1); continue; }
+      const drag = Math.exp(-1.5 * dt); o.vx *= drag; o.vy = o.vy * drag + U * 4.6 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
+      ctx.globalAlpha = (1 - q) ** .6; ctx.lineWidth = U * o.w * (1 - q * .6); ctx.strokeStyle = RAIN ? `hsl(${o.h * 30} 100% 70%)` : rgba(q < .3 ? [255, 250, 235] : o.h % 2 ? K : A, 1);
+      ctx.beginPath(); ctx.moveTo(o.x - o.vx * .028, o.y - o.vy * .028); ctx.lineTo(o.x, o.y); ctx.stroke();
+    }
+    for (let i = stars.length - 1; i >= 0; i--) {                    // les étoiles s'éloignent en tournant et scintillent
+      const o = stars[i], q = (now - o.b) / o.du; if (q >= 1) { stars.splice(i, 1); continue; } if (q < 0) continue;
+      const drag = Math.exp(-2 * dt); o.vx *= drag; o.vy = o.vy * drag + U * .25 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
+      ctx.globalAlpha = Math.min(1, q * 8) * (1 - q) * (.65 + .35 * Math.sin(now * .02 + o.h)); ctx.fillStyle = RAIN ? `hsl(${o.h * 30} 100% 74%)` : rgba(o.h % 2 ? K : [255, 255, 255], 1);
+      ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.sp * q); star(0, 0, o.r * (1.2 - .5 * q)); ctx.restore();
+    }
+    for (let i = waves.length - 1; i >= 0; i--) {                    // les ondes au sol
+      const o = waves[i], q = (now - o.b) / (o.k > 2 ? 620 : 420); if (q >= 1) { waves.splice(i, 1); continue; }
+      const r = U * (.15 + (1 - (1 - q) ** 3) * .75 * o.k); ctx.globalAlpha = (1 - q) * .8; ctx.lineWidth = U * .022 * (1 - q) * Math.min(2, 1 + o.k * .3); ctx.strokeStyle = rgba(K, 1);
+      ctx.beginPath(); ctx.ellipse(gx, gy, r, r * .24, 0, 0, TAU); ctx.stroke();
     }
     requestAnimationFrame(draw);
   };
-  requestAnimationFrame(draw);
+  draw(t0);
 }
 let streakT, sf = null;
 function showStreakUp(prev, n) {
   const got = reachGoals(n), evolve = flameEvolves(prev, n), fl = flameOf(n), milestone = R.MILESTONES.includes(n) || got.length || evolve;
-  const vx = calm.matches ? null : flightOf(n);
+  const fx = blazeOf(n);
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'reviens demain pour faire grandir ta flamme.' : 'reviens demain, sinon ta série repart à zéro.';
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : '';
   const evoCard = evolve ? `<div class="sf-goal won sf-evo"><span class="sf-evo-f">${flameSvg()}</span><span><b>ta flamme évolue !</b><small>${esc(fl.name)} · prochaine à ${nextFlame(n).n} jours</small></span></div>` : '';
-  // Particules : éclats carrés et gouttelettes à l'impact, braises qui montent ensuite, confettis pour un palier.
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const sparks = Array.from({ length: 12 }, (_, i) => `<i class="c${i % 3}" style="--a:${(i * 30 + rnd(-10, 10)).toFixed(0)}deg;--d:${rnd(3.2, 5.4).toFixed(1)}rem;--s:${rnd(.22, .42).toFixed(2)}rem;--r:${rnd(-260, 260).toFixed(0)}deg;--du:${rnd(.8, 1.2).toFixed(2)}s;--t:${rnd(0, .05).toFixed(2)}s"></i>`).join('');
-  const bits = [[.4, -5.2, .62, 'dia'], [-2.6, -3.4, .32, ''], [2.4, -2.2, .26, ''], [-1.2, -4.4, .22, '']]
-    .map(([x, y, s, c]) => `<i class="${c}" style="--x:${x}rem;--y:${y}rem;--s:${s}rem"></i>`).join('');
   const embers = Array.from({ length: 3 }, (_, i) => `<i style="--x:${rnd(-.3, .3).toFixed(2)}rem;--dx:${rnd(-.6, .6).toFixed(1)}rem;--du:${rnd(1.6, 2.2).toFixed(1)}s;--t:${(i * 1.1 + .2).toFixed(2)}s;--s:${rnd(.2, .3).toFixed(2)}rem"></i>`).join('');
   const body = $('#streakBody');
   body.className = 'sf';
   setFt(body, evolve ? prev : n);                 // la flamme renaît dans son ancienne forme, et évolue à l'impact
-  body.style.setProperty('--vx', `${vx ? vx.ms / 1000 : 0}s`);   // tout ce qui suit l'impact attend la fin du vol
-  body.style.setProperty('--roll', `${vx ? Math.max(0, vx.ms / 2 - 130) / 1000 : 0}s`);   // le nombre défile au milieu du vol
-  if (vx && vx.shake) body.classList.add('shake');
+  body.style.setProperty('--hit', `${(fx.ms + HOLD) / 1000}s`);   // le nombre bascule à l'embrasement
+  if (fx.shake) body.classList.add('shake');
   body.innerHTML = `
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          ${vx && vx.pillar ? '<i class="sf-pillar"></i>' : ''}<i class="sf-shadow"></i>${FL_DECO}${MORPH.svg()}${vx ? `<canvas class="sf-vx" aria-hidden="true"></canvas><i class="sf-arc"></i><span class="sf-rings">${'<i></i>'.repeat(vx.ring || 0)}</span>` : ''}
-          <span class="sf-bits">${bits}</span><span class="sf-burst">${sparks}</span><span class="sf-embers">${embers}</span>
+          ${fx.pillar ? `<i class="sf-pillar" data-ft="${fl.k}"></i>` : ''}<i class="sf-shadow"></i>${FL_DECO}<span class="sf-rings">${'<i></i>'.repeat(fx.ring || 0)}</span>${flameSvg('sf-fire')}<span class="sf-embers">${embers}</span>
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')}</p>
@@ -3427,11 +3415,11 @@ function showStreakUp(prev, n) {
         ${evoCard}${goal}
       </div>
     </div>
-    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}${vx && vx.flash ? '<i class="sf-flash"></i>' : ''}`;
+    <button class="pill solid wide sf-ok" id="streakOk">continuer</button>${milestone ? confettiHTML(46) : ''}<canvas class="sf-cv" aria-hidden="true"></canvas>${fx.flash ? '<i class="sf-flash"></i>' : ''}`;
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { got, milestone: !!milestone, n, evolve, vx };
+  sf = { got, milestone: !!milestone, n, evolve, fx };
   dlg.showModal();
   haptic('light');
   clearTimeout(streakT);
@@ -3441,51 +3429,30 @@ function showStreakUp(prev, n) {
 let sfHxT = [];
 const sfHx = (ms, kind) => sfHxT.push(setTimeout(() => { if (sf) haptic(kind); }, ms));
 const sfAt = (ms, fn) => sfHxT.push(setTimeout(() => { if (sf) fn(); }, ms));
-// Tout se joue seul : la flamme se transforme (1 s) et renaît de la flaque à l'impact en rebondissant, le nombre défile,
-// le libellé apparaît, puis tout remonte pour laisser place à la carte de la semaine, où aujourd'hui se coche.
-const SF_HIT = 670;
+// Tout se joue seul : la braise se charge, la flamme s'embrase pendant que le nombre bascule, le libellé apparaît, puis
+// tout remonte pour laisser place à la carte de la semaine, où aujourd'hui se coche.
 function sfPlay() {
   if (!sf) return;
-  const body = $('#streakBody'), fw = $('#sfFw'), fast = calm.matches;
-  if (fast) { setFt(body, sf.n); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
+  const body = $('#streakBody'), fw = $('#sfFw'), fire = body.querySelector('.sf-fire'), k = flameOf(sf.n).k;
+  if (calm.matches) { setFt(body, sf.n); fire.classList.add('hot'); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
+  const fx = sf.fx, HIT = fx.ms + HOLD;
   body.classList.add('play');
-  const svg = body.querySelector('.sf-morph'), vx = sf.vx, V = vx ? vx.ms : 0;
-  body.querySelectorAll('.sf-morph .mo-a').forEach(a => { try { a.beginElement(); } catch {} });
-  const st0 = svg.getCurrentTime ? svg.getCurrentTime() : 0;
-  sfAt(MORPH.end + V, () => {                               // posée : la flamme prend vie (dessinée en direct, LIVE)
-    body.querySelectorAll('.sf-morph .mo-col animate').forEach(a => a.remove());
-    const g = body.querySelector('.sf-morph .mo-col'); if (g) g.classList.add('fl-live');
-  });
-  sfHx(0, [8]);                                            // elle fond
-  sfHx(330, [6]);                                          // elle décolle
-  sfAt(300, () => sfx('charge', .7));
-  sfHx(610 + V, [4]);                                      // elle retombe
-  const boom = () => {                                     // la flamme jaillit, le nombre défile
-    sfx('streak'); haptic('ignite');
-    if (sf.evolve) { setFt(body, sf.n); body.classList.add('evolved'); }   // la nouvelle flamme jaillit
-  };
-  if (!vx) { sfAt(SF_HIT - 20, () => sfx('streak')); sfHx(SF_HIT, 'ignite'); if (sf.evolve) sfAt(SF_HIT, () => { setFt(body, sf.n); body.classList.add('evolved'); }); }
-  else {
-    sfAt(FLY_AT, () => {                                   // en haut de son saut, la goutte s'envole en spirale
-      try { svg.pauseAnimations(); svg.setCurrentTime(st0 + FLY_AT / 1000); } catch {}
-      body.classList.add('vx', 'fly'); sfx('jump', true); haptic([6]);
-      runFlight(body.querySelector('.sf-vx'), body.querySelector('.sf-flame'), vx, flameOf(sf.n).k);
-    });
-    const N = Math.max(2, Math.round(vx.turns * 2));       // un tic et une note de plus en plus haute à chaque demi-tour
-    for (let i = 1; i < N; i++) { const at = FLY_AT + vx.ms * i / N; sfHx(at, [3 + Math.round(7 * i / N)]); sfAt(at, () => sfx('rise', i / N)); }
-    sfAt(FLY_AT + V, () => {                               // elle est revenue : elle redevient goutte et retombe
-      body.classList.remove('fly'); if (sf.evolve) setFt(body, sf.n);
-      try { svg.unpauseAnimations(); } catch {}
-      sfx('jump', false);
-    });
-    sfAt(SF_HIT + V, () => {                               // impact : la gerbe, l'arc de lumière, et la flamme jaillit
-      body.classList.remove('vx'); body.classList.add('boom');
-      if (flameOf(sf.n).k >= 4) { sfx('slam'); sfHx(120, 'heavy'); }
-      boom();
-    });
+  runBlaze(body.querySelector('.sf-cv'), fire, fx, k);
+  sfHx(0, [8]);                                            // elle s'affaisse
+  for (let i = 0; i < fx.beats; i++) {                     // la braise bat, de plus en plus fort et de plus en plus aigu
+    const q = (i + 1) / fx.beats, at = fx.ms * (.42 + .5 * i / Math.max(1, fx.beats - 1));
+    sfAt(at, () => { sfx('rise', q); haptic([4 + Math.round(10 * q)]); });
   }
-  sfAt(1400 + V, () => body.classList.add('titled'));         // « jours de série »
-  sfAt(1600 + V, () => {                                       // tout remonte, la carte de la semaine arrive
+  sfAt(HIT, () => {                                        // l'embrasement : la flamme (la nouvelle, si elle évolue) se dresse
+    if (sf.evolve) { setFt(body, sf.n); body.classList.add('evolved'); }
+    body.classList.add('boom'); fire.classList.add('hot'); LIVE.gust(fire, 1.6);
+    sfx('streak'); haptic('ignite');
+    if (k >= 2) sfx('slam');
+    if (k >= 4) sfHx(120, 'heavy');
+  });
+  sfAt(HIT + 170, () => body.classList.add('up'));         // dressée : le brasier passe derrière elle
+  sfAt(HIT + 760, () => body.classList.add('titled'));     // « jours de série »
+  sfAt(HIT + 1150, () => {                                 // tout remonte, la carte de la semaine arrive
     const y0 = fw.getBoundingClientRect().top;
     body.classList.add('show');
     const dy = y0 - fw.getBoundingClientRect().top;
@@ -3496,7 +3463,7 @@ function sfPlay() {
     }
     haptic([6]);
   });
-  sfAt(2050 + V, () => {                                   // aujourd'hui se coche : la pastille tombe en tournoyant
+  sfAt(HIT + 1600, () => {                                   // aujourd'hui se coche : la pastille tombe en tournoyant
     body.classList.add('go');
     sfAt(280, () => sfx('later'));
     [520, 680, 840, 1000].forEach((d, k) => sfHx(d, [4 + k * 3]));
@@ -3536,11 +3503,8 @@ function tickBoost() {
   else renderBoost();
 }
 
-// Coffre dessiné à la main pour les icônes (le grand coffre, lui, est en 3D).
-// Icône d'un coffre, selon sa rareté (commun = rare, rare = épique, epique = légendaire).
+// Icône d'un coffre en une seule couleur (petites tailles), selon sa rareté ; en couleurs : chestArt.
 const CHEST_ICO = { commun: 'ChestRare', rare: 'ChestEpic', epique: 'ChestLegend' };
-// Une couleur par rareté, la même partout (boutique, ouverture) : rare bleu, épique violet, légendaire orange.
-const CHEST_COL = { commun: ['#a9ceff', '#4a8bf0', '#1f4fa6'], rare: ['#dcc6ff', '#9a63f2', '#54269f'], epique: ['#ffe0a0', '#f79a2b', '#b04f08'] };
 const chestIco = (cls = '', rar = 'commun') => ico(CHEST_ICO[rar] || CHEST_ICO.commun, ('chest-ico ' + cls).trim());
 let chestAuto = false, dayAuto = false, ch = null, chT = [];
 // Un coffre gagné attend son tour ; un coffre acheté (rareté choisie) passe devant pour s'ouvrir tout de suite.
@@ -3782,8 +3746,8 @@ function showThaw(n) {
     <div class="tw-top">
       <div class="tw-stage" aria-hidden="true">
         <i class="tw-rays"></i><i class="tw-glow"></i>
-        <div class="tw-fire">${ico('Flame')}</div>
-        <div class="tw-ice"><span class="tw-frozen">${ico('Flame')}</span><i class="tw-frost"></i><svg class="tw-cracks" viewBox="0 0 100 100">${cracks}</svg></div>
+        <div class="tw-fire">${flameSvg()}</div>
+        <div class="tw-ice"><span class="tw-frozen"><svg class="ff" viewBox="0 0 100 120"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-m" d="${flamePath(FLAME.mid)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg></span><i class="tw-frost"></i><svg class="tw-cracks" viewBox="0 0 100 100">${cracks}</svg></div>
         <div class="tw-shards">${shards}</div><span class="tw-burst">${sparks}</span>
       </div>
       <div class="tw-count"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
@@ -3835,10 +3799,10 @@ function renderChest() {
   if (!b) return;
   b.classList.toggle('ready', n > 0);
   b.innerHTML = n ? `
-    <span class="cc-ico">${chestIco('', S.chests[0])}${n > 1 ? `<em>${n}</em>` : ''}</span>
+    <span class="cc-ico cc-chest">${chestArt(S.chests[0])}${n > 1 ? `<em>${n}</em>` : ''}</span>
     <span class="cc-txt"><b>${n > 1 ? `${n} coffres` : 'coffre'}</b></span>
     <span class="cc-go">ouvrir</span>` : `
-    <span class="cc-ico">${chestIco()}</span>
+    <span class="cc-ico cc-chest ${S.chestDay === today() ? '' : 'off'}">${chestArt('commun')}</span>
     <span class="cc-txt"><b>coffre du jour</b></span>${S.chestDay === today() ? `<span class="cc-done">${ico('Check')}</span>` : ''}`;
 }
 
@@ -3882,44 +3846,81 @@ function rwInfo(l) {
   return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
 
-// Mélange de deux couleurs hexadécimales (t = 0 : a, t = 1 : b).
-const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
-// Le coffre de l'écran d'ouverture : une caisse arrondie vue de face, ses flancs plus clairs de chaque côté pour le
-// volume, une sangle et une plaque de serrure claires (à la couleur de la rareté), et le couvercle à part, qui
-// s'ouvre par le haut et laisse voir l'intérieur lumineux.
+// Les trois coffres, dessinés une seule fois et montrés partout (ouverture, boutique, parcours, annonce).
+// Vus de face : une caisse qui s'évase vers le haut, un couvercle bombé à part, un cerclage en métal riveté.
+// Rare : planches bleues cerclées d'acier, serrure ronde. Épique : laque violette, coins en or ouvragés, améthyste taillée.
+// Légendaire : laque orange et or massif, rubis dans un écusson, couronne sur le couvercle et pieds sculptés.
+// wood : bois ou laque (clair, moyen, sombre) · metal : reflet, clair, moyen, sombre · ink : contour · gem : pierre.
 const CHEST_LOOK = {
-  commun: { body: ['#1f4690', '#0c1f49'], lid: ['#28549f', '#14305f'], side: ['#b9d6ff', '#5f8fdc'], strap: ['#ffffff', '#d8dfeb'] },
-  rare: { body: ['#4d3786', '#1f1440'], lid: ['#5a4198', '#2a1b51'], side: ['#cdb7ff', '#7d60cf'], strap: ['#fff6cc', '#f4bd40'] },
-  epique: { body: ['#8f3f0a', '#451a02'], lid: ['#a64d10', '#5a2505'], side: ['#ffdc9a', '#d9822a'], strap: ['#fff8dc', '#ffbd38'] },
+  commun: { wood: ['#5b9bff', '#2f68d6', '#173a86'], metal: ['#ffffff', '#dfe8f5', '#a3b4cd', '#64779a'], ink: '#0c1e47', gem: ['#d9f4ff', '#57bdf5', '#1466b4'] },
+  rare: { wood: ['#a272ff', '#6b3bd0', '#371678'], metal: ['#fffbe0', '#ffdc78', '#e6a52c', '#96600f'], ink: '#220a4e', gem: ['#ffe3ff', '#e07bff', '#8420c9'] },
+  epique: { wood: ['#ff9d3c', '#e8650c', '#8a2f04'], metal: ['#fffdf0', '#ffeb9c', '#fbbf35', '#b26a08'], ink: '#4a1502', gem: ['#ffe0e6', '#ff4d76', '#b00a3c'] },
 };
+let chestN = 0;
+function chestParts(rar) {
+  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = `cz${++chestN}`, [w0, w1, w2] = c.wood, [m0, m1, m2, m3] = c.metal, u = k => `url(#${id}${k})`;
+  const lin = (k, stops, h) => `<linearGradient id="${id}${k}" x1="0" y1="0" x2="${h ? 1 : 0}" y2="${h ? 0 : 1}">${stops.map(([o, s, a]) => `<stop offset="${o}" stop-color="${s}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
+  const ink = `stroke="${c.ink}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"`, thin = `stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const LID = 'M6 43V31Q6 9 30 9H90Q114 9 114 31V43Z', BOX = 'M7 42H113L109 84Q108 92 100 92H20Q12 92 11 84Z';
+  const rivet = (x, y, r = 1.7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${m3}"/><circle cx="${x - .4}" cy="${y - .5}" r="${r * .62}" fill="${m0}"/>`;
+  const defs = lin('w', [[0, w0], [.35, w1], [1, w2]]) + lin('b', [[0, w1], [.3, w1], [1, w2]])
+    + lin('m', [[0, m0], [.28, m1], [.62, m2], [1, m3]]) + lin('v', [[0, m2], [.3, m0], [.55, m1], [1, m3]], true)
+    + lin('s', [[0, '#000', .34], [.16, '#000', 0], [.8, '#000', 0], [1, '#000', .4]], true)
+    + lin('i', [[0, w2], [.55, w1], [1, '#ffe6a3']]) + lin('g', [[0, c.gem[0]], [.4, c.gem[1]], [1, c.gem[2]]])
+    + `<radialGradient id="${id}l"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffefb4"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient>`
+    + `<clipPath id="${id}cl"><path d="${LID}"/></clipPath><clipPath id="${id}cb"><path d="${BOX}"/></clipPath>`;
+
+  // Planches (rare) ou laque lisse et reflets (épique, légendaire)
+  const plank = rar === 'commun';
+  const lidSkin = plank
+    ? `<path d="M0 20Q60 14.5 120 20M0 31Q60 27.5 120 31" fill="none" stroke="${c.ink}" stroke-opacity=".55" stroke-width="1.7"/><path d="M0 21.9Q60 16.4 120 21.9M0 32.9Q60 29.4 120 32.9" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.1"/><path d="M44 24.6h11M66 25.6h8M41 36.5h7M70 36h12" stroke="${c.ink}" stroke-opacity=".28" stroke-width="1.2" stroke-linecap="round"/>`
+    : `<path d="M30 15Q60 10.5 90 15" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><path d="M42 43L55 8H67L54 43Z" fill="#fff" opacity=".1"/><path d="M72 43L85 8H89L76 43Z" fill="#fff" opacity=".1"/>`;
+  const boxSkin = plank
+    ? `<path d="M0 63.5H120M0 77.5H120" stroke="${c.ink}" stroke-opacity=".55" stroke-width="1.7"/><path d="M0 65.3H120M0 79.3H120" stroke="#fff" stroke-opacity=".14" stroke-width="1.1"/><path d="M38 57.5h7M74 58h8M38 71h12M69 70.5h7M43 85h9M66 85.5h13" stroke="${c.ink}" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`
+    : `<path d="M42 92L55 50H67L54 92Z" fill="#fff" opacity=".07"/><path d="M72 92L85 50H89L76 92Z" fill="#fff" opacity=".07"/>`;
+  // Volutes d'or de la laque
+  const scroll = (y, s) => `<g fill="none" stroke="${m1}" stroke-width="1.7" stroke-linecap="round" opacity=".9"><path d="M35 ${y}q5 ${-6 * s} 9.5 ${-1 * s}q1.5 ${4.5 * s} -2.6 ${4 * s}"/><path d="M85 ${y}q-5 ${-6 * s} -9.5 ${-1 * s}q-1.5 ${4.5 * s} 2.6 ${4 * s}"/></g>`;
+
+  // Cerclage : deux sangles verticales, renforts d'angle, bord du bas
+  const lidIron = rar === 'commun'
+    ? `<path d="M20 43V12.5Q24 9.4 31 9V43Z" fill="${u('v')}" ${thin}/><path d="M100 43V12.5Q96 9.4 89 9V43Z" fill="${u('v')}" ${thin}/>${rivet(25.6, 18)}${rivet(25.6, 30)}${rivet(94.4, 18)}${rivet(94.4, 30)}`
+    : `<path d="M6 43V31Q6 9 30 9H34Q33 17 27 19.5Q17 23 18.5 33Q19 39 26 43Z" fill="${u('m')}" ${thin}/><path d="M114 43V31Q114 9 90 9H86Q87 17 93 19.5Q103 23 101.5 33Q101 39 94 43Z" fill="${u('m')}" ${thin}/>${rivet(13.5, 28)}${rivet(106.5, 28)}${rivet(23, 14.8)}${rivet(97, 14.8)}`;
+  const boxIron = rar === 'commun'
+    ? `<path d="M20 42H31L31.6 92H21.4Z" fill="${u('v')}" ${thin}/><path d="M100 42H89L88.4 92H98.6Z" fill="${u('v')}" ${thin}/>${rivet(26, 58)}${rivet(26.2, 71)}${rivet(26.4, 84)}${rivet(94, 58)}${rivet(93.8, 71)}${rivet(93.6, 84)}`
+    : `<path d="M11 84L9.4 68Q15 66 18 71Q20 77 27 78Q34 80 34 92H20Q12 92 11 84Z" fill="${u('m')}" ${thin}/><path d="M109 84L110.6 68Q105 66 102 71Q100 77 93 78Q86 80 86 92H100Q108 92 109 84Z" fill="${u('m')}" ${thin}/>${rivet(16, 77)}${rivet(104, 77)}${rivet(27, 86)}${rivet(93, 86)}`;
+  const feet = rar === 'epique'
+    ? `<path d="M14 88Q8 90 9 95Q11 99 18 98H29Q33 97 31 92Z" fill="${u('m')}" ${ink}/><path d="M106 88Q112 90 111 95Q109 99 102 98H91Q87 97 89 92Z" fill="${u('m')}" ${ink}/>`
+    : rar === 'rare' ? `<path d="M15 90H31V94Q31 97 28 97H19Q15 97 15 93Z" fill="${u('m')}" ${ink}/><path d="M105 90H89V94Q89 97 92 97H101Q105 97 105 93Z" fill="${u('m')}" ${ink}/>` : '';
+
+  // Serrure : sur la caisse, elle reste en place quand le couvercle s'ouvre
+  const gem = (x, y, r) => { const p = (a, k = 1) => `${(x + Math.cos(a) * r * k).toFixed(1)} ${(y + Math.sin(a) * r * k * 1.12).toFixed(1)}`, A = i => Math.PI / 4 * i + Math.PI / 8;
+    const out = Array.from({ length: 8 }, (_, i) => p(A(i))), inn = Array.from({ length: 8 }, (_, i) => p(A(i), .56));
+    return `<path d="M${out.join('L')}Z" fill="${u('g')}" ${thin}/><path d="M${out.slice(4, 8).join('L')}L${inn.slice(4, 8).reverse().join('L')}Z" fill="#fff" opacity=".45"/><path d="M${out.slice(0, 4).join('L')}L${inn.slice(0, 4).reverse().join('L')}Z" fill="${c.gem[2]}" opacity=".5"/><path d="M${inn.join('L')}Z" fill="${c.gem[1]}"/><path d="M${inn[4]}L${inn[5]}L${inn[6]}Z" fill="#fff" opacity=".75"/>`; };
+  const PLATE = rar === 'commun' ? 'M46 39Q46 35 50 35H70Q74 35 74 39V57Q74 71 60 71Q46 71 46 57Z'
+    : rar === 'rare' ? 'M60 31L67 36H76Q78 36 77.5 39L75 57Q74 63 68 66.5L60 73L52 66.5Q46 63 45 57L42.5 39Q42 36 44 36H53Z'
+    : 'M60 29Q64 34 71 33.5Q79 32 81 37Q78 41 78.5 47Q80 62 60 76Q40 62 41.5 47Q42 41 39 37Q41 32 49 33.5Q56 34 60 29Z';
+  const hole = (y, k = 1) => `<g fill="${c.ink}" transform="translate(60 ${y}) scale(${k})"><circle r="5"/><path d="M-2.5 2L-4.4 12.5Q0 14.5 4.4 12.5L2.5 2Z"/></g>`;
+  const lock = `<path d="${PLATE}" fill="#000" opacity=".28" transform="translate(0 3)"/><path d="${PLATE}" fill="${u('m')}" ${ink}/><path d="${PLATE}" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.4" transform="translate(60 52) scale(.8) translate(-60 -52)"/>`
+    + (rar === 'commun' ? hole(50) : gem(60, rar === 'rare' ? 51 : 52, rar === 'rare' ? 10 : 11.5));
+  const crown = rar === 'epique' ? `<g ${ink}><path d="M43 13L39 -3.5L50 3L60 -10L70 3L81 -3.5L77 13Q60 8.5 43 13Z" fill="${u('m')}"/></g><path d="M44.5 9.5Q60 5 75.5 9.5" fill="none" stroke="${m3}" stroke-width="1.6"/>${[[39, -5, 2.8], [60, -11.5, 3.6], [81, -5, 2.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${u('g')}" ${thin}/><circle cx="${x - .9}" cy="${y - 1}" r="${r * .32}" fill="#fff"/>`).join('')}`
+    : rar === 'rare' ? `<path d="M46 11Q48 3 54 5Q56 -2 60 -4Q64 -2 66 5Q72 3 74 11Q60 7 46 11Z" fill="${u('m')}" ${ink}/><circle cx="60" cy="3.5" r="2.8" fill="${u('g')}" ${thin}/>` : '';
+
+  const back = `<path d="M10 43V21Q10 1 32 1H88Q110 1 110 21V43Z" fill="${u('m')}" ${ink}/><path d="M17 43V23Q17 7.5 34 7.5H86Q103 7.5 103 23V43Z" fill="${u('i')}" ${thin}/><path d="M17 30V23Q17 7.5 34 7.5H86Q103 7.5 103 23V30Q101 14 85 13.5H35Q19 14 17 30Z" fill="#000" opacity=".3"/>`;
+  const base = `${feet}<path d="${BOX}" fill="${u('b')}"/><g clip-path="${u('cb')}">${boxSkin}${plank ? '' : scroll(66, 1)}${boxIron}<rect x="0" y="42" width="120" height="50" fill="${u('s')}"/><rect x="0" y="50" width="120" height="5.5" fill="#000" opacity=".25"/><path d="M0 88.5H120V93H0Z" fill="#000" opacity=".25"/></g><path d="${BOX}" fill="none" ${ink}/>
+    <path d="M9 42Q9 32.5 19 32.5H101Q111 32.5 111 42Z" fill="#120a12" ${ink}/><ellipse class="chs-in" cx="60" cy="37.5" rx="47" ry="8" fill="${u('l')}"/>
+    <rect x="3" y="39" width="114" height="11.5" rx="4" fill="${u('m')}" ${ink}/><path d="M7 41.8H113" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round"/>${rivet(12, 45)}${rivet(34, 45)}${rivet(86, 45)}${rivet(108, 45)}${lock}`;
+  const lid = `${crown}<path d="${LID}" fill="${u('w')}"/><g clip-path="${u('cl')}">${lidSkin}${plank ? '' : scroll(29, 1)}${lidIron}<rect x="0" y="0" width="120" height="44" fill="${u('s')}"/><path d="M0 36.5H120V44H0Z" fill="#000" opacity=".22"/></g><path d="M12 27Q14 13.5 31 12.2H89" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><path d="${LID}" fill="none" ${ink}/>`;
+  return { defs, back, base, lid, lock };
+}
+// Le grand coffre : trois calques (dos du couvercle, caisse, couvercle) que style.css anime séparément.
 function chestSvg(rar) {
-  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = 'cz' + rar;
-  const lin = (k, [a, b], x2 = 0) => `<linearGradient id="${id + k}" x1="0" y1="0" x2="${x2}" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-  const plate = 'M44 37H76Q80.5 37 79.8 41.5L77.3 57.5Q76.8 61 73.6 62.6L62.4 68.2Q60 69.4 57.6 68.2L46.4 62.6Q43.2 61 42.7 57.5L40.2 41.5Q39.5 37 44 37Z';
-  // Couvercle ouvert : redressé derrière la caisse, on voit son intérieur, éclairé par le bas.
-  const back = `<svg class="chs-back" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('o', c.side, .3)}
-      <linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.lid[1]}"/><stop offset=".7" stop-color="${c.lid[0]}"/><stop offset="1" stop-color="#ffe3a0"/></linearGradient></defs>
-    <path d="M11 41V19Q11 1 31 1H89Q109 1 109 19V41Z" fill="url(#${id}o)"/>
-    <path d="M18 41V21Q18 7 34 7H86Q102 7 102 21V41Z" fill="url(#${id}i)"/>
-    <path d="M26 16Q28 11.5 36 11.5H84Q92 11.5 94 16" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-  return `${back}<svg class="chs-base" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('b', c.body)}${lin('s', c.side, .3)}${lin('t', c.strap)}
-      <radialGradient id="${id}g"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient></defs>
-    <rect x="5" y="38" width="110" height="52" rx="13" fill="url(#${id}s)"/>
-    <path d="M17 38H103V80Q103 92 91 92H29Q17 92 17 80Z" fill="url(#${id}b)"/>
-    <path d="M22 56H98" stroke="#fff" stroke-opacity=".05" stroke-width="3" stroke-linecap="round"/>
-    <path d="M11 41Q11 33 19 33H101Q109 33 109 41Z" fill="#0b0d13"/>
-    <ellipse class="chs-in" cx="60" cy="37" rx="46" ry="7" fill="url(#${id}g)"/>
-    <rect x="3" y="39" width="114" height="11.5" rx="5.75" fill="url(#${id}t)"/>
-    <rect x="3" y="46.5" width="114" height="4" rx="2" fill="#000" opacity=".12"/>
-    <path d="${plate}" fill="#000" opacity=".16" transform="translate(0 2.2)"/>
-    <path d="${plate}" fill="url(#${id}t)"/>
-    <circle cx="60" cy="48" r="5.6" fill="${c.body[1]}"/><path d="M57.4 50.5 55.8 61.5H64.2L62.6 50.5Z" fill="${c.body[1]}"/>
-  </svg><svg class="chs-lid" viewBox="0 0 120 100" aria-hidden="true"><defs>${lin('l', c.lid)}${lin('m', c.side, .3)}</defs>
-    <path d="M5 42V31Q5 10 27 10H93Q115 10 115 31V42Z" fill="url(#${id}m)"/>
-    <path d="M17 42V28Q17 7.5 37 7.5H83Q103 7.5 103 28V42Z" fill="url(#${id}l)"/>
-    <path d="M25 23Q27 13.5 39 13.5H81Q93 13.5 95 23" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3.2" stroke-linecap="round"/>
-    <rect x="5" y="37.5" width="110" height="4.5" fill="#000" opacity=".2"/>
-  </svg>`;
+  const p = chestParts(rar), l = (cls, body, defs = '') => `<svg class="${cls}" viewBox="0 0 120 100" aria-hidden="true">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
+  return l('chs-back', p.back, p.defs) + l('chs-base', p.base) + l('chs-lid', p.lid) + l('chs-lock', p.lock);
+}
+// Le même coffre en une seule image : fermé, ou ouvert avec sa lumière.
+function chestArt(rar, { open = false, cls = '' } = {}) {
+  const p = chestParts(rar);
+  return `<svg class="chest-art ${cls}" viewBox="-2 -16 124 118" aria-hidden="true"><defs>${p.defs}</defs>${open ? `<g transform="translate(0 -9)">${p.back}</g>` : ''}<g${open ? ' class="on"' : ''}>${p.base}</g>${open ? '' : p.lid + p.lock}</svg>`;
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 // Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
@@ -3932,7 +3933,7 @@ function openChest() {
   body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
   body.style.removeProperty('--dy');
   const sparks = Array.from({ length: 16 }, (_, i) => {
-    const a = i / 16 * Math.PI * 2 + rand(-.2, .2), r = rand(.75, 1.2);
+    const a = i / 16 * Math.PI * 2 + rand(-.2, .2), r = rand(.75, 1.2) * (wide.matches ? 1.5 : 1);
     return `<i class="ch-sp ${i % 3 ? '' : 'dr'}" style="--x:${(Math.cos(a) * 8.5 * r).toFixed(2)}rem;--y:${(Math.sin(a) * 7 * r).toFixed(2)}rem;--s:${rand(.45, 1).toFixed(2)};--du:${rand(1.8, 3.2).toFixed(2)}s;--de:-${rand(0, 3).toFixed(2)}s"></i>`;
   }).join('');
   body.innerHTML = `
@@ -4098,6 +4099,7 @@ function openStreakPage() { renderStreakPage(); openSub('streakPage'); haptic('l
 function pokeFlame(el) {
   const lit = el.closest('.sp-hero').classList.contains('lit');
   el.classList.remove('poke'); void el.offsetWidth; el.classList.add('poke');
+  if (lit) LIVE.gust(el.querySelector('.ff'));
   haptic(lit ? 'ignite' : [12, 50, 12]); sfx(lit ? 'streak' : 'tab');
 }
 
@@ -4707,6 +4709,13 @@ function coachTick() {
     const fitsBelow = r.bottom + pad + 14 + h < vh - 8, fitsAbove = r.top - pad - 14 - h > 8;
     const below = st.up ? !fitsAbove && fitsBelow : fitsBelow || !fitsAbove;
     const x = clamp(r.left + r.width / 2 - w / 2, 16, vw - w - 16);
+    const beside = wide.matches && !!el.closest('.tabbar');
+    tip.classList.toggle('beside', beside);
+    if (beside) {
+      const cy = r.top + r.height / 2, y = clamp(cy - h / 2, 8, vh - h - 8);
+      Object.assign(tip.style, { left: r.right + pad + 14 + 'px', top: y + 'px' }); tip.classList.remove('up'); tip.style.setProperty('--ay', clamp(cy - y, 18, h - 18) + 'px');
+      coachRaf = requestAnimationFrame(coachTick); return;
+    }
     tip.style.left = x + 'px';
     tip.style.top = clamp(below ? r.bottom + pad + 14 : r.top - pad - 14 - h, 8, vh - h - 8) + 'px';
     tip.classList.toggle('up', !below);
@@ -4966,23 +4975,15 @@ const SHOP_ART = (() => {
     ${star(52, 10, 3.2)}${star(11, 16, 2, .75)}`,
     `${lin('bxL', ['#ffe27a', '#ffa41f', '#e86a00'])}<radialGradient id="bxA"><stop offset=".3" stop-color="#ffb43d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb43d" stop-opacity="0"/></radialGradient>`);
 
-  // Coffres : l'icône de la rareté (rare, épique, légendaire) en grand, remplie d'un dégradé à sa couleur, avec un
-  // reflet clair en haut ; un halo et des étoiles pour l'épique et le légendaire.
+  // Coffres : le même dessin que l'écran d'ouverture, avec un halo et des étoiles pour l'épique et le légendaire.
   const chest = (r = 'commun') => {
-    const c = CHEST_COL[r] || CHEST_COL.commun, k = 'sc' + r, art = self.ICONS[CHEST_ICO[r] || CHEST_ICO.commun];
-    const aura = r === 'epique' ? `<circle cx="32" cy="31" r="30" fill="url(#${k}a)"/>` : r === 'rare' ? `<circle cx="32" cy="31" r="28" fill="url(#${k}a)"/>` : '';
-    const auraDef = r === 'epique' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#ffab3d" stop-opacity=".55"/><stop offset="1" stop-color="#ffab3d" stop-opacity="0"/></radialGradient>`
-      : r === 'rare' ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="#a06bff" stop-opacity=".4"/><stop offset="1" stop-color="#a06bff" stop-opacity="0"/></radialGradient>` : '';
-    // Épaisseur : la même silhouette répétée derrière, décalée vers la droite et le haut, de plus en plus sombre.
-    const depth = Array.from({ length: 8 }, (_, j) => { const i = 8 - j;
-      return `<g transform="translate(${(6 + i * .42).toFixed(2)} ${(4 - i * .3).toFixed(2)}) scale(2.1667)"><g fill="${mixHex(mixHex(c[1], c[2], .55), mixHex(c[2], '#000000', .45), i / 8)}">${art}</g></g>`; }).join('');
-    return svg(`${aura}${shadow(22)}${depth}
-      <g transform="translate(6 4) scale(2.1667)"><g fill="url(#${k}f)">${art}</g></g>
-      <clipPath id="${k}c"><g transform="translate(6 4) scale(2.1667)">${art}</g></clipPath>
-      <rect x="0" y="0" width="64" height="24" fill="#fff" opacity=".18" clip-path="url(#${k}c)"/>
-      ${r === 'epique' ? star(55, 6, 3.4) + star(8, 12, 2.2, .8) + star(58, 34, 1.6, .7) : r === 'rare' ? star(55, 7, 2.6, .9) : ''}`,
-      `${lin(k + 'f', c)}${auraDef}`);
+    const k = `sc${++chestN}`, halo = { rare: ['#a06bff', .5], epique: ['#ffab3d', .6] }[r];
+    const p = chestParts(r);
+    return svg(`${halo ? `<circle cx="32" cy="33" r="32" fill="url(#${k}a)"/>` : ''}${shadow(25)}<g transform="translate(3 9) scale(.483)">${p.base}${p.lid}${p.lock}</g>
+      ${r === 'epique' ? star(57, 8, 3.4) + star(7, 12, 2.4, .85) + star(60, 26, 1.6, .7) : r === 'rare' ? star(56, 8, 2.8, .9) + star(7, 14, 1.7, .7) : ''}`,
+      `${p.defs}${halo ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="${halo[0]}" stop-opacity="${halo[1]}"/><stop offset="1" stop-color="${halo[0]}" stop-opacity="0"/></radialGradient>` : ''}`);
   };
+
 
   // Gel : une flamme taillée dans la glace, à facettes comme un cristal, avec une petite flamme prise dedans qui luit encore.
   const FL = 'M32 4C35 12 47 19 48 33c1 12-7 20-16 20s-17-7-16-18c.5-7 4-11 7-14 0 5 2 8 5 9-1-9 0-19 4-26z';
@@ -5051,27 +5052,38 @@ function renderShop() {
   $('#shopBody').innerHTML = `
     <header class="shop-head"><h1>boutique</h1><span class="purse ${S.coins < 0 ? 'neg' : ''}">${ico('Coin')}<b id="shopCoins">${S.coins.toLocaleString('fr-FR')}</b></span></header>
 
+    <section class="sh-grp g-b">
     <h2 class="sh-sec">bonus</h2>
     ${card({ buy: 'boost', art: SHOP_ART.boost, name: 'boost ×2', meta: fmtLeft(BOOST_MIN * 60000),
       tag: boosting ? `${ico('Bolt')}${fmtLeft(S.boost.until - Date.now())}` : '', right: price(BOOST_PRICE) })}
 
+    </section>
+    <section class="sh-grp g-c">
     <h2 class="sh-sec">coffres</h2>
     <button class="chest-card" id="chestBtn"></button>
     ${['commun', 'rare', 'epique'].map(r => card({ buy: 'chest-' + r, art: SHOP_ART.chest(r), name: CHEST[r].name, off: chFull,
       right: chFull ? '<span class="sh-price max">max</span>' : price(CHEST_PRICE[r]) })).join('')}
 
+    </section>
+    <section class="sh-grp g-p">
     <h2 class="sh-sec">protection</h2>
     ${card({ buy: 'freeze', art: SHOP_ART.freeze, name: 'gel de série', meta: S.premium ? '' : `${fz}/${FREEZE_MAX}`, off: S.premium || full,
       right: S.premium ? '<span class="sh-price free">∞</span>' : full ? '<span class="sh-price max">max</span>' : price(FREEZE_PRICE) })}
 
+    </section>
+    <section class="sh-grp g-q">
     <h2 class="sh-sec">quêtes à deux</h2>
     ${card({ buy: 'reroll', art: SHOP_ART.reroll, name: 'relance de quête', meta: S.premium ? '' : `${S.rerolls}/${REROLL_MAX}`, off: S.premium || S.rerolls >= REROLL_MAX,
       right: S.premium ? '<span class="sh-price free">∞</span>' : S.rerolls >= REROLL_MAX ? '<span class="sh-price max">max</span>' : price(REROLL_PRICE) })}
 
+    </section>
+    <section class="sh-grp g-m">
     <h2 class="sh-sec">mascotte</h2>
     <button class="sh-card" id="wardBtn"><span class="sh-art wd-mini">${mascotSvg('happy')}</span>
       <span class="sh-name"><b>garde-robe</b><small>${WEAR.filter(w => ownsWear(w.id)).length}/${WEAR.length} · chapeaux, écharpes, décors</small></span>${ico('ChevronRight', 'wd-go')}</button>
 
+    </section>
+    <section class="sh-grp g-t">
     <h2 class="sh-sec">couleurs</h2>
     <div class="sh-themes">
       ${THEMES.filter(t => t.id).map(t => {
@@ -5082,9 +5094,12 @@ function renderShop() {
       }).join('')}
     </div>
 
+    </section>
+    <section class="sh-grp g-k">
     <h2 class="sh-sec">code promo</h2>
     ${S.premium ? `<div class="set-card set-list"><button class="set-row set-danger hold-btn" id="promoOff" data-hold="2500" data-hold-hint="maintiens appuyé 2,5 secondes pour désactiver le code">${ico('Sparkles', 'set-ico')}<span>désactiver Freebearing</span></button></div>`
-      : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}`;
+      : `<form class="promo" id="promoForm"><input id="promoIn" placeholder="entre ton code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32"><button class="pill soft" type="submit">valider</button></form>`}
+    </section>`;
   renderChest();
 }
 function buyReroll(then) {
@@ -5186,6 +5201,7 @@ function renderSettings() {
   $('#setBody').innerHTML = `
     <nav class="pg-bar set-back"><button class="pill soft" id="setBack">${ico('ChevronLeft')}profil</button></nav>
     <header class="top"><h1 class="word"><span>paramètres</span></h1></header>
+    <div class="set-cols"><div>
     <section class="set-sec">
       <h2 class="set-h">profil</h2>
       <button class="set-card set-profile" id="setProfile">
@@ -5202,6 +5218,7 @@ function renderSettings() {
         ${THEMES.map(t => `<button class="theme ${st.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" role="radio" aria-checked="${st.theme === t.id}" style="--ta:${t.a};--tb:${t.bg}"><i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span>${ownsTheme(t.id) ? '' : `<small>${ico('Coin')}${THEME_PRICE}</small>`}</button>`).join('')}
       </div>
     </section>
+    </div><div>
     <section class="set-sec">
       <h2 class="set-h">notifications</h2>
       <div class="set-card">
@@ -5248,7 +5265,8 @@ function renderSettings() {
         <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
         <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer</span></button>
       </div>
-    </section>`;
+    </section>
+    </div></div>`;
   $('#settings').scrollTop = prevScroll;
 }
 
@@ -6348,7 +6366,7 @@ function bindNav() {
   $('#streakPageBody').addEventListener('click', e => { const f = e.target.closest('.sp-flame'); if (f) pokeFlame(f); });
   $('#statStreak').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStreakPage(); } };
   document.querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); haptic('tick'); }; });
-  wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); });
+  wide.addEventListener('change', () => { if (tab === 'panel') setTab('home'); placePill(true); liquidLens(); });
   addEventListener('resize', () => placePill(true));
   bindTabbar();
   addEventListener('popstate', e => {
@@ -6361,6 +6379,18 @@ function bindNav() {
     setTab(e.state && e.state.tab || 'home', true);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (distOn) closeDist(); else if (sub) closeSub(); else setTab('home'); } });
+  // Raccourcis (ordinateur, clavier d'iPad) : 1 à 4 = onglets, N = nouvelle tâche, / ou Ctrl/⌘ K = rechercher.
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.repeat || e.altKey || S.tuto !== 1 || document.querySelector('dialog[open]')) return;
+    const find = (e.key || '').toLowerCase() === 'k' && (e.ctrlKey || e.metaKey);
+    if (!find && (e.ctrlKey || e.metaKey || e.target.closest('input, textarea, select, [contenteditable]'))) return;
+    if (find || e.key === '/') { e.preventDefault(); $('#findBtn').click(); }
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (sub || tab !== 'home') setTab('home'); setTimeout(() => $('#addInput').focus(), 60); }
+    else {                                             // la touche physique : en azerty, les chiffres demandent maj
+      const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+      if (n) { e.preventDefault(); setTab(['home', 'tips', 'shop', 'friends'][n[1] - 1]); }
+    }
+  });
   requestAnimationFrame(() => placePill(true));
   if (document.fonts) document.fonts.ready.then(() => { placePill(true); liquidLens(); });
 

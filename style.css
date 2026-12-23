@@ -63,7 +63,7 @@ small { color: var(--muted); }
 .shell { max-width: 74rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 3rem); }
 .main { max-width: 34rem; margin: 0 auto; padding: max(env(safe-area-inset-top), 1.2rem) 0 calc(7rem + env(safe-area-inset-bottom)); }
 
-@media (min-width: 980px) {
+@media (min-width: 744px) and (min-height: 500px) {
   .shell { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
   .main { max-width: none; width: 100%; max-width: 36rem; margin: 0 0 0 auto; }
   #fabStats { display: none; }
@@ -104,10 +104,10 @@ small { color: var(--muted); }
 .p-close [data-ico] { display: contents; }
 .p-close svg { width: 1.1rem; height: 1.1rem; }
 .set-back { margin-bottom: -.4rem; }
-@media (min-width: 980px) { .p-close { display: none; } }
+@media (min-width: 744px) and (min-height: 500px) { .p-close { display: none; } }
 /* Téléphone : la bannière du profil va d'un bord à l'autre et monte jusqu'en haut de l'écran (sous la barre d'état),
    sans coins arrondis ; les boutons fermer / paramètres restent sous la barre d'état. */
-@media (max-width: 979px) {
+@media (max-width: 743.98px), (max-height: 499.98px) {
   .p-top { margin: calc(-1 * (max(env(safe-area-inset-top), 1.2rem) + 2.2rem)) calc(50% - 50vw) 0; }
   .p-top .p-banner { aspect-ratio: auto; height: calc(min(100vw / 2.6, 16rem) + env(safe-area-inset-top)); border-radius: 0; }
   .p-gear { top: calc(env(safe-area-inset-top) + .8rem); right: clamp(1rem, 4vw, 2rem); }
@@ -471,7 +471,7 @@ small { color: var(--muted); }
   opacity: 0; transform: translateY(1.2rem); visibility: hidden; transition: opacity .3s var(--ease), transform .4s var(--ease), visibility 0s .4s;
 }
 .page.open { opacity: 1; transform: none; visibility: visible; transition: opacity .3s var(--ease), transform .4s var(--ease), visibility 0s; }
-@media (max-width: 979px) {
+@media (max-width: 743.98px), (max-height: 499.98px) {
   .panel {
     position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     padding: calc(max(env(safe-area-inset-top), 1.2rem) + 2.2rem) clamp(1.25rem, 5vw, 3rem) calc(7.5rem + env(safe-area-inset-bottom));
@@ -480,7 +480,7 @@ small { color: var(--muted); }
   .panel.open { opacity: 1; transform: none; visibility: visible; transition: opacity .3s var(--ease), transform .4s var(--ease), visibility 0s; }
 }
 /* Grand écran (iPad paysage…) : colonne fixe à droite */
-@media (min-width: 980px) {
+@media (min-width: 744px) and (min-height: 500px) {
   .panel { position: sticky; top: 2rem; margin-top: 2.2rem; max-height: calc(100dvh - 4rem); overflow-y: auto; scrollbar-width: none; padding-bottom: 2rem; }
   .panel::-webkit-scrollbar { display: none; }
 }
@@ -545,7 +545,7 @@ small { color: var(--muted); }
 
 /* ---------- Rubriques ---------- */
 .page-inner { max-width: 34rem; margin: 0 auto; }
-@media (min-width: 980px) { .page-inner { max-width: 48rem; } }
+@media (min-width: 744px) and (min-height: 500px) { .page-inner { max-width: 48rem; } }
 /* Conseil du jour : la carte mise en avant, pleine de la couleur de l'app (redevient discrète une fois lue) */
 .rub-title { margin: 2.2rem 0 .9rem; font-size: .8rem; font-weight: 500; color: var(--muted); }
 
@@ -655,6 +655,7 @@ small { color: var(--muted); }
 .pt-chest { width: 5rem; height: 4.4rem; border-radius: 1.2rem; background: linear-gradient(#34343a, #222226); box-shadow: 0 .4rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08); color: #5d5d66; }
 .pt-chest svg { position: relative; z-index: 1; }
 .pt-chest svg { width: 2.4rem; height: 2.4rem; }
+.pt-chest svg.chest-art { width: 3.6rem; height: 3.3rem; }
 .pt-chest.ready { background: radial-gradient(120% 90% at 50% 10%, #fff0a8 0%, #ffd34d 35%, #f0a019 75%, #d98608 100%); box-shadow: 0 .4rem 0 #a86b05, inset 0 .14rem 0 rgba(255, 255, 255, .7), 0 0 1.8rem rgba(255, 196, 61, .55);
   color: #6b3d00; animation: pt-wiggle 2.2s ease-in-out infinite; }
 .pt-chest.ready::before { animation-duration: 2s; animation-delay: .3s; }
@@ -1001,40 +1002,29 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 /* Flamme, nombre et libellé forment un groupe centré ; il remonte quand la carte de la semaine arrive (FLIP) */
 .sf-fw { position: relative; display: flex; flex-direction: column; align-items: center; }
 .sf-flame { position: relative; width: 8.5rem; height: 8.5rem; }
-/* La transformation (formes SVG animées à 60 images par seconde, 1 s) : grise, elle prend la couleur pendant qu'elle
-   est en galet, renaît en flamme, puis ondule sans fin. La couche grise s'efface une fois couverte. */
-.sf-morph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
-.sf-morph, .sf-morph path { stroke: none; }
-/* Avant le lancement, rien à la place de la flamme (ni flamme grise, ni ombre) : elle n'apparaît qu'avec l'animation */
-.sf:not(.play) .sf-morph, .sf:not(.play) .sf-shadow { visibility: hidden; }
-.sf-morph .mo-col { opacity: 0; }
-.sf.play .sf-morph .mo-col { animation: sf-tint .16s linear .13s both; }
-@keyframes sf-tint { from { opacity: 0; } to { opacity: 1; } }
-.sf.play .sf-morph .mo-gray { animation: sf-gone .01s linear .45s forwards; }
-@keyframes sf-gone { to { opacity: 0; } }
-/* L'ombre reste au sol : elle prend la couleur avec le galet, se resserre sous la goutte, s'étale à l'impact */
+/* La braise : la flamme froide s'affaisse, puis s'embrase. app.js (runBlaze) l'étire depuis le sol à chaque image et
+   dessine le feu sur un canevas qui couvre l'écran. Avant le lancement, elle attend, grise et immobile. */
+svg.ff.sf-fire { position: absolute; inset: 0; width: 100%; height: 100%; color: #333337; transform-origin: 50% 95%; }
+svg.ff.sf-fire.hot { color: var(--accent); }
+.sf-fire .ff-m { fill: #45454a; } .sf-fire .ff-c { fill: #5c5c61; }
+.sf-fire.hot .ff-m { fill: color-mix(in srgb, var(--accent) 48%, var(--flame-core)); } .sf-fire.hot .ff-c { fill: var(--flame-core); }
+.sf-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.sf-top { position: relative; z-index: 1; }
+.sf.up .sf-cv { z-index: 0; }
+/* L'ombre reste au sol : elle se resserre sous la braise, puis s'étale en lumière à l'embrasement */
 .sf-shadow { position: absolute; left: 50%; top: 95%; width: 4.6rem; height: .95rem; margin: -.475rem 0 0 -2.3rem; border-radius: 50%; background: #1c1c1e; pointer-events: none; }
-.sf.play .sf-shadow { animation: sf-shadow .9s linear both; }
-@keyframes sf-shadow {
-  0%   { scale: 1; background: #1c1c1e; animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-  14%  { scale: 1.12 1; }
-  30%  { background: color-mix(in srgb, var(--accent) 34%, transparent); }
-  37%  { scale: 1.05 1; animation-timing-function: cubic-bezier(.3, 0, .5, 1); }
-  45%  { scale: .82 1; }
-  67%  { scale: .8 1; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
-  74%  { scale: 1.3 1.1; animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-  88%  { scale: .96 1; }
-  100% { scale: 1; background: color-mix(in srgb, var(--accent) 34%, transparent); }
-}
+.sf.play .sf-shadow { scale: .3 .5; transition: scale var(--hit) cubic-bezier(.5, 0, .2, 1); }
+.sf.boom .sf-shadow { scale: 1; background: color-mix(in srgb, var(--accent) 34%, transparent); transition: none; animation: sf-shadow .7s cubic-bezier(.2, .8, .3, 1); }
+@keyframes sf-shadow { from { scale: .3 .5; } 30% { scale: 1.7 1.3; } 60% { scale: .92; } }
 /* Le nombre défile vers le bas à l'impact : celui d'hier sort par le bas, le nouveau tombe à sa place */
 .sf-count { position: relative; height: 6rem; line-height: 6rem; margin-top: .2rem; }
 .su-roll { display: grid; height: 6rem; overflow: hidden; }
 .su-roll b { grid-area: 1 / 1; display: block; font-size: 6rem; font-weight: 700; letter-spacing: -.05em; color: var(--accent); font-variant-numeric: tabular-nums; }
 .su-roll b:first-child { color: #3a3a3d; }
 .su-roll b:last-child { translate: 0 -100%; }
-.sf.play .su-roll b:first-child { animation: sf-down .12s cubic-bezier(.5, 0, .8, .4) calc(.6s + var(--roll, 0s)) forwards; }
+.sf.play .su-roll b:first-child { animation: sf-down .12s cubic-bezier(.5, 0, .8, .4) calc(var(--hit, .7s) + .02s) forwards; }
 @keyframes sf-down { to { translate: 0 100%; } }
-.sf.play .su-roll b:last-child { animation: sf-drop-in .26s linear calc(.62s + var(--roll, 0s)) forwards; }
+.sf.play .su-roll b:last-child { animation: sf-drop-in .26s linear calc(var(--hit, .7s) + .04s) forwards; }
 @keyframes sf-drop-in { 0% { translate: 0 -100%; animation-timing-function: cubic-bezier(.5, 0, .8, .5); } 45% { translate: 0 6%; animation-timing-function: ease-out; } 100% { translate: 0 0; } }
 @keyframes sf-num { 30% { transform: scale(1.3, .78); } 55% { transform: scale(.9, 1.16); } 75% { transform: scale(1.05, .96); } }
 .sf-label { margin: .1rem 0 0; font-size: 1.3rem; font-weight: 700; color: var(--accent); opacity: 0; transform: translateY(.3rem); transition: opacity .35s ease, transform .35s var(--ease); }
@@ -1118,26 +1108,9 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .sf-goal.won { border-color: var(--accent); }
 .sf-goal.won > svg { color: var(--accent); }
 .sf-goal.won small { color: var(--text); font-weight: 600; }
-/* Impact : éclats carrés tout autour, gouttelettes (dont un losange) projetées vers le haut ; ensuite des braises montent */
-.sf-burst, .sf-embers, .sf-bits { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
-.sf-burst { top: 82%; }
-.sf-bits { top: 76%; }
-.sf-embers { top: 6%; left: 59%; }
-.sf-burst i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: .06rem; background: var(--accent); opacity: 0; }
-.sf-burst i.c1 { background: color-mix(in srgb, var(--accent) 50%, #fff); }
-.sf-burst i.c2 { background: color-mix(in srgb, var(--accent) 72%, #000); }
-.sf.play .sf-burst i { animation: sf-chip var(--du) cubic-bezier(.12, .85, .3, 1) calc(.68s + var(--t) + var(--vx, 0s)) forwards; }
-@keyframes sf-chip {
-  0%   { opacity: 1; transform: rotate(var(--a)) translateY(-1.4rem) rotate(0) scale(.4); }
-  18%  { transform: rotate(var(--a)) translateY(calc(var(--d) * -.55)) rotate(calc(var(--r) * .4)) scale(1.1); }
-  65%  { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(var(--r)) scale(.5); }
-}
+/* Une fois la flamme installée, des braises s'en échappent */
+.sf-embers { position: absolute; left: 59%; top: 6%; width: 0; height: 0; pointer-events: none; }
 @keyframes sf-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.2); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.3); } }
-.sf-bits i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
-.sf-bits i.dia { border-radius: .08rem; rotate: 45deg; }
-.sf.play .sf-bits i { animation: sf-bit .62s cubic-bezier(.15, .8, .35, 1) calc(.66s + var(--vx, 0s)) forwards; }
-@keyframes sf-bit { 0% { opacity: 1; translate: 0 0; scale: .4; } 25% { scale: 1.1; } 70% { opacity: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: .5; } }
 .sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
 .sf.show .sf-embers i { animation: sf-ember var(--du) ease-out var(--t) infinite; }
 @keyframes sf-ember { 0% { opacity: 0; transform: translate(0, .6rem) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -2.6rem) scale(.3); } }
@@ -1158,21 +1131,11 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 .go .sf-goal.won::after { animation: sf-sheen 1.2s ease-in-out 1.4s; }
 @keyframes sf-sheen { to { background-position: -150% 0; } }
 .go .sf-goal.won > svg { animation: wk-pop .6s cubic-bezier(.2, 1.8, .4, 1) 1.3s both; }
-/* L'envol en spirale (dès 7 jours) : un canevas autour de la flamme, où la petite flamme tournoie avec ses rubans.
-   Pendant le vol, la goutte du SVG est cachée (c'est le canevas qui la dessine) et l'ombre au sol attend. */
-.sf-vx { position: absolute; left: -160%; top: -230%; width: 420%; height: 360%; pointer-events: none; z-index: 2; }
-.sf.fly .sf-morph { visibility: hidden; }
-.sf.fly .sf-shadow { animation-play-state: paused; }
-/* À l'impact, un arc de lumière s'ouvre au-dessus de la flaque */
-.sf-arc { position: absolute; left: 50%; top: 95%; width: 9rem; height: 9rem; margin: -4.5rem 0 0 -4.5rem; border-radius: 50%; pointer-events: none; opacity: 0;
-  border: 3px solid color-mix(in srgb, var(--accent) 70%, #fff); clip-path: inset(0 0 50% 0); }
-.sf.boom .sf-arc { animation: sf-arc .7s cubic-bezier(.15, .8, .3, 1) both; }
-@keyframes sf-arc { 0% { opacity: 1; transform: scale(.25); } 60% { opacity: .8; } 100% { opacity: 0; transform: scale(1.35); } }
-/* Colonne de lumière (flamme d'or et plus) : elle descend sur la flaque pendant le tourbillon, éclate à l'explosion */
+/* Colonne de lumière (flamme d'or et plus) : elle descend sur la braise pendant qu'elle se charge, éclate à l'embrasement */
 .sf-pillar { position: absolute; left: 50%; bottom: 4%; width: 3rem; margin-left: -1.5rem; height: 150vh; transform-origin: 50% 100%; pointer-events: none;
   background: linear-gradient(to top, color-mix(in srgb, var(--accent) 60%, #fff), color-mix(in srgb, var(--accent) 35%, transparent) 30%, transparent 80%);
   filter: blur(7px); opacity: 0; transform: scaleX(.08); }
-.sf.vx .sf-pillar { animation: sf-pillar-in var(--vx) cubic-bezier(.6, 0, .9, .5) forwards; }
+.sf.play .sf-pillar { animation: sf-pillar-in var(--hit) cubic-bezier(.6, 0, .9, .5) forwards; }
 @keyframes sf-pillar-in { to { opacity: .85; transform: scaleX(1); } }
 .sf.boom .sf-pillar { animation: sf-pillar-out .8s ease-out forwards; }
 @keyframes sf-pillar-out { from { opacity: 1; transform: scaleX(1.5); } to { opacity: 0; transform: scaleX(3.5); } }
@@ -1194,14 +1157,12 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 @keyframes sf-shake { 10% { translate: -.5rem .3rem; } 25% { translate: .45rem -.35rem; } 40% { translate: -.3rem -.2rem; } 60% { translate: .2rem .2rem; } 80% { translate: -.1rem 0; } }
 /* Moins d'animations : l'écran arrive directement dans son état final */
 .sf.snap * { animation: none !important; transition: none !important; }
-.sf.snap .sf-morph { display: none; }
-.sf.snap .mo-col { opacity: 1; }
-.sf.snap .sf-shadow { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.sf.snap .sf-shadow { scale: 1; background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .sf.snap .su-roll b:first-child { opacity: 0; }
 .sf.snap .su-roll b:last-child { translate: 0 0; }
 .sf.snap .wk-d.tmr i svg { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .sf-confetti, .sf-vx, .sf-arc, .sf-pillar, .sf-rings, .sf-flash { display: none; }
+  .sf-confetti, .sf-cv, .sf-pillar, .sf-rings, .sf-flash { display: none; }
 }
 
 /* ---------- Page « série » ---------- */
@@ -1216,7 +1177,13 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
 /* Flamme en aplat (page série) : grise éteinte, à la couleur de l'app allumée, avec son cœur plus clair */
 svg.ff, svg.ff path { stroke: none; }
 .ff .ff-o { fill: currentColor; }
+/* La couche du milieu : entre la couleur de la flamme et celle de son cœur */
+.ff .ff-m { fill: #333336; }
 .ff .ff-c { fill: #3a3a3d; }
+.hstat.lit .ff .ff-m, .sp-hero.lit .ff .ff-m, .sp-evo.on .ff .ff-m, .sf-evo .ff .ff-m, .tw-fire .ff-m { fill: color-mix(in srgb, var(--accent) 48%, var(--flame-core)); }
+.tw-fire .ff .ff-c { fill: var(--flame-core); }
+.tw-frozen .ff .ff-m { fill: #eaf7ff; } .tw-frozen .ff .ff-c { fill: #fff; }
+.streak.lit .ff .ff-m { fill: color-mix(in srgb, var(--on-accent) 72%, var(--accent)); }
 .ff .ff-l { fill: currentColor; }
 svg.ff { overflow: visible; }
 /* En haut de l'écran et dans le profil : la même flamme vivante, son cœur plus clair quand elle est allumée */
@@ -1295,10 +1262,8 @@ svg.ff { overflow: visible; }
 .sf .fl-rays, .sf .fl-stars { opacity: 0; transition: opacity .8s ease; }
 .sf.titled .fl-rays, .sf.titled .fl-stars, .sf.snap .fl-rays, .sf.snap .fl-stars { opacity: 1; }
 .sf .fl-rays { inset: -55%; }
-.sf.ft-glow .sf-morph { filter: drop-shadow(0 0 1.3rem color-mix(in srgb, var(--accent) 55%, transparent)); }
+.sf.ft-glow .sf-fire.hot { filter: drop-shadow(0 0 1.3rem color-mix(in srgb, var(--accent) 55%, transparent)); }
 .sf.ft-rainbow .sf-fw { animation: ft-hue 6s linear infinite; }
-.sf.evolved .sf-flame { animation: sf-evolve .9s cubic-bezier(.2, 1.5, .4, 1); }
-@keyframes sf-evolve { 0% { transform: scale(1); } 25% { transform: scale(1.28); } 100% { transform: scale(1); } }
 .sf.evolved .sf-flame::after { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, #fff) 0, transparent 62%); animation: sf-evo-flash 1s ease-out both; }
 @keyframes sf-evo-flash { 0% { opacity: .95; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.6); } }
@@ -1347,6 +1312,10 @@ svg.ff { overflow: visible; }
 .cc-ico { position: relative; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .85rem; display: grid; place-items: center; background: var(--surface-2); border: 1px solid #2c2c2c; color: var(--muted); }
 .cc-ico svg { width: 1.25rem; height: 1.25rem; }
 .cc-ico em { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: .68rem; font-weight: 700; background: var(--text); color: var(--bg); }
+/* Le coffre en couleurs, posé sans cadre */
+.cc-ico.cc-chest, .chest-card.ready .cc-ico.cc-chest { width: 3.2rem; height: 3rem; margin: -.3rem 0; background: none; border: 0; }
+.cc-chest svg { width: 100%; height: 100%; }
+.cc-chest.off svg { filter: grayscale(.85) brightness(.6); }
 .cc-txt { flex: 1; min-width: 0; display: grid; gap: .1rem; }
 .cc-txt b { font-weight: 600; font-size: .98rem; }
 .cc-txt small { font-size: .78rem; color: var(--muted); }
@@ -1386,6 +1355,12 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .chest { position: relative; width: var(--w); aspect-ratio: 120 / 100; perspective: 28rem; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
 .chest svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
 /* Le couvercle s'ouvre par le haut : il pivote vers l'arrière sur le bord du dessus de la caisse et se soulève */
+/* La serrure est redessinée par-dessus le couvercle fermé ; ouvert, celle de la caisse suffit */
+.chs-lock { pointer-events: none; }
+.ch.hit .chs-lock { animation: chs-lid .38s ease-out; }
+.ch.open .chs-lock { opacity: 0; }
+.chest-art { fill: #000; stroke: none; stroke-width: 1; overflow: visible; }
+.chest-art .chs-in { opacity: 0; } .chest-art .on .chs-in { opacity: 1; }
 .chs-lid { transform-origin: 50% 42%; transition: transform .6s cubic-bezier(.25, 1.6, .45, 1); }
 .chs-back { transform-origin: 50% 41%; transform: scaleY(0); transition: transform .5s .13s cubic-bezier(.25, 1.7, .45, 1); }
 .ch { --k: 0; }
@@ -2760,3 +2735,107 @@ dialog.rank-full::backdrop { background: #000; }
 .wd-st.on { color: var(--accent); }
 .wd-st svg { width: .95rem; height: .95rem; }
 html.calm .fold-ch, html.calm .fc-ring .run { transition: none; }
+
+/* ============================== Grand écran : iPad et ordinateur ==============================
+   Dès 744 px de large (iPad mini en portrait) : la barre passe à gauche, à la verticale, et le profil reste à droite.
+   Sur ordinateur (souris, 1100 px), elle devient une vraie barre latérale avec le nom des onglets et les raccourcis. */
+.tab-l, .tab-k, .tab-brand, .tab-keys, .set-cols > div:empty { display: none; }
+.sh-grp { display: contents; }                       /* téléphone : une seule colonne, les groupes s'effacent */
+@media (min-width: 744px) and (min-height: 500px) {
+  html { font-size: 18.5px; }
+  :root { --rail: 6.7rem; --side: clamp(1.4rem, 3vw, 3rem); }
+  .shell { max-width: none; margin: 0; padding: 0 var(--side) 0 calc(var(--rail) + env(safe-area-inset-left)); justify-content: center;
+    grid-template-columns: minmax(0, 40rem) minmax(15.5rem, 22rem); gap: clamp(1.6rem, 4vw, 4.5rem); }
+  .main { max-width: none; margin: 0; padding-bottom: 3rem; }
+  .page { left: 0; padding-left: calc(var(--rail) + env(safe-area-inset-left)); padding-right: var(--side); padding-bottom: 3rem; }
+  dialog .page-inner { max-width: 44rem; }
+
+  /* La barre, en gélule verticale au milieu du bord gauche : sous le pouce quand on tient l'iPad */
+  .tabbar { left: calc(max(1rem, env(safe-area-inset-left))); top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; gap: .2rem; border-radius: 2.2rem; }
+  .tabbar::after { height: 22%; border-radius: 2.2rem 2.2rem 50% 50%; }
+  .tab { min-width: 0; width: 3.5rem; height: 3.5rem; padding: 0; }
+  .tab-pill { top: 0; bottom: auto; left: .35rem; right: .35rem; width: auto; height: 0; border-radius: 1.8rem; }
+  .tab-pill.drag { scale: 1.15 1.1; }
+
+  .toast { bottom: 2rem; left: calc(50% + var(--rail) / 2); max-width: calc(100vw - var(--rail) - 3rem); }
+  dialog .toast, .toast:popover-open { left: 50%; }
+  .coach-tip.beside .coach-arrow { left: -7px; top: calc(var(--ay) - 6px); bottom: auto; transform: rotate(-45deg); }
+  .pt-jump { bottom: 2rem; right: max(1.5rem, calc(50% - 20rem - var(--rail) / 2)); }
+
+  /* Boutique : les petits articles côte à côte, les trois coffres exposés en grand */
+  #shopBody.shop { max-width: 58rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; align-items: start; gap: 1rem 1.2rem; }
+  .page .shop-head { margin-inline: 0; padding-inline: 0; }
+  #shopBody .shop-head { grid-column: 1 / -1; }
+  .sh-grp { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+  .sh-grp.g-c, .sh-grp.g-t, .sh-grp.g-k { grid-column: 1 / -1; }
+  .sh-grp.g-c { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-c .sh-sec, .g-c .chest-card { grid-column: 1 / -1; }
+  .g-c .chest-card { margin-top: 0; }
+  .g-c .sh-card { flex-direction: column; justify-content: center; gap: .5rem; padding: 1.6rem 1rem 1.3rem; text-align: center; }
+  .g-c .sh-art { width: min(9rem, 80%); height: auto; aspect-ratio: 1; }
+  .g-c .sh-name { flex: none; }
+  .sh-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-k .promo, .g-k .set-card { max-width: 30rem; }
+
+  /* Écrans de fête : plus de place, donc plus grands */
+  .sf-flame { width: 11rem; height: 11rem; }
+  .ch-stage { height: 26rem; }
+  .ch.commun { --w: 14.5rem; } .ch.rare { --w: 15.5rem; } .ch.epique { --w: 16.5rem; }
+  .ch-rar { font-size: 2.5rem; }
+  .sp-hero .sp-flame { width: 7rem; height: 7rem; }
+  .sp-evos { grid-template-columns: repeat(4, 1fr); }
+  .wd-grid { grid-template-columns: repeat(3, 1fr); }
+  .pt-mz { width: 9.5rem; height: 11.2rem; }
+}
+/* iPad en portrait : tout un peu plus petit, pour que les tâches et le profil tiennent côte à côte */
+@media (min-width: 744px) and (max-width: 979.98px) and (min-height: 500px) {
+  html { font-size: 17.5px; }
+  :root { --rail: 6.1rem; --side: 1.3rem; }
+  .shell { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; }
+  .page-inner { max-width: 38rem; }
+}
+/* Assez large : les paramètres et la garde-robe sur plusieurs colonnes */
+@media (min-width: 980px) and (min-height: 500px) {
+  #setBody { max-width: 58rem; }
+  .set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; align-items: start; }
+  #wardBody { max-width: 58rem; }
+  #wardBody .wd-grid { grid-template-columns: repeat(4, 1fr); }
+  .sh-themes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+/* Ordinateur : taille de texte de bureau, barre latérale complète, survol */
+@media (min-width: 1100px) and (min-height: 500px) and (hover: hover) and (pointer: fine) {
+  html { font-size: clamp(16px, 13.5px + .25vw, 19px); }
+  :root { --rail: 17.5rem; --bar: 14.5rem; }
+  .tabbar, .tabbar.refract { left: 0; top: 0; bottom: 0; width: var(--bar); transform: none; padding: 1.4rem .9rem 1.2rem; gap: .3rem; border-radius: 0; touch-action: auto;
+    background: var(--sheet); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-right: 1px solid var(--line); }
+  .tabbar::before, .tabbar::after { display: none; }
+  .tab-brand { display: flex; align-items: center; gap: .7rem; padding: .3rem .7rem 1.5rem; }
+  .tab-brand img { border-radius: .6rem; }
+  .tab-brand b { font-size: 1.45rem; font-weight: 600; letter-spacing: -.035em; }
+  .tab { width: 100%; height: 2.9rem; padding: 0 .9rem; gap: .85rem; justify-content: flex-start; border-radius: .9rem; }
+  .tab > svg, .tab > [data-ico] svg { width: 1.35rem; height: 1.35rem; }
+  .tab-l { display: block; flex: 1; font-size: 1rem; font-weight: 600; }
+  .tab-k { display: block; opacity: 0; transition: opacity .15s; }
+  .tabbar:hover .tab-k { opacity: 1; }
+  .tab:active { transform: none; }
+  .tab-pill { left: .9rem; right: .9rem; border-radius: .9rem; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .tab-pill.drag { scale: 1; }
+  kbd { min-width: 1.5rem; padding: .1rem .35rem; border-radius: .4rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 600 .72rem/1.3 inherit; font-family: inherit; text-align: center; }
+  .tab-keys { display: flex; flex-direction: column; gap: .55rem; margin-top: auto; padding: 0 .8rem; color: var(--muted); font-size: .82rem; }
+  .tab-keys span { display: flex; align-items: center; gap: .6rem; }
+  .main, .page { padding-bottom: 4rem; }
+
+  /* Survol : ce qui se clique s'éclaire */
+  .sh-card, .p-link, .chest-card, .set-card, .wv-open, .week-btn, .me, .date { transition: transform .15s var(--ease), border-color .15s, background-color .15s, color .15s; }
+  .sh-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); transform: translateY(-2px); }
+  .sh-card:hover .sh-art svg { transform: scale(1.06) rotate(-2deg); }
+  .sh-art svg { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+  .chest-card:hover, .wv-open:hover, .week-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  button.set-card:hover, .week-btn:hover { background: var(--surface-2); }
+  .set-list .set-row:hover, .pill.soft:hover { color: var(--text); }
+  .me:hover { transform: scale(1.05); }
+  .hstat:hover, .date:hover { color: var(--text); opacity: .85; }
+  .pill.solid:hover, .primary:hover, .rw-ok:hover { filter: brightness(1.08); }
+  .pt-node:hover:not(.locked), .pt-chest.ready:hover { filter: brightness(1.1); }
+}
+html.calm .sh-art svg, html.calm .sh-card { transition: none; }

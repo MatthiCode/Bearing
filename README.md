@@ -23,6 +23,22 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 - **Paramètres** : profil, compte, couleur, rappels, vibrations, **mode calme**, sons, tuto, confidentialité, export / import / effacement des données.
 - **Mode calme** (paramètres → animations) : coupe toutes les animations et transitions de l'app (écrans de série, coffres, flammes vivantes, bulle de la barre…). Il s'active aussi tout seul si le téléphone demande moins d'animations. Seules les jauges d'appui maintenu restent, puisqu'elles disent combien de temps tenir.
 
+## Grands écrans
+
+À partir de 744 px de large et 500 px de haut (iPad en portrait compris), l'accueil et le profil sont côte à côte, et la boutique se range en grille (les paramètres passent sur deux colonnes dès 980 px).
+
+- **iPad** : la barre de navigation devient une barre verticale à gauche, avec la même bulle à glisser.
+- **Ordinateur** (dès 1100 px, avec une souris) : une vraie barre latérale, avec le nom des onglets et leurs raccourcis.
+- **Clavier** : `1` à `4` changent d'onglet, `N` écrit une nouvelle tâche, `/` ou `Ctrl`/`⌘` + `K` ouvre la recherche, `Échap` revient à l'accueil.
+
+## Dessins
+
+Tout est du SVG écrit dans `app.js`, sans image à télécharger.
+
+- **Coffres** : `CHEST_LOOK` (matières et couleurs par rareté) et `chestParts` ; le même dessin sert à l'ouverture, à la boutique et au parcours.
+- **Mascotte** : `mascotSvg`, ses positions `MZ_POSE` et ses tenues `WEAR`.
+- **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. `LIVE` la fait vivre, `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit.
+
 ## Rappels
 
 Rythme doux, régulier ou insistant à partir de l'heure choisie, ton adapté à la situation (série en danger, xp à récolter…), silence dès qu'une tâche est cochée. Les tâches à heure fixe ont leurs propres rappels (à l'heure, 5 min… 1 semaine avant). Messages et moteur : `reminders.js`, partagé par la page, le service worker et le serveur.
