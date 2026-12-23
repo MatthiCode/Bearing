@@ -35,9 +35,9 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 
 Tout est du SVG écrit dans `app.js`, sans image à télécharger.
 
-- **Coffres** : `CHEST_LOOK` (matières et couleurs par rareté) et `chestParts` ; le même dessin sert à l'ouverture, à la boutique et au parcours.
+- **Coffres** : les tracés des icônes `ChestRare`, `ChestEpic` et `ChestLegend` (`icons.js`), mis en volume par `chestParts` avec les couleurs de `CHEST_LOOK` ; le même dessin sert à l'ouverture, à la boutique et au parcours.
 - **Mascotte** : `mascotSvg`, ses positions `MZ_POSE` et ses tenues `WEAR`.
-- **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. `LIVE` la fait vivre, `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit.
+- **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. Deux formes, la flamme et son cœur, que `LIVE` fait onduler doucement ; `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit.
 
 ## Rappels
 

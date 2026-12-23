@@ -1006,8 +1006,8 @@ dialog.streak-full[open] { animation: sf-in .35s var(--ease); }
    dessine le feu sur un canevas qui couvre l'écran. Avant le lancement, elle attend, grise et immobile. */
 svg.ff.sf-fire { position: absolute; inset: 0; width: 100%; height: 100%; color: #333337; transform-origin: 50% 95%; }
 svg.ff.sf-fire.hot { color: var(--accent); }
-.sf-fire .ff-m { fill: #45454a; } .sf-fire .ff-c { fill: #5c5c61; }
-.sf-fire.hot .ff-m { fill: color-mix(in srgb, var(--accent) 48%, var(--flame-core)); } .sf-fire.hot .ff-c { fill: var(--flame-core); }
+.sf-fire .ff-c { fill: #5c5c61; }
+.sf-fire.hot .ff-c { fill: var(--flame-core); }
 .sf-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .sf-top { position: relative; z-index: 1; }
 .sf.up .sf-cv { z-index: 0; }
@@ -1108,12 +1108,7 @@ svg.ff.sf-fire.hot { color: var(--accent); }
 .sf-goal.won { border-color: var(--accent); }
 .sf-goal.won > svg { color: var(--accent); }
 .sf-goal.won small { color: var(--text); font-weight: 600; }
-/* Une fois la flamme installée, des braises s'en échappent */
-.sf-embers { position: absolute; left: 59%; top: 6%; width: 0; height: 0; pointer-events: none; }
 @keyframes sf-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.2); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.3); } }
-.sf-embers i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); border-radius: 50%; background: var(--accent); opacity: 0; }
-.sf.show .sf-embers i { animation: sf-ember var(--du) ease-out var(--t) infinite; }
-@keyframes sf-ember { 0% { opacity: 0; transform: translate(0, .6rem) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -2.6rem) scale(.3); } }
 /* Palier : pluie de confettis */
 .sf-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .sf-confetti i { position: absolute; left: var(--x); top: -2rem; width: var(--w); height: calc(var(--w) * .45); border-radius: .1rem; opacity: 0; }
@@ -1178,13 +1173,9 @@ svg.ff.sf-fire.hot { color: var(--accent); }
 svg.ff, svg.ff path { stroke: none; }
 .ff .ff-o { fill: currentColor; }
 /* La couche du milieu : entre la couleur de la flamme et celle de son cœur */
-.ff .ff-m { fill: #333336; }
 .ff .ff-c { fill: #3a3a3d; }
-.hstat.lit .ff .ff-m, .sp-hero.lit .ff .ff-m, .sp-evo.on .ff .ff-m, .sf-evo .ff .ff-m, .tw-fire .ff-m { fill: color-mix(in srgb, var(--accent) 48%, var(--flame-core)); }
 .tw-fire .ff .ff-c { fill: var(--flame-core); }
-.tw-frozen .ff .ff-m { fill: #eaf7ff; } .tw-frozen .ff .ff-c { fill: #fff; }
-.streak.lit .ff .ff-m { fill: color-mix(in srgb, var(--on-accent) 72%, var(--accent)); }
-.ff .ff-l { fill: currentColor; }
+.tw-frozen .ff .ff-c { fill: #fff; }
 svg.ff { overflow: visible; }
 /* En haut de l'écran et dans le profil : la même flamme vivante, son cœur plus clair quand elle est allumée */
 .hstat.lit .ff .ff-c { fill: var(--flame-core); }
@@ -2197,7 +2188,7 @@ dialog.rank-full::backdrop { background: #000; }
 .tw.melt .tw-ice { animation: tw-break .3s ease-in forwards; }
 @keyframes tw-break { 0% { transform: scale(1.06); filter: brightness(1.6); } 100% { opacity: 0; transform: scale(1.25); filter: brightness(3); } }
 .tw.melt .tw-stage::after { content: ""; position: absolute; inset: -50vh -50vw; background: #fff; pointer-events: none; animation: ch-flash .55s ease-out forwards; }
-.tw.lit .tw-fire { animation: tw-reborn .95s cubic-bezier(.2, 1.4, .4, 1) both, su-flame 1.8s ease-in-out 1.1s infinite; transform-origin: 50% 90%; }
+.tw.lit .tw-fire { animation: tw-reborn .95s cubic-bezier(.2, 1.4, .4, 1) both; transform-origin: 50% 90%; }
 @keyframes tw-reborn { 0% { opacity: 1; transform: scale(.15); border-radius: 50%; } 40% { transform: scale(1.25, .78); } 60% { transform: scale(.88, 1.16); } 80% { transform: scale(1.05, .96); } 100% { opacity: 1; transform: scale(1); } }
 .tw.lit .tw-rays { opacity: 1; transform: scale(1); transition: opacity .5s, transform .8s cubic-bezier(.2, .8, .2, 1); animation: ch-spin 16s linear infinite; }
 .tw.lit .tw-glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%); }

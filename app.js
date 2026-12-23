@@ -3170,42 +3170,30 @@ const FLAME = {
   out: [60, 6, 66, 10, 90, 48, 89, 76, 88, 100, 70, 114, 50, 114, 30, 114, 11, 100, 11, 78, 11, 62, 15, 46, 23, 36, 27, 36, 36, 50, 41, 52, 44, 34, 54, 10, 60, 6],
   core: [53, 60, 62, 74, 70, 84, 70, 94, 70, 104, 61, 110, 50, 110, 39, 110, 30, 104, 30, 94, 30, 86, 34, 80, 39, 74, 43, 70, 47, 66, 50, 62, 51, 61, 52, 60, 53, 60],
 };
-FLAME.mid = FLAME.out.map((v, i) => v + (FLAME.core[i] - v) * .5);
 const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
-const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-l" d="M0 0"/><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-m" d="${flamePath(FLAME.mid)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
+const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
 
 /* ---- Flammes vivantes ----
-   Chaque flamme allumée à l'écran (.fl-live) est redessinée à chaque image. Son contour est découpé en une quarantaine
-   de points, et c'est un courant d'air chaud qui les emporte : des ondes naissent au pied et montent en s'amplifiant,
-   la flamme serpente au lieu de se balancer d'un bloc, elle enfle et se pince au passage de chaque bouffée. Sa grande
-   pointe s'étire puis retombe ; la petite, à gauche, et une troisième qui pousse sur le flanc droit grandissent, se
-   courbent et se détachent en langues de feu, qui montent en s'éteignant. Le milieu et le cœur suivent en retard.
-   _gust : un coup de vent (embrasement, toucher) qui se calme en une seconde. Chaque flamme a sa graine. Une flamme
-   éteinte ne bouge pas ; rien ne bouge en mode calme. */
+   Deux formes seulement : la flamme et son cœur. Chaque flamme allumée à l'écran (.fl-live) est redessinée à chaque
+   image, et bouge peu : une onde lente monte du pied à la pointe, qui penche et s'étire à peine ; le cœur suit en retard.
+   _gust : un coup de vent (embrasement, toucher) l'agite, puis tout se calme en une seconde. Chaque flamme a sa graine.
+   Une flamme éteinte ne bouge pas ; rien ne bouge en mode calme. */
 const LIVE = (() => {
   const SUB = 7;                                                     // points par courbe
   const cutUp = a => { const p = []; for (let i = 0; i + 7 < a.length; i += 6) for (let j = 0; j < SUB; j++) {
     const t = j / SUB, u = 1 - t, b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
     p.push(b[0] * a[i] + b[1] * a[i + 2] + b[2] * a[i + 4] + b[3] * a[i + 6], b[0] * a[i + 1] + b[1] * a[i + 3] + b[2] * a[i + 5] + b[3] * a[i + 7]); } return p; };
-  const PTS = { out: cutUp(FLAME.out), mid: cutUp(FLAME.mid), core: cutUp(FLAME.core) };
+  const PTS = { out: cutUp(FLAME.out), core: cutUp(FLAME.core) };
   const near = (x, y, cx, cy, r2) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / r2);
-  // Une langue grandit lentement puis lâche d'un coup : 0 → 1 en 80 % du cycle, retombée rapide.
-  const grow = p => p < .8 ? (p / .8) ** 1.6 : (1 - (p - .8) / .2) ** 2;
-  const cyc = (t, s, d) => { const p = t / d + s; return p - Math.floor(p); };
+  // t : l'heure de la flamme (elle passe plus vite sous le vent) ; k : l'ampleur du mouvement.
   function shape(a, t, k, s, tips) {
-    const out = new Array(a.length), gu = 1 + .3 * Math.sin(t * .9 + s) + .25 * Math.sin(t * 2.3 + s * 1.7);     // le vent se lève et tombe
-    const lick = grow(cyc(t, s * .37, 1.15)), left = grow(cyc(t, s * .61, .93)), right = grow(cyc(t, s * .83 + .4, 1.37));
+    const out = new Array(a.length), breath = Math.sin(t * 1.1 + s);
     for (let i = 0; i < a.length; i += 2) {
-      const x = a[i], y = a[i + 1], h = Math.max(0, (114 - y) / 108), up = h ** 1.45;
-      const snake = (Math.sin(t * 5.4 - h * 4.6 + s) * 5.6 + Math.sin(t * 8.7 - h * 8.3 + s * 2.1) * 2.6) * gu;  // l'onde qui monte
-      const puff = 1 + (Math.sin(t * 6.8 - h * 7.4 + s * 1.3) * .1 + Math.sin(t * 3.1 - h * 4 + s) * .05) * Math.min(1, h * 2.2) * k;
-      let dx = snake * up * k, dy = -(Math.sin(t * 4.1 + s) * 2.4 + 1.5) * h * h * k;
-      if (tips) {
-        const T = near(x, y, 60, 6, 420), L = near(x, y, 24, 38, 150), R = near(x, y, 87, 60, 190);
-        dy -= (lick * 17 * T + left * 17 * L + right * 13 * R) * k;
-        dx += (lick * Math.sin(t * 7 + s) * 5 * T - left * 3 * L + right * 7 * R) * k;
-      } else dy -= lick * 9 * near(x, y, 54, 58, 260) * k;
-      out[i] = 50 + (x - 50) * puff + dx; out[i + 1] = y + dy;
+      const x = a[i], y = a[i + 1], h = Math.max(0, (114 - y) / 108);
+      const sway = Math.sin(t * 1.9 - h * 2.6 + s) * 3.4 + Math.sin(t * 3.1 - h * 4.4 + s * 2.1) * 1.1;
+      const T = tips ? near(x, y, 60, 6, 420) : 0, L = tips ? near(x, y, 24, 38, 150) : 0;
+      out[i] = 50 + (x - 50) * (1 + Math.sin(t * 2.2 - h * 3.6 + s) * .022 * k) + sway * h ** 1.45 * k;
+      out[i + 1] = y - (breath * 1.8 * h * h + (1 + breath) * 1.6 * T + (1 + Math.sin(t * 1.4 + s * 1.7)) * 1.6 * L) * k;
     }
     return out;
   }
@@ -3214,11 +3202,7 @@ const LIVE = (() => {
     for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, mx = (a[i] + a[j]) / 2, my = (a[i + 1] + a[j + 1]) / 2;
       d += i ? `Q${f(a[i])} ${f(a[i + 1])} ${f(mx)} ${f(my)}` : `M${f((a[0] + a[n - 2]) / 2)} ${f((a[1] + a[n - 1]) / 2)}Q${f(a[0])} ${f(a[1])} ${f(mx)} ${f(my)}`; }
     return d + 'Z'; };
-  // Une langue détachée : une goutte pointue, courbée par le vent.
-  const tongue = (x, y, r, b) => { const f = v => Math.round(v * 10) / 10;
-    return `M${f(x + b)} ${f(y - 2.5 * r)}C${f(x + .5 * r + b * .5)} ${f(y - 1.2 * r)} ${f(x + r)} ${f(y - .5 * r)} ${f(x + r)} ${f(y + .1 * r)}C${f(x + r)} ${f(y + 1.25 * r)} ${f(x - r)} ${f(y + 1.25 * r)} ${f(x - r)} ${f(y + .1 * r)}C${f(x - r)} ${f(y - .5 * r)} ${f(x - .4 * r + b * .5)} ${f(y - 1.2 * r)} ${f(x + b)} ${f(y - 2.5 * r)}Z`; };
-  const REST = { o: flamePath(FLAME.out), m: flamePath(FLAME.mid), c: flamePath(FLAME.core) };
-  const TIPS = [[0, .37, 1.15, 0], [27 * 2, .61, .93, 0], [11 * 2, .83, 1.37, .4]];      // [point du contour, graine, cycle, départ]
+  const REST = { o: flamePath(FLAME.out), c: flamePath(FLAME.core) };
   let els = [], dirty = true, raf = 0;
   const lit = el => el.closest('.lit, .sp-evo.on, .sf-fire.hot, .sf-evo');
   function frame(now) {
@@ -3230,30 +3214,21 @@ const LIVE = (() => {
     }
     const t = now / 1000;
     for (const el of els) {
-      const v0 = el._lv || (el._lv = { p: ['.ff-o', '.ff-m', '.ff-c', '.ff-l'].map(q => el.querySelector(q)), on: false });
+      const v0 = el._lv || (el._lv = { p: ['.ff-o', '.ff-c'].map(q => el.querySelector(q)), on: false });
       if (!v0.p[0]) continue;
       const box = el.getBoundingClientRect();
       if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;            // pas à l'écran : on ne dessine pas
       if (!lit(el)) { if (v0.on) rest(el); continue; }                                 // éteinte : posée, immobile
-      if (!v0.on) Object.assign(v0, { on: true, sd: Math.random() * 100, born: t, last: [], fly: [] });
+      if (!v0.on) Object.assign(v0, { on: true, sd: Math.random() * 100, born: t, ph: 0, at: t });
       const v = v0, gust = el._gust ? el._gust.a * Math.exp(-(t - el._gust.t) * 2.6) : 0;
-      const k = Math.min(1, (t - v.born) / .35) * (1 + Math.max(0, gust)), tt = t + v.sd;
-      const out = shape(PTS.out, tt, k, v.sd, true);
-      v.p[0].setAttribute('d', path(out));
-      if (v.p[1]) v.p[1].setAttribute('d', path(shape(PTS.mid, tt - .07, k * .85, v.sd, false)));
-      v.p[2].setAttribute('d', path(shape(PTS.core, tt - .13, k * .7, v.sd, false)));
-      if (!v.p[3] || box.width < 40) continue;                                         // trop petite pour les langues
-      TIPS.forEach(([pt, a, d, o], i) => {                                             // une pointe lâche : sa langue s'envole
-        const n = Math.floor(tt / d + v.sd * a + o - .8);
-        if (v.last[i] != null && n > v.last[i]) v.fly.push({ t, x: out[pt], y: out[pt + 1] + 5, vx: (Math.random() - .4) * 14, r: (i ? 3 : 4.4) + Math.random() * 1.6, du: .55 + Math.random() * .3, s: Math.random() * 9 });
-        v.last[i] = n;
-      });
-      v.fly = v.fly.filter(f => t - f.t < f.du);
-      v.p[3].setAttribute('d', v.fly.map(f => { const p = (t - f.t) / f.du, sw = Math.sin(t * 9 + f.s) * 3 * p; return tongue(f.x + f.vx * p + sw, f.y - 36 * p ** .85, f.r * (1 - p) ** .75, sw); }).join('') || 'M0 0');
+      const k = Math.min(1, (t - v.born) / .35) * (1 + 1.6 * Math.max(0, gust));
+      v.ph += Math.min(.05, t - v.at) * (1 + 1.4 * Math.max(0, gust)); v.at = t;
+      v.p[0].setAttribute('d', path(shape(PTS.out, v.ph + v.sd, k, v.sd, true)));
+      v.p[1].setAttribute('d', path(shape(PTS.core, v.ph + v.sd - .22, k * .75, v.sd, false)));
     }
     raf = requestAnimationFrame(frame);
   }
-  function rest(el) { const p = el._lv.p; p[0].setAttribute('d', REST.o); if (p[1]) p[1].setAttribute('d', REST.m); p[2].setAttribute('d', REST.c); if (p[3]) p[3].setAttribute('d', 'M0 0'); el._lv = null; }
+  function rest(el) { const p = el._lv.p; p[0].setAttribute('d', REST.o); p[1].setAttribute('d', REST.c); el._lv = null; }
   const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
   new MutationObserver(() => { dirty = true; go(); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', go);
@@ -3395,7 +3370,6 @@ function showStreakUp(prev, n) {
     : '';
   const evoCard = evolve ? `<div class="sf-goal won sf-evo"><span class="sf-evo-f">${flameSvg()}</span><span><b>ta flamme évolue !</b><small>${esc(fl.name)} · prochaine à ${nextFlame(n).n} jours</small></span></div>` : '';
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const embers = Array.from({ length: 3 }, (_, i) => `<i style="--x:${rnd(-.3, .3).toFixed(2)}rem;--dx:${rnd(-.6, .6).toFixed(1)}rem;--du:${rnd(1.6, 2.2).toFixed(1)}s;--t:${(i * 1.1 + .2).toFixed(2)}s;--s:${rnd(.2, .3).toFixed(2)}rem"></i>`).join('');
   const body = $('#streakBody');
   body.className = 'sf';
   setFt(body, evolve ? prev : n);                 // la flamme renaît dans son ancienne forme, et évolue à l'impact
@@ -3405,7 +3379,7 @@ function showStreakUp(prev, n) {
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          ${fx.pillar ? `<i class="sf-pillar" data-ft="${fl.k}"></i>` : ''}<i class="sf-shadow"></i>${FL_DECO}<span class="sf-rings">${'<i></i>'.repeat(fx.ring || 0)}</span>${flameSvg('sf-fire')}<span class="sf-embers">${embers}</span>
+          ${fx.pillar ? `<i class="sf-pillar" data-ft="${fl.k}"></i>` : ''}<i class="sf-shadow"></i>${FL_DECO}<span class="sf-rings">${'<i></i>'.repeat(fx.ring || 0)}</span>${flameSvg('sf-fire')}
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')}</p>
@@ -3747,7 +3721,7 @@ function showThaw(n) {
       <div class="tw-stage" aria-hidden="true">
         <i class="tw-rays"></i><i class="tw-glow"></i>
         <div class="tw-fire">${flameSvg()}</div>
-        <div class="tw-ice"><span class="tw-frozen"><svg class="ff" viewBox="0 0 100 120"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-m" d="${flamePath(FLAME.mid)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg></span><i class="tw-frost"></i><svg class="tw-cracks" viewBox="0 0 100 100">${cracks}</svg></div>
+        <div class="tw-ice"><span class="tw-frozen"><svg class="ff" viewBox="0 0 100 120"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg></span><i class="tw-frost"></i><svg class="tw-cracks" viewBox="0 0 100 100">${cracks}</svg></div>
         <div class="tw-shards">${shards}</div><span class="tw-burst">${sparks}</span>
       </div>
       <div class="tw-count"><b>${cur}</b><span>${plural(cur, 'jour de série', 'jours de série')}</span></div>
@@ -3846,73 +3820,70 @@ function rwInfo(l) {
   return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
 
-// Les trois coffres, dessinés une seule fois et montrés partout (ouverture, boutique, parcours, annonce).
-// Vus de face : une caisse qui s'évase vers le haut, un couvercle bombé à part, un cerclage en métal riveté.
-// Rare : planches bleues cerclées d'acier, serrure ronde. Épique : laque violette, coins en or ouvragés, améthyste taillée.
-// Légendaire : laque orange et or massif, rubis dans un écusson, couronne sur le couvercle et pieds sculptés.
-// wood : bois ou laque (clair, moyen, sombre) · metal : reflet, clair, moyen, sombre · ink : contour · gem : pierre.
+/* ---- Les coffres, en 3D façon jouet ----
+   Le dessin est celui des icônes ChestRare, ChestEpic et ChestLegend (icons.js), repris tel quel : la caisse, le
+   couvercle et le cadenas. On leur donne du volume : chaque pièce est répétée en profondeur vers le haut à droite (dessus
+   éclairé, flanc dans l'ombre), cernée d'un gros trait, et sa face est bombée par un liseré clair en haut, sombre en bas.
+   plate : la plaque en cloche, qui remplit exactement le creux laissé par le dessin autour du cadenas. */
 const CHEST_LOOK = {
-  commun: { wood: ['#5b9bff', '#2f68d6', '#173a86'], metal: ['#ffffff', '#dfe8f5', '#a3b4cd', '#64779a'], ink: '#0c1e47', gem: ['#d9f4ff', '#57bdf5', '#1466b4'] },
-  rare: { wood: ['#a272ff', '#6b3bd0', '#371678'], metal: ['#fffbe0', '#ffdc78', '#e6a52c', '#96600f'], ink: '#220a4e', gem: ['#ffe3ff', '#e07bff', '#8420c9'] },
-  epique: { wood: ['#ff9d3c', '#e8650c', '#8a2f04'], metal: ['#fffdf0', '#ffeb9c', '#fbbf35', '#b26a08'], ink: '#4a1502', gem: ['#ffe0e6', '#ff4d76', '#b00a3c'] },
+  commun: { bot: 23, seam: 8.3, face: ['#6db4ff', '#3c86f7', '#2360d8'], top: '#a5d5ff', side: ['#1d4fb8', '#143a8f'], ink: '#0b2260', metal: ['#ffffff', '#dbe7f6', '#9db4d6'], edge: '#6c86b0', lock: ['#ffe58a', '#ffbe2e', '#e08a0a'],
+    plate: 'M18.82 8.82C18.82 12.99 22.57 14.55 17.11 14.73C16.6 14.74 12.53 16.46 11.98 16.46C11.43 16.46 7.36 14.74 6.84 14.73C1.38 14.55 5.14 12.99 5.14 8.66V7.8C6.85 6.93 9.15 5.2 11.98 5.2C14.81 5.2 17.03 7.09 18.82 7.8Z' },
+  rare: { bot: 21.86, seam: 7.3, face: ['#c99bff', '#9a55f5', '#6f2bd6'], top: '#e4c8ff', side: ['#5a20b4', '#421389'], ink: '#260a5c', metal: ['#fff6c4', '#ffd458', '#f0a21c'], edge: '#b06c08', lock: ['#ffc4f4', '#ff6fd8', '#c425a4'],
+    plate: 'M17.11 6.84C17.11 10.97 22.57 13.52 17.11 13.69C16.6 13.7 12.53 15.4 11.98 15.4C11.43 15.4 7.36 13.7 6.84 13.69C1.38 13.52 6.84 11.12 6.84 6.84V5.99C8.55 5.13 9.15 3.42 11.98 3.42C14.81 3.42 15.32 5.29 17.11 5.99Z' },
+  epique: { bot: 23.57, seam: 9, face: ['#ffc861', '#ff9420', '#ee6405'], top: '#ffe5a3', side: ['#c44a04', '#963202'], ink: '#571a02', metal: ['#fffdf0', '#ffeb94', '#ffc02e'], edge: '#c07a08', lock: ['#ff9d9d', '#f5344f', '#b30c36'],
+    plate: 'M17.11 8.55C17.11 12.68 22.57 15.23 17.11 15.4C16.6 15.41 12.53 17.11 11.98 17.11C11.43 17.11 7.36 15.41 6.84 15.4C1.38 15.23 6.84 12.83 6.84 8.55V7.7C8.55 6.84 9.15 5.13 11.98 5.13C14.81 5.13 15.32 7 17.11 7.7Z' },
 };
+const DEEP = [3.1, -2.6];                              // profondeur du coffre, dans l'unité du dessin
 let chestN = 0;
 function chestParts(rar) {
-  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = `cz${++chestN}`, [w0, w1, w2] = c.wood, [m0, m1, m2, m3] = c.metal, u = k => `url(#${id}${k})`;
-  const lin = (k, stops, h) => `<linearGradient id="${id}${k}" x1="0" y1="0" x2="${h ? 1 : 0}" y2="${h ? 0 : 1}">${stops.map(([o, s, a]) => `<stop offset="${o}" stop-color="${s}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
-  const ink = `stroke="${c.ink}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"`, thin = `stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
-  const LID = 'M6 43V31Q6 9 30 9H90Q114 9 114 31V43Z', BOX = 'M7 42H113L109 84Q108 92 100 92H20Q12 92 11 84Z';
-  const rivet = (x, y, r = 1.7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${m3}"/><circle cx="${x - .4}" cy="${y - .5}" r="${r * .62}" fill="${m0}"/>`;
-  const defs = lin('w', [[0, w0], [.35, w1], [1, w2]]) + lin('b', [[0, w1], [.3, w1], [1, w2]])
-    + lin('m', [[0, m0], [.28, m1], [.62, m2], [1, m3]]) + lin('v', [[0, m2], [.3, m0], [.55, m1], [1, m3]], true)
-    + lin('s', [[0, '#000', .34], [.16, '#000', 0], [.8, '#000', 0], [1, '#000', .4]], true)
-    + lin('i', [[0, w2], [.55, w1], [1, '#ffe6a3']]) + lin('g', [[0, c.gem[0]], [.4, c.gem[1]], [1, c.gem[2]]])
-    + `<radialGradient id="${id}l"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffefb4"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient>`
-    + `<clipPath id="${id}cl"><path d="${LID}"/></clipPath><clipPath id="${id}cb"><path d="${BOX}"/></clipPath>`;
-
-  // Planches (rare) ou laque lisse et reflets (épique, légendaire)
-  const plank = rar === 'commun';
-  const lidSkin = plank
-    ? `<path d="M0 20Q60 14.5 120 20M0 31Q60 27.5 120 31" fill="none" stroke="${c.ink}" stroke-opacity=".55" stroke-width="1.7"/><path d="M0 21.9Q60 16.4 120 21.9M0 32.9Q60 29.4 120 32.9" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.1"/><path d="M44 24.6h11M66 25.6h8M41 36.5h7M70 36h12" stroke="${c.ink}" stroke-opacity=".28" stroke-width="1.2" stroke-linecap="round"/>`
-    : `<path d="M30 15Q60 10.5 90 15" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><path d="M42 43L55 8H67L54 43Z" fill="#fff" opacity=".1"/><path d="M72 43L85 8H89L76 43Z" fill="#fff" opacity=".1"/>`;
-  const boxSkin = plank
-    ? `<path d="M0 63.5H120M0 77.5H120" stroke="${c.ink}" stroke-opacity=".55" stroke-width="1.7"/><path d="M0 65.3H120M0 79.3H120" stroke="#fff" stroke-opacity=".14" stroke-width="1.1"/><path d="M38 57.5h7M74 58h8M38 71h12M69 70.5h7M43 85h9M66 85.5h13" stroke="${c.ink}" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>`
-    : `<path d="M42 92L55 50H67L54 92Z" fill="#fff" opacity=".07"/><path d="M72 92L85 50H89L76 92Z" fill="#fff" opacity=".07"/>`;
-  // Volutes d'or de la laque
-  const scroll = (y, s) => `<g fill="none" stroke="${m1}" stroke-width="1.7" stroke-linecap="round" opacity=".9"><path d="M35 ${y}q5 ${-6 * s} 9.5 ${-1 * s}q1.5 ${4.5 * s} -2.6 ${4 * s}"/><path d="M85 ${y}q-5 ${-6 * s} -9.5 ${-1 * s}q-1.5 ${4.5 * s} 2.6 ${4 * s}"/></g>`;
-
-  // Cerclage : deux sangles verticales, renforts d'angle, bord du bas
-  const lidIron = rar === 'commun'
-    ? `<path d="M20 43V12.5Q24 9.4 31 9V43Z" fill="${u('v')}" ${thin}/><path d="M100 43V12.5Q96 9.4 89 9V43Z" fill="${u('v')}" ${thin}/>${rivet(25.6, 18)}${rivet(25.6, 30)}${rivet(94.4, 18)}${rivet(94.4, 30)}`
-    : `<path d="M6 43V31Q6 9 30 9H34Q33 17 27 19.5Q17 23 18.5 33Q19 39 26 43Z" fill="${u('m')}" ${thin}/><path d="M114 43V31Q114 9 90 9H86Q87 17 93 19.5Q103 23 101.5 33Q101 39 94 43Z" fill="${u('m')}" ${thin}/>${rivet(13.5, 28)}${rivet(106.5, 28)}${rivet(23, 14.8)}${rivet(97, 14.8)}`;
-  const boxIron = rar === 'commun'
-    ? `<path d="M20 42H31L31.6 92H21.4Z" fill="${u('v')}" ${thin}/><path d="M100 42H89L88.4 92H98.6Z" fill="${u('v')}" ${thin}/>${rivet(26, 58)}${rivet(26.2, 71)}${rivet(26.4, 84)}${rivet(94, 58)}${rivet(93.8, 71)}${rivet(93.6, 84)}`
-    : `<path d="M11 84L9.4 68Q15 66 18 71Q20 77 27 78Q34 80 34 92H20Q12 92 11 84Z" fill="${u('m')}" ${thin}/><path d="M109 84L110.6 68Q105 66 102 71Q100 77 93 78Q86 80 86 92H100Q108 92 109 84Z" fill="${u('m')}" ${thin}/>${rivet(16, 77)}${rivet(104, 77)}${rivet(27, 86)}${rivet(93, 86)}`;
-  const feet = rar === 'epique'
-    ? `<path d="M14 88Q8 90 9 95Q11 99 18 98H29Q33 97 31 92Z" fill="${u('m')}" ${ink}/><path d="M106 88Q112 90 111 95Q109 99 102 98H91Q87 97 89 92Z" fill="${u('m')}" ${ink}/>`
-    : rar === 'rare' ? `<path d="M15 90H31V94Q31 97 28 97H19Q15 97 15 93Z" fill="${u('m')}" ${ink}/><path d="M105 90H89V94Q89 97 92 97H101Q105 97 105 93Z" fill="${u('m')}" ${ink}/>` : '';
-
-  // Serrure : sur la caisse, elle reste en place quand le couvercle s'ouvre
-  const gem = (x, y, r) => { const p = (a, k = 1) => `${(x + Math.cos(a) * r * k).toFixed(1)} ${(y + Math.sin(a) * r * k * 1.12).toFixed(1)}`, A = i => Math.PI / 4 * i + Math.PI / 8;
-    const out = Array.from({ length: 8 }, (_, i) => p(A(i))), inn = Array.from({ length: 8 }, (_, i) => p(A(i), .56));
-    return `<path d="M${out.join('L')}Z" fill="${u('g')}" ${thin}/><path d="M${out.slice(4, 8).join('L')}L${inn.slice(4, 8).reverse().join('L')}Z" fill="#fff" opacity=".45"/><path d="M${out.slice(0, 4).join('L')}L${inn.slice(0, 4).reverse().join('L')}Z" fill="${c.gem[2]}" opacity=".5"/><path d="M${inn.join('L')}Z" fill="${c.gem[1]}"/><path d="M${inn[4]}L${inn[5]}L${inn[6]}Z" fill="#fff" opacity=".75"/>`; };
-  const PLATE = rar === 'commun' ? 'M46 39Q46 35 50 35H70Q74 35 74 39V57Q74 71 60 71Q46 71 46 57Z'
-    : rar === 'rare' ? 'M60 31L67 36H76Q78 36 77.5 39L75 57Q74 63 68 66.5L60 73L52 66.5Q46 63 45 57L42.5 39Q42 36 44 36H53Z'
-    : 'M60 29Q64 34 71 33.5Q79 32 81 37Q78 41 78.5 47Q80 62 60 76Q40 62 41.5 47Q42 41 39 37Q41 32 49 33.5Q56 34 60 29Z';
-  const hole = (y, k = 1) => `<g fill="${c.ink}" transform="translate(60 ${y}) scale(${k})"><circle r="5"/><path d="M-2.5 2L-4.4 12.5Q0 14.5 4.4 12.5L2.5 2Z"/></g>`;
-  const lock = `<path d="${PLATE}" fill="#000" opacity=".28" transform="translate(0 3)"/><path d="${PLATE}" fill="${u('m')}" ${ink}/><path d="${PLATE}" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.4" transform="translate(60 52) scale(.8) translate(-60 -52)"/>`
-    + (rar === 'commun' ? hole(50) : gem(60, rar === 'rare' ? 51 : 52, rar === 'rare' ? 10 : 11.5));
-  const crown = rar === 'epique' ? `<g ${ink}><path d="M43 13L39 -3.5L50 3L60 -10L70 3L81 -3.5L77 13Q60 8.5 43 13Z" fill="${u('m')}"/></g><path d="M44.5 9.5Q60 5 75.5 9.5" fill="none" stroke="${m3}" stroke-width="1.6"/>${[[39, -5, 2.8], [60, -11.5, 3.6], [81, -5, 2.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${u('g')}" ${thin}/><circle cx="${x - .9}" cy="${y - 1}" r="${r * .32}" fill="#fff"/>`).join('')}`
-    : rar === 'rare' ? `<path d="M46 11Q48 3 54 5Q56 -2 60 -4Q64 -2 66 5Q72 3 74 11Q60 7 46 11Z" fill="${u('m')}" ${ink}/><circle cx="60" cy="3.5" r="2.8" fill="${u('g')}" ${thin}/>` : '';
-
-  const back = `<path d="M10 43V21Q10 1 32 1H88Q110 1 110 21V43Z" fill="${u('m')}" ${ink}/><path d="M17 43V23Q17 7.5 34 7.5H86Q103 7.5 103 23V43Z" fill="${u('i')}" ${thin}/><path d="M17 30V23Q17 7.5 34 7.5H86Q103 7.5 103 23V30Q101 14 85 13.5H35Q19 14 17 30Z" fill="#000" opacity=".3"/>`;
-  const base = `${feet}<path d="${BOX}" fill="${u('b')}"/><g clip-path="${u('cb')}">${boxSkin}${plank ? '' : scroll(66, 1)}${boxIron}<rect x="0" y="42" width="120" height="50" fill="${u('s')}"/><rect x="0" y="50" width="120" height="5.5" fill="#000" opacity=".25"/><path d="M0 88.5H120V93H0Z" fill="#000" opacity=".25"/></g><path d="${BOX}" fill="none" ${ink}/>
-    <path d="M9 42Q9 32.5 19 32.5H101Q111 32.5 111 42Z" fill="#120a12" ${ink}/><ellipse class="chs-in" cx="60" cy="37.5" rx="47" ry="8" fill="${u('l')}"/>
-    <rect x="3" y="39" width="114" height="11.5" rx="4" fill="${u('m')}" ${ink}/><path d="M7 41.8H113" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round"/>${rivet(12, 45)}${rivet(34, 45)}${rivet(86, 45)}${rivet(108, 45)}${lock}`;
-  const lid = `${crown}<path d="${LID}" fill="${u('w')}"/><g clip-path="${u('cl')}">${lidSkin}${plank ? '' : scroll(29, 1)}${lidIron}<rect x="0" y="0" width="120" height="44" fill="${u('s')}"/><path d="M0 36.5H120V44H0Z" fill="#000" opacity=".22"/></g><path d="M12 27Q14 13.5 31 12.2H89" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><path d="${LID}" fill="none" ${ink}/>`;
+  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = `cz${++chestN}`, u = k => `url(#${id}${k})`;
+  const [shell, LOCK] = [...self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun].matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
+  const cut = shell.indexOf('Z') + 1, BOX = shell.slice(0, cut), LID = shell.slice(cut), y0 = 97 - 3.7 * c.bot;
+  const lin = (k, stops, box = '0 0 0 1', user) => { const [a, b, x, y] = box.split(' '); return `<linearGradient id="${id}${k}" x1="${a}" y1="${b}" x2="${x}" y2="${y}"${user ? ' gradientUnits="userSpaceOnUse"' : ''}>${stops.map(([o, s, q]) => `<stop offset="${o}" stop-color="${s}"${q == null ? '' : ` stop-opacity="${q}"`}/>`).join('')}</linearGradient>`; };
+  const duo = a => [[0, a[0]], [.45, a[1]], [1, a[2]]];
+  const defs = lin('f', duo(c.face)) + lin('m', duo(c.metal)) + lin('c', [[.05, c.metal[1]], [.45, c.metal[2]], [1, c.edge]]) + lin('k', duo(c.lock)) + lin('s', [[0, c.side[0]], [1, c.side[1]]])
+    + lin('t', [[0, c.top], [.3, c.face[0]], [.62, c.side[0]], [1, c.side[1]]], '20 0 27.5 6.5', true)
+    + lin('b', [[0, '#fff', .75], [.4, '#fff', .12], [.6, c.ink, .05], [1, c.ink, .5]])
+    + lin('i', [[0, c.side[1]], [.6, c.side[0]], [1, '#ffe08a']])
+    + `<radialGradient id="${id}l"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffefb4"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient>`
+    + [['B', BOX], ['L', LID], ['P', c.plate], ['K', LOCK]].map(([k, d]) => `<clipPath id="${id}${k}"><path d="${d}"/></clipPath>`).join('');
+  const at = body => `<g transform="translate(8 ${y0.toFixed(2)}) scale(3.7)" stroke-linejoin="round" stroke-linecap="round">${body}</g>`;
+  // Une pièce extrudée : le trait autour de tout le volume, l'épaisseur, puis la face bombée.
+  const solid = (d, clip, side, face, [dx, dy], n, ink = 1.25, deco = '') => {
+    const step = (m, attr) => Array.from({ length: m + 1 }, (_, i) => `<path d="${d}" transform="translate(${(dx * (1 - i / m)).toFixed(2)} ${(dy * (1 - i / m)).toFixed(2)})" ${attr}/>`).join('');
+    return step(12, `fill="${c.ink}" stroke="${c.ink}" stroke-width="${ink}"`) + step(n, `fill="${side}"`)
+      + `<path d="${d}" fill="${face}"/><g clip-path="${u(clip)}">${deco}<path d="${d}" fill="none" stroke="${u('b')}" stroke-width="2.6" opacity=".45"/><path d="${d}" fill="none" stroke="${u('b')}" stroke-width="1"/></g>`;
+  };
+  const gloss = (d, w, o = .8) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-opacity="${o}"/>`;
+  const top = rar === 'epique' ? .7 : 0, x = { commun: 1.9, rare: 3.3 }[rar] || 8;
+  // La plaque et le cadenas : en relief sur la façade, quand le couvercle s'ouvre, seul le bas de la plaque
+  // reste sur la caisse, avec un cadenas plus petit : on voit l'intérieur
+  const ky = c.seam + 1.5, plate = (d, clip) => solid(d, clip, c.edge, u('m'), [.5, -.4], 3, 1);
+  const latch = `<path d="${LOCK}" fill="${c.ink}" opacity=".35" transform="translate(.35 .75)"/>`
+    + solid(LOCK, 'K', c.lock[2], u('k'), [.45, -.4], 3, .8)
+    + `<path d="M12 ${ky - .95}a1.15 1.15 0 0 1 .62 2.12l.42 2.1h-2.08l.42 -2.1A1.15 1.15 0 0 1 12 ${ky - .95}Z" fill="${c.ink}"/>` + gloss(`M9.7 ${c.seam + .1}Q10 ${c.seam - .7} 11 ${c.seam - .9}`, .55);
+  const lock = at(plate(c.plate, 'P') + latch);
+  const bx = c.seam + .5, by = bx + DEEP[1];
+  // Coins en or (épique, légendaire), et la pointe du socle légendaire
+  const cap = (x, y, q) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${u('c')}" stroke="${c.ink}" stroke-width=".75"/>`, nail = (x, y) => `<circle cx="${x}" cy="${y}" r=".62" fill="${c.edge}"/><circle cx="${x - .14}" cy="${y - .16}" r=".34" fill="#fff"/>`;
+  const boxDeco = rar === 'commun' ? '' : cap(.2, c.bot + .4, 6.4) + cap(23.8, c.bot + .4, 6.4) + nail(3.3, c.bot - 2.6) + nail(20.7, c.bot - 2.6) + (rar === 'epique' ? cap(11.98, c.bot + 1.6, 3.3) : '');
+  const lidDeco = rar !== 'epique' ? '' : cap(1.2, 1, 5.2) + cap(22.8, 1, 5.2) + nail(20.9, 3.9);
+  const rise = rar === 'commun' ? 0 : 2.4;
+  const base = at(solid(BOX, 'B', u('s'), u('f'), DEEP, 12, 1.25, boxDeco)
+    + `<path d="M1 ${bx + .1}L4.1 ${by}Q15 ${by - rise} 26 ${by}L22.9 ${bx + .1}Q12 ${bx - rise * .8} 1 ${bx + .1}Z" fill="${c.face[0]}" stroke="${c.ink}" stroke-width="1.1"/>
+      <path d="M3.4 ${bx - .35}L5.2 ${by + .75}Q15 ${by + .75 - rise} 24 ${by + .75}L21.7 ${bx - .35}Q12 ${bx - .35 - rise * .8} 3.4 ${bx - .35}Z" fill="#2a0f0c"/><ellipse class="chs-in" cx="13.6" cy="${((bx + by) / 2 + .2 - rise * .4).toFixed(2)}" rx="11" ry="2" fill="${u('l')}"/>`
+    + (rar === 'commun' ? gloss(`M1.75 ${c.bot - 8}V${c.bot - 5.4}`, .85, .55) + gloss(`M1.95 ${c.bot - 3.7}v.02`, .85, .55) : gloss(`M1.75 ${c.bot - 11}V${c.bot - 8.6}`, .85, .55))
+    + plate(c.plate.replace(/V[^V]*$/, 'Z'), 'P') + `<g transform="translate(${12 * .2} ${(bx * .22 + 1).toFixed(2)}) scale(.8)">${latch}</g>`);
+  const lid = at(solid(LID, 'L', u('t'), u('f'), DEEP, 12, 1.25, lidDeco) + gloss(`M${x} ${top + 2.9}Q${x} ${top + 1.5} ${x + 1.5} ${top + 1.45}H${x + 4.6}`, .95) + gloss(`M${x + 6.5} ${top + 1.45}h.02`, .95));
+  // Couvercle ouvert : dressé derrière la caisse, on voit son creux éclairé par le bas
+  const h = by + .4, arc = rar === 'epique' ? 1.7 : 0;
+  const shape = (l, r, t, q) => `M${l} ${h}V${t + q}Q${l} ${t} ${l + q} ${t}Q${(l + r) / 2} ${t - arc} ${r - q} ${t}Q${r} ${t} ${r} ${t + q}V${h}Z`;
+  const back = at([1, .5, 0].map(i => `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" transform="translate(${i * 1.2} ${-i})" fill="${u('t')}" stroke="${c.ink}" stroke-width="1.25"/>`).join('')
+    + [1, .75, .5, .25].map(i => `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" transform="translate(${i * 1.2} ${-i})" fill="${c.face[2]}"/>`).join('')
+    + `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" fill="${u('f')}"/><path d="${shape(5, 24.4, h - 7.6, 1.8)}" fill="${u('i')}" stroke="${c.ink}" stroke-width=".7"/>`);
   return { defs, back, base, lid, lock };
 }
-// Le grand coffre : trois calques (dos du couvercle, caisse, couvercle) que style.css anime séparément.
+// Le grand coffre : quatre calques (dos du couvercle, caisse, couvercle, serrure) que style.css anime séparément.
 function chestSvg(rar) {
   const p = chestParts(rar), l = (cls, body, defs = '') => `<svg class="${cls}" viewBox="0 0 120 100" aria-hidden="true">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
   return l('chs-back', p.back, p.defs) + l('chs-base', p.base) + l('chs-lid', p.lid) + l('chs-lock', p.lock);
@@ -3920,7 +3891,7 @@ function chestSvg(rar) {
 // Le même coffre en une seule image : fermé, ou ouvert avec sa lumière.
 function chestArt(rar, { open = false, cls = '' } = {}) {
   const p = chestParts(rar);
-  return `<svg class="chest-art ${cls}" viewBox="-2 -16 124 118" aria-hidden="true"><defs>${p.defs}</defs>${open ? `<g transform="translate(0 -9)">${p.back}</g>` : ''}<g${open ? ' class="on"' : ''}>${p.base}</g>${open ? '' : p.lid + p.lock}</svg>`;
+  return `<svg class="chest-art ${cls}" viewBox="${open ? '-2 -10 124 116' : '-1 -4 122 108'}" aria-hidden="true"><defs>${p.defs}</defs>${open ? p.back : ''}<g${open ? ' class="on"' : ''}>${p.base}</g>${open ? '' : p.lid + p.lock}</svg>`;
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 // Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
@@ -4979,7 +4950,7 @@ const SHOP_ART = (() => {
   const chest = (r = 'commun') => {
     const k = `sc${++chestN}`, halo = { rare: ['#a06bff', .5], epique: ['#ffab3d', .6] }[r];
     const p = chestParts(r);
-    return svg(`${halo ? `<circle cx="32" cy="33" r="32" fill="url(#${k}a)"/>` : ''}${shadow(25)}<g transform="translate(3 9) scale(.483)">${p.base}${p.lid}${p.lock}</g>
+    return svg(`${halo ? `<circle cx="32" cy="33" r="32" fill="url(#${k}a)"/>` : ''}${shadow(25)}<g transform="translate(3 7) scale(.49)">${p.base}${p.lid}${p.lock}</g>
       ${r === 'epique' ? star(57, 8, 3.4) + star(7, 12, 2.4, .85) + star(60, 26, 1.6, .7) : r === 'rare' ? star(56, 8, 2.8, .9) + star(7, 14, 1.7, .7) : ''}`,
       `${p.defs}${halo ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="${halo[0]}" stop-opacity="${halo[1]}"/><stop offset="1" stop-color="${halo[0]}" stop-opacity="0"/></radialGradient>` : ''}`);
   };
