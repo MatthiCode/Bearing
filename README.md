@@ -35,7 +35,7 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 
 Tout est du SVG écrit dans `app.js`, sans image à télécharger.
 
-- **Coffres** : les tracés des icônes `ChestRare`, `ChestEpic` et `ChestLegend` (`icons.js`), mis en volume par `chestParts` avec les couleurs de `CHEST_LOOK` ; le même dessin sert à l'ouverture, à la boutique et au parcours.
+- **Coffres** : les tracés des icônes `ChestRare`, `ChestEpic` et `ChestLegend` (`icons.js`) en vraie 3D, mate et sans contour, rendus d'avance dans `chests/`. L'ouverture joue une bande de 14 images par rareté (`chestFrames`) ; les petites images servent à la boutique, au parcours et à l'annonce.
 - **Mascotte** : `mascotSvg`, ses positions `MZ_POSE` et ses tenues `WEAR`.
 - **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. Deux formes, la flamme et son cœur, que `LIVE` fait onduler doucement ; `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit.
 
@@ -83,6 +83,7 @@ Côté serveur, tout vit dans le même Worker (`push/social.js`) : limites de d�
 | `dashboard.html`, `dashboard.js` | tableau de bord privé des joueurs (`push/stats.js`) : ajouter le secret `ADMIN_KEY` au dépôt (16 caractères au moins), relancer « Deploy push server », puis ouvrir la page et entrer la clé. Seuls les comptes connectés y figurent |
 | `reminders.js` | moteur des rappels (page, service worker, serveur) |
 | `steps.js`, `tips.js`, `sfx.js`, `icons.js` | catégories devinées, fiches et quiz, sons Web Audio, icônes |
+| `chests/` | images des coffres (3D rendue d'avance) ; pour les refaire : `cd tools/chests && npm i three three-bvh-csg three-mesh-bvh esbuild playwright && npx esbuild model.js --bundle --minify --outfile=model.min.js && node render.js && python3 pack.py` (Pillow) |
 | `cal.js` | une tâche en évènement d'agenda ou en ligne Notion (page et serveur) |
 | `merge.js` | fusion de deux sauvegardes modifiées en parallèle |
 | `sw.js` | hors-ligne et rappels en arrière-plan (augmenter `VERSION` à chaque mise en ligne) |

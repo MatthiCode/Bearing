@@ -655,7 +655,7 @@ small { color: var(--muted); }
 .pt-chest { width: 5rem; height: 4.4rem; border-radius: 1.2rem; background: linear-gradient(#34343a, #222226); box-shadow: 0 .4rem 0 #121215, inset 0 .12rem 0 rgba(255, 255, 255, .08); color: #5d5d66; }
 .pt-chest svg { position: relative; z-index: 1; }
 .pt-chest svg { width: 2.4rem; height: 2.4rem; }
-.pt-chest svg.chest-art { width: 3.6rem; height: 3.3rem; }
+.pt-chest .chest-art { position: relative; z-index: 1; width: 3.5rem; height: 3.5rem; }
 .pt-chest.ready { background: radial-gradient(120% 90% at 50% 10%, #fff0a8 0%, #ffd34d 35%, #f0a019 75%, #d98608 100%); box-shadow: 0 .4rem 0 #a86b05, inset 0 .14rem 0 rgba(255, 255, 255, .7), 0 0 1.8rem rgba(255, 196, 61, .55);
   color: #6b3d00; animation: pt-wiggle 2.2s ease-in-out infinite; }
 .pt-chest.ready::before { animation-duration: 2s; animation-delay: .3s; }
@@ -911,7 +911,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .nw-art { position: relative; width: 6.5rem; height: 6.5rem; display: grid; place-items: center; }
 .nw-art::before { content: ""; position: absolute; inset: -1.2rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 200, 110, .28), transparent); }
 .nw-chest { position: relative; width: 100%; height: 100%; animation: nw-bob 2.6s ease-in-out infinite; }
-.nw-chest svg { width: 100%; height: 100%; }
+.nw-chest img { width: 100%; height: 100%; }
 @keyframes nw-bob { 50% { transform: translateY(-.35rem) rotate(-3deg); } }
 .nw-art i { position: absolute; left: 50%; top: 50%; width: .7rem; height: .7rem; margin: -.35rem; background: #ffe3a3; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   transform: rotate(var(--a)) translateY(-4.1rem) rotate(calc(var(--a) * -1)); opacity: 0; animation: nw-tw 2.4s var(--t) ease-in-out infinite; }
@@ -1305,8 +1305,8 @@ svg.ff { overflow: visible; }
 .cc-ico em { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: .68rem; font-weight: 700; background: var(--text); color: var(--bg); }
 /* Le coffre en couleurs, posé sans cadre */
 .cc-ico.cc-chest, .chest-card.ready .cc-ico.cc-chest { width: 3.2rem; height: 3rem; margin: -.3rem 0; background: none; border: 0; }
-.cc-chest svg { width: 100%; height: 100%; }
-.cc-chest.off svg { filter: grayscale(.85) brightness(.6); }
+.cc-chest img { width: 100%; height: 100%; }
+.cc-chest.off img { filter: grayscale(.85) brightness(.6); }
 .cc-txt { flex: 1; min-width: 0; display: grid; gap: .1rem; }
 .cc-txt b { font-weight: 600; font-size: .98rem; }
 .cc-txt small { font-size: .78rem; color: var(--muted); }
@@ -1343,19 +1343,11 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .ch-bob { position: relative; z-index: 1; animation: ch-bob 2.6s ease-in-out infinite; }
 @keyframes ch-bob { 50% { transform: translateY(-.45rem); } }
 .ch.squash .ch-bob, .ch.squash .ch-shadow { animation-play-state: paused; }
-.chest { position: relative; width: var(--w); aspect-ratio: 120 / 100; perspective: 28rem; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
-.chest svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
-/* Le couvercle s'ouvre par le haut : il pivote vers l'arrière sur le bord du dessus de la caisse et se soulève */
-/* La serrure est redessinée par-dessus le couvercle fermé ; ouvert, celle de la caisse suffit */
-.chs-lock { pointer-events: none; }
-.ch.hit .chs-lock { animation: chs-lid .38s ease-out; }
-.ch.open .chs-lock { opacity: 0; }
-.chest-art { fill: #000; stroke: none; stroke-width: 1; overflow: visible; }
-.chest-art .chs-in { opacity: 0; } .chest-art .on .chs-in { opacity: 1; }
-.chs-lid { transform-origin: 50% 42%; transition: transform .6s cubic-bezier(.25, 1.6, .45, 1); }
-.chs-back { transform-origin: 50% 41%; transform: scaleY(0); transition: transform .5s .13s cubic-bezier(.25, 1.7, .45, 1); }
+.chest { position: relative; width: var(--w); aspect-ratio: 1.06; transition: width .5s cubic-bezier(.2, 1.6, .4, 1); }
+/* L'image du coffre déborde de sa boîte : elle garde la place du couvercle ouvert */
+.ch-fr { position: absolute; left: -20.7%; top: -38.5%; width: 142.8%; height: 151.5%; background: 0 0 / 1400% 100% no-repeat; }
+.chest-art { display: block; object-fit: contain; user-select: none; -webkit-user-select: none; pointer-events: none; }
 .ch { --k: 0; }
-.chs-in { opacity: calc(var(--k) * .8); transition: opacity .25s; }
 /* Chaque coup : le coffre sursaute (plus fort à chaque fois), le couvercle se soulève et la lumière filtre */
 .ch.hit .chest { animation: ch-hit .38s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes ch-hit {
@@ -1364,12 +1356,10 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   60% { transform: rotate(calc(var(--k) * 7deg)); }
   100% { transform: none; }
 }
-.ch.hit .chs-lid { animation: chs-lid .38s ease-out; }
-@keyframes chs-lid { 30% { transform: translateY(calc(var(--k) * -6%)) rotateX(calc(var(--k) * 22deg)); } }
 .ch-dots { position: relative; display: flex; justify-content: center; gap: .45rem; margin-top: .8rem; transition: opacity .25s; }
 .ch-dots i { width: .55rem; height: .55rem; border-radius: 50%; background: rgba(255, 255, 255, .35); transition: background .2s, transform .3s cubic-bezier(.2, 1.8, .4, 1); }
 .ch-dots i.on { background: #fff; transform: scale(1.3); }
-.ch-shadow { position: absolute; pointer-events: none; top: calc(50% + var(--w) * .34); width: calc(var(--w) * .95); height: 1.6rem; border-radius: 50%; background: rgba(0, 0, 0, .14); animation: ch-shadow 2.6s ease-in-out infinite; transition: transform .5s, opacity .5s; }
+.ch-shadow { position: absolute; pointer-events: none; top: calc(50% + var(--w) * .4); width: calc(var(--w) * .95); height: 1.6rem; border-radius: 50%; background: rgba(0, 0, 0, .14); animation: ch-shadow 2.6s ease-in-out infinite; transition: transform .5s, opacity .5s; }
 @keyframes ch-shadow { 50% { transform: scale(.9); } }
 .ch-hint { position: relative; margin: .4rem 0 0; font-size: 1.1rem; font-weight: 700; color: #fff; transition: opacity .3s; }
 
@@ -1412,9 +1402,6 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
   65% { transform: translateY(-1.4rem) scale(1.04, .97); }
   100% { transform: translateY(-1.8rem) scale(1.06); }
 }
-.ch.open .chs-lid { transform: rotateX(90deg); opacity: 0; transition: transform .14s ease-in, opacity 0s .14s; }
-.ch.open .chs-back { transform: none; }
-.ch.open .chs-in { opacity: 1; }
 .ch.open .ch-shadow { transform: scale(.7); opacity: .6; }
 .ch.open .ch-glow { opacity: 1; transform: scale(1.15); }
 .ch.open .ch-beam { opacity: 1; transform: translateY(-1.8rem); }
@@ -1476,9 +1463,9 @@ dialog.chest-full[open] { animation: sf-in .35s var(--ease); }
 .rw-later { justify-self: center; text-align: center; padding: .7rem 1rem; border: 0; background: none; color: rgba(255, 255, 255, .85); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.hit .chs-lid, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
+  .ch, .ch-bob, .ch-shadow, .ch-sp, .ch.up .chest, .ch.up .ch-rar, .ch.hit .chest, .ch.up .ch-stage::before, .ch.up:not(.open) .ch-stage::after, .ch.open .ch-stage::after, .ch.open .ch-rays, .ch.open .chest, .rw-art, .rw-b, .boost, .chest-card.ready .cc-ico { animation: none !important; }
   .rw-wipe i, .rw-bg, .rw-bubs, .rw-in, .rw-btns, .rw-fly, .rw-fly::before, .rw-ui.gone { animation-duration: .01s !important; animation-delay: 0s !important; }
-  .chs-lid, .chs-back, .ch-stage, .ch-glow, .ch-rays, .ch-beam { transition: none; }
+  .ch-stage, .ch-glow, .ch-rays, .ch-beam { transition: none; }
 }
 
 /* Invitation « ajoute bearing à ton écran d'accueil » */
@@ -1728,7 +1715,7 @@ a.set-row { color: inherit; text-decoration: none; }
 }
 .sh-tag svg { width: .85rem; height: .85rem; }
 .sh-art { position: relative; flex: none; width: 4.3rem; height: 4.3rem; display: grid; place-items: center; }
-.sh-art svg { width: 100%; height: 100%; overflow: visible; }
+.sh-art svg, .sh-art img { width: 100%; height: 100%; overflow: visible; }
 svg.sh-svg { fill: #000; stroke: none; stroke-width: 1; }
 svg.fx { stroke: none; }
 .sh-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
@@ -1761,7 +1748,7 @@ svg.fx { stroke: none; }
 .theme small svg { color: var(--accent); }
 .buy-big svg { color: var(--accent); }
 .buy-art { width: 5.5rem; height: 5.5rem; margin: 0 auto; }
-.buy-art svg { width: 100%; height: 100%; overflow: visible; }
+.buy-art :is(svg, img) { width: 100%; height: 100%; overflow: visible; }
 .pop-body .buy-price { color: var(--text); }
 .buy-price { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.6rem; font-weight: 700; margin: 0; }
 .buy-price b { display: inline-flex; align-items: center; font-weight: 700; }
@@ -2819,8 +2806,8 @@ html.calm .fold-ch, html.calm .fc-ring .run { transition: none; }
   /* Survol : ce qui se clique s'éclaire */
   .sh-card, .p-link, .chest-card, .set-card, .wv-open, .week-btn, .me, .date { transition: transform .15s var(--ease), border-color .15s, background-color .15s, color .15s; }
   .sh-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); transform: translateY(-2px); }
-  .sh-card:hover .sh-art svg { transform: scale(1.06) rotate(-2deg); }
-  .sh-art svg { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+  .sh-card:hover .sh-art :is(svg, img) { transform: scale(1.06) rotate(-2deg); }
+  .sh-art :is(svg, img) { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); }
   .chest-card:hover, .wv-open:hover, .week-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   button.set-card:hover, .week-btn:hover { background: var(--surface-2); }
   .set-list .set-row:hover, .pill.soft:hover { color: var(--text); }
@@ -2829,4 +2816,4 @@ html.calm .fold-ch, html.calm .fc-ring .run { transition: none; }
   .pill.solid:hover, .primary:hover, .rw-ok:hover { filter: brightness(1.08); }
   .pt-node:hover:not(.locked), .pt-chest.ready:hover { filter: brightness(1.1); }
 }
-html.calm .sh-art svg, html.calm .sh-card { transition: none; }
+html.calm .sh-art :is(svg, img), html.calm .sh-card { transition: none; }

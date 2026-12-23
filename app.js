@@ -3769,6 +3769,7 @@ function bindThaw() {
 
 function renderChest() {
   const n = S.chests.length, b = $('#chestBtn');
+  if (n) preChests();
   $('.tab[data-tab="shop"]').classList.toggle('ping', n > 0);   // un coffre attend dans la boutique
   if (!b) return;
   b.classList.toggle('ready', n > 0);
@@ -3820,84 +3821,37 @@ function rwInfo(l) {
   return ['+1 gel', l.used ? `ton gel a servi tout de suite : <em>ta série est sauve</em>.` : `bien joué ! il protège ta série <em>pendant un jour</em> · ${S.freezes}/${FREEZE_MAX}.`];
 }
 
-/* ---- Les coffres, en 3D façon jouet ----
-   Le dessin est celui des icônes ChestRare, ChestEpic et ChestLegend (icons.js), repris tel quel : la caisse, le
-   couvercle et le cadenas. On leur donne du volume : chaque pièce est répétée en profondeur vers le haut à droite (dessus
-   éclairé, flanc dans l'ombre), cernée d'un gros trait, et sa face est bombée par un liseré clair en haut, sombre en bas.
-   plate : la plaque en cloche, qui remplit exactement le creux laissé par le dessin autour du cadenas. */
-const CHEST_LOOK = {
-  commun: { bot: 23, seam: 8.3, face: ['#6db4ff', '#3c86f7', '#2360d8'], top: '#a5d5ff', side: ['#1d4fb8', '#143a8f'], ink: '#0b2260', metal: ['#ffffff', '#dbe7f6', '#9db4d6'], edge: '#6c86b0', lock: ['#ffe58a', '#ffbe2e', '#e08a0a'],
-    plate: 'M18.82 8.82C18.82 12.99 22.57 14.55 17.11 14.73C16.6 14.74 12.53 16.46 11.98 16.46C11.43 16.46 7.36 14.74 6.84 14.73C1.38 14.55 5.14 12.99 5.14 8.66V7.8C6.85 6.93 9.15 5.2 11.98 5.2C14.81 5.2 17.03 7.09 18.82 7.8Z' },
-  rare: { bot: 21.86, seam: 7.3, face: ['#c99bff', '#9a55f5', '#6f2bd6'], top: '#e4c8ff', side: ['#5a20b4', '#421389'], ink: '#260a5c', metal: ['#fff6c4', '#ffd458', '#f0a21c'], edge: '#b06c08', lock: ['#ffc4f4', '#ff6fd8', '#c425a4'],
-    plate: 'M17.11 6.84C17.11 10.97 22.57 13.52 17.11 13.69C16.6 13.7 12.53 15.4 11.98 15.4C11.43 15.4 7.36 13.7 6.84 13.69C1.38 13.52 6.84 11.12 6.84 6.84V5.99C8.55 5.13 9.15 3.42 11.98 3.42C14.81 3.42 15.32 5.29 17.11 5.99Z' },
-  epique: { bot: 23.57, seam: 9, face: ['#ffc861', '#ff9420', '#ee6405'], top: '#ffe5a3', side: ['#c44a04', '#963202'], ink: '#571a02', metal: ['#fffdf0', '#ffeb94', '#ffc02e'], edge: '#c07a08', lock: ['#ff9d9d', '#f5344f', '#b30c36'],
-    plate: 'M17.11 8.55C17.11 12.68 22.57 15.23 17.11 15.4C16.6 15.41 12.53 17.11 11.98 17.11C11.43 17.11 7.36 15.41 6.84 15.4C1.38 15.23 6.84 12.83 6.84 8.55V7.7C8.55 6.84 9.15 5.13 11.98 5.13C14.81 5.13 15.32 7 17.11 7.7Z' },
-};
-const DEEP = [3.1, -2.6];                              // profondeur du coffre, dans l'unité du dessin
-let chestN = 0;
-function chestParts(rar) {
-  const c = CHEST_LOOK[rar] || CHEST_LOOK.commun, id = `cz${++chestN}`, u = k => `url(#${id}${k})`;
-  const [shell, LOCK] = [...self.ICONS[CHEST_ICO[rar] || CHEST_ICO.commun].matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  const cut = shell.indexOf('Z') + 1, BOX = shell.slice(0, cut), LID = shell.slice(cut), y0 = 97 - 3.7 * c.bot;
-  const lin = (k, stops, box = '0 0 0 1', user) => { const [a, b, x, y] = box.split(' '); return `<linearGradient id="${id}${k}" x1="${a}" y1="${b}" x2="${x}" y2="${y}"${user ? ' gradientUnits="userSpaceOnUse"' : ''}>${stops.map(([o, s, q]) => `<stop offset="${o}" stop-color="${s}"${q == null ? '' : ` stop-opacity="${q}"`}/>`).join('')}</linearGradient>`; };
-  const duo = a => [[0, a[0]], [.45, a[1]], [1, a[2]]];
-  const defs = lin('f', duo(c.face)) + lin('m', duo(c.metal)) + lin('c', [[.05, c.metal[1]], [.45, c.metal[2]], [1, c.edge]]) + lin('k', duo(c.lock)) + lin('s', [[0, c.side[0]], [1, c.side[1]]])
-    + lin('t', [[0, c.top], [.3, c.face[0]], [.62, c.side[0]], [1, c.side[1]]], '20 0 27.5 6.5', true)
-    + lin('b', [[0, '#fff', .75], [.4, '#fff', .12], [.6, c.ink, .05], [1, c.ink, .5]])
-    + lin('i', [[0, c.side[1]], [.6, c.side[0]], [1, '#ffe08a']])
-    + `<radialGradient id="${id}l"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffefb4"/><stop offset="1" stop-color="#ffc552" stop-opacity="0"/></radialGradient>`
-    + [['B', BOX], ['L', LID], ['P', c.plate], ['K', LOCK]].map(([k, d]) => `<clipPath id="${id}${k}"><path d="${d}"/></clipPath>`).join('');
-  const at = body => `<g transform="translate(8 ${y0.toFixed(2)}) scale(3.7)" stroke-linejoin="round" stroke-linecap="round">${body}</g>`;
-  // Une pièce extrudée : le trait autour de tout le volume, l'épaisseur, puis la face bombée.
-  const solid = (d, clip, side, face, [dx, dy], n, ink = 1.25, deco = '') => {
-    const step = (m, attr) => Array.from({ length: m + 1 }, (_, i) => `<path d="${d}" transform="translate(${(dx * (1 - i / m)).toFixed(2)} ${(dy * (1 - i / m)).toFixed(2)})" ${attr}/>`).join('');
-    return step(12, `fill="${c.ink}" stroke="${c.ink}" stroke-width="${ink}"`) + step(n, `fill="${side}"`)
-      + `<path d="${d}" fill="${face}"/><g clip-path="${u(clip)}">${deco}<path d="${d}" fill="none" stroke="${u('b')}" stroke-width="2.6" opacity=".45"/><path d="${d}" fill="none" stroke="${u('b')}" stroke-width="1"/></g>`;
+/* ---- Les coffres, en vraie 3D ----
+   Images rendues d'avance (dossier chests/) à partir des dessins ChestRare, ChestEpic et ChestLegend d'icons.js ;
+   le modèle est dans tools/chests/. Une bande par rareté : 14 images, du couvercle fermé au couvercle ouvert. */
+const CHEST_N = 14, CHEST_OPEN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+const chestKey = rar => CHEST[rar] ? rar : 'commun';
+// Le même coffre en petit : fermé, ou ouvert (parcours des rubriques, toujours rare).
+const chestArt = (rar, { open = false } = {}) => `<img class="chest-art" src="chests/${open ? 'commun-petit-ouvert' : chestKey(rar) + '-petit'}.webp" alt="" width="256" height="256" draggable="false">`;
+// Le grand coffre : l'image voulue de sa bande. On garde les trois bandes chargées : il peut changer de rareté à chaque toucher.
+const chestSvg = rar => `<i class="ch-fr" style="background-image:url(chests/${chestKey(rar)}.webp)"></i>`;
+let chestPre = null, chestRaf = 0;
+function preChests() {
+  chestPre = chestPre || Object.keys(CHEST).map(r => { const im = new Image(); im.src = `chests/${r}.webp`; if (im.decode) im.decode().catch(() => {}); return im; });
+}
+function chestFrames(list, ms) {
+  cancelAnimationFrame(chestRaf);
+  const el = $('#chChest .ch-fr'), show = f => { el.style.backgroundPositionX = `${f / (CHEST_N - 1) * 100}%`; }, t0 = performance.now();
+  if (!el) return;
+  if (calm.matches) return show(list[list.length - 1]);
+  const step = now => {
+    const k = Math.min(1, Math.max(0, now - t0) / ms);
+    show(list[Math.min(list.length - 1, Math.floor(k * list.length))]);
+    if (k < 1 && el.isConnected) chestRaf = requestAnimationFrame(step);
   };
-  const gloss = (d, w, o = .8) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-opacity="${o}"/>`;
-  const top = rar === 'epique' ? .7 : 0, x = { commun: 1.9, rare: 3.3 }[rar] || 8;
-  // La plaque et le cadenas : en relief sur la façade, quand le couvercle s'ouvre, seul le bas de la plaque
-  // reste sur la caisse, avec un cadenas plus petit : on voit l'intérieur
-  const ky = c.seam + 1.5, plate = (d, clip) => solid(d, clip, c.edge, u('m'), [.5, -.4], 3, 1);
-  const latch = `<path d="${LOCK}" fill="${c.ink}" opacity=".35" transform="translate(.35 .75)"/>`
-    + solid(LOCK, 'K', c.lock[2], u('k'), [.45, -.4], 3, .8)
-    + `<path d="M12 ${ky - .95}a1.15 1.15 0 0 1 .62 2.12l.42 2.1h-2.08l.42 -2.1A1.15 1.15 0 0 1 12 ${ky - .95}Z" fill="${c.ink}"/>` + gloss(`M9.7 ${c.seam + .1}Q10 ${c.seam - .7} 11 ${c.seam - .9}`, .55);
-  const lock = at(plate(c.plate, 'P') + latch);
-  const bx = c.seam + .5, by = bx + DEEP[1];
-  // Coins en or (épique, légendaire), et la pointe du socle légendaire
-  const cap = (x, y, q) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${u('c')}" stroke="${c.ink}" stroke-width=".75"/>`, nail = (x, y) => `<circle cx="${x}" cy="${y}" r=".62" fill="${c.edge}"/><circle cx="${x - .14}" cy="${y - .16}" r=".34" fill="#fff"/>`;
-  const boxDeco = rar === 'commun' ? '' : cap(.2, c.bot + .4, 6.4) + cap(23.8, c.bot + .4, 6.4) + nail(3.3, c.bot - 2.6) + nail(20.7, c.bot - 2.6) + (rar === 'epique' ? cap(11.98, c.bot + 1.6, 3.3) : '');
-  const lidDeco = rar !== 'epique' ? '' : cap(1.2, 1, 5.2) + cap(22.8, 1, 5.2) + nail(20.9, 3.9);
-  const rise = rar === 'commun' ? 0 : 2.4;
-  const base = at(solid(BOX, 'B', u('s'), u('f'), DEEP, 12, 1.25, boxDeco)
-    + `<path d="M1 ${bx + .1}L4.1 ${by}Q15 ${by - rise} 26 ${by}L22.9 ${bx + .1}Q12 ${bx - rise * .8} 1 ${bx + .1}Z" fill="${c.face[0]}" stroke="${c.ink}" stroke-width="1.1"/>
-      <path d="M3.4 ${bx - .35}L5.2 ${by + .75}Q15 ${by + .75 - rise} 24 ${by + .75}L21.7 ${bx - .35}Q12 ${bx - .35 - rise * .8} 3.4 ${bx - .35}Z" fill="#2a0f0c"/><ellipse class="chs-in" cx="13.6" cy="${((bx + by) / 2 + .2 - rise * .4).toFixed(2)}" rx="11" ry="2" fill="${u('l')}"/>`
-    + (rar === 'commun' ? gloss(`M1.75 ${c.bot - 8}V${c.bot - 5.4}`, .85, .55) + gloss(`M1.95 ${c.bot - 3.7}v.02`, .85, .55) : gloss(`M1.75 ${c.bot - 11}V${c.bot - 8.6}`, .85, .55))
-    + plate(c.plate.replace(/V[^V]*$/, 'Z'), 'P') + `<g transform="translate(${12 * .2} ${(bx * .22 + 1).toFixed(2)}) scale(.8)">${latch}</g>`);
-  const lid = at(solid(LID, 'L', u('t'), u('f'), DEEP, 12, 1.25, lidDeco) + gloss(`M${x} ${top + 2.9}Q${x} ${top + 1.5} ${x + 1.5} ${top + 1.45}H${x + 4.6}`, .95) + gloss(`M${x + 6.5} ${top + 1.45}h.02`, .95));
-  // Couvercle ouvert : dressé derrière la caisse, on voit son creux éclairé par le bas
-  const h = by + .4, arc = rar === 'epique' ? 1.7 : 0;
-  const shape = (l, r, t, q) => `M${l} ${h}V${t + q}Q${l} ${t} ${l + q} ${t}Q${(l + r) / 2} ${t - arc} ${r - q} ${t}Q${r} ${t} ${r} ${t + q}V${h}Z`;
-  const back = at([1, .5, 0].map(i => `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" transform="translate(${i * 1.2} ${-i})" fill="${u('t')}" stroke="${c.ink}" stroke-width="1.25"/>`).join('')
-    + [1, .75, .5, .25].map(i => `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" transform="translate(${i * 1.2} ${-i})" fill="${c.face[2]}"/>`).join('')
-    + `<path d="${shape(3.2, 26.2, h - 9.4, 2.4)}" fill="${u('f')}"/><path d="${shape(5, 24.4, h - 7.6, 1.8)}" fill="${u('i')}" stroke="${c.ink}" stroke-width=".7"/>`);
-  return { defs, back, base, lid, lock };
-}
-// Le grand coffre : quatre calques (dos du couvercle, caisse, couvercle, serrure) que style.css anime séparément.
-function chestSvg(rar) {
-  const p = chestParts(rar), l = (cls, body, defs = '') => `<svg class="${cls}" viewBox="0 0 120 100" aria-hidden="true">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
-  return l('chs-back', p.back, p.defs) + l('chs-base', p.base) + l('chs-lid', p.lid) + l('chs-lock', p.lock);
-}
-// Le même coffre en une seule image : fermé, ou ouvert avec sa lumière.
-function chestArt(rar, { open = false, cls = '' } = {}) {
-  const p = chestParts(rar);
-  return `<svg class="chest-art ${cls}" viewBox="${open ? '-2 -10 124 116' : '-1 -4 122 108'}" aria-hidden="true"><defs>${p.defs}</defs>${open ? p.back : ''}<g${open ? ' class="on"' : ''}>${p.base}</g>${open ? '' : p.lid + p.lock}</svg>`;
+  step(t0);
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 // Écran du coffre : tout le fond à la couleur de la rareté, son nom en blanc en haut, le coffre au milieu dans une
 // nuée d'étincelles qui scintillent et montent, « touche pour ouvrir ! » dessous.
 function openChest() {
   if (!S.chests.length) return;
+  preChests();
   const rar = S.chests[0], body = $('#chestBody'), dlg = $('#dlgChest');   // rare au départ, sauf un coffre acheté épique ou légendaire
   chT.forEach(clearTimeout); chT = [];
   body.className = `ch ${rar}`;
@@ -3935,6 +3889,7 @@ function tapChest() {
   $('#chHint').textContent = left === 1 ? 'encore une fois !' : `encore ${left}`;
   if (CHEST_UP[ch.rar] && Math.random() < CHEST_UP[ch.rar]) return upgradeChest();
   body.classList.remove('hit', 'up'); void body.offsetWidth; body.classList.add('hit');
+  chestFrames([[0, 1, 1, 1, 0], [0, 1, 2, 2, 1, 0], [0, 2, 3, 3, 2, 1, 0]][ch.taps - 1] || [0], 340);   // le couvercle se soulève, de plus en plus
   haptic(k > .5 ? 'medium' : 'light'); sfx('knock', ch.taps - 1);
 }
 // Le coffre monte d'un cran : éclair, le fond prend la couleur de la nouvelle rareté, le coffre change de matière et grandit.
@@ -3943,7 +3898,7 @@ function upgradeChest() {
   ch.rar = CHEST_NEXT[ch.rar];
   body.classList.remove('hit', 'up', 'commun', 'rare', 'epique'); void body.offsetWidth;
   body.classList.add(ch.rar, 'up');
-  $('#chChest').innerHTML = chestSvg(ch.rar);
+  cancelAnimationFrame(chestRaf); $('#chChest').innerHTML = chestSvg(ch.rar);
   $('#chRar').textContent = CHEST[ch.rar].name;
   burst($('#chChest'), { color: '#fff', n: 16, dist: 6, stars: .5 });
   haptic('success'); sfx('up', ch.rar === 'epique');
@@ -3961,7 +3916,7 @@ function crackChest() {
   body.classList.remove('hit', 'up'); body.classList.add('go', 'squash');
   haptic('medium');
   at(240, () => {
-    body.classList.add('open');
+    body.classList.add('open'); chestFrames(CHEST_OPEN, 420);
     haptic('success'); sfx('chest');
     burst($('#chChest'), { color: '#fff', n: 24, dist: 8, stars: .6 });
   });
@@ -4947,14 +4902,7 @@ const SHOP_ART = (() => {
     `${lin('bxL', ['#ffe27a', '#ffa41f', '#e86a00'])}<radialGradient id="bxA"><stop offset=".3" stop-color="#ffb43d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb43d" stop-opacity="0"/></radialGradient>`);
 
   // Coffres : le même dessin que l'écran d'ouverture, avec un halo et des étoiles pour l'épique et le légendaire.
-  const chest = (r = 'commun') => {
-    const k = `sc${++chestN}`, halo = { rare: ['#a06bff', .5], epique: ['#ffab3d', .6] }[r];
-    const p = chestParts(r);
-    return svg(`${halo ? `<circle cx="32" cy="33" r="32" fill="url(#${k}a)"/>` : ''}${shadow(25)}<g transform="translate(3 7) scale(.49)">${p.base}${p.lid}${p.lock}</g>
-      ${r === 'epique' ? star(57, 8, 3.4) + star(7, 12, 2.4, .85) + star(60, 26, 1.6, .7) : r === 'rare' ? star(56, 8, 2.8, .9) + star(7, 14, 1.7, .7) : ''}`,
-      `${p.defs}${halo ? `<radialGradient id="${k}a"><stop offset=".3" stop-color="${halo[0]}" stop-opacity="${halo[1]}"/><stop offset="1" stop-color="${halo[0]}" stop-opacity="0"/></radialGradient>` : ''}`);
-  };
-
+  const chest = (r = 'commun') => chestArt(r);
 
   // Gel : une flamme taillée dans la glace, à facettes comme un cristal, avec une petite flamme prise dedans qui luit encore.
   const FL = 'M32 4C35 12 47 19 48 33c1 12-7 20-16 20s-17-7-16-18c.5-7 4-11 7-14 0 5 2 8 5 9-1-9 0-19 4-26z';
