@@ -8,7 +8,7 @@ const ico = self.ico;              // icônes Papicons (icons.js)
 const KEY = 'bearing:v1';
 const HOLD_MS = 1500;          // durée d'appui pour récolter l'XP
 const LONG_PRESS_MS = 520;     // durée d'appui pour ouvrir la fiche d'une tâche
-const XP_TASK = 20, XP_SUB = 5, XP_TIP = 5;   // xp d'une tâche, d'une étape, d'une fiche lue (la 1re fois)
+const XP_TASK = 10, XP_SUB = 2, XP_TIP = 5;   // xp d'une tâche, d'une étape, d'une fiche lue (la 1re fois)
 // Pièces : gagnées seulement en ouvrant l'app chaque jour (10, puis +2 par jour d'affilée, jusqu'à 30).
 // Le code promo PROMO débloque tout ce qui est payant.
 const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE_MAX = 2, THEME_PRICE = 120;
@@ -16,9 +16,9 @@ const COIN_DAY = 10, COIN_STEP = 2, COIN_DAY_MAX = 30, FREEZE_PRICE = 50, FREEZE
 // Chaque rareté a son tirage : pièces, xp, boost d'xp ×2 (minutes) ou gel de série. Le légendaire donne des pièces + un autre lot.
 // Les trois raretés s'appellent rare, épique et légendaire (les clés internes restent commun / rare / epique).
 const CHEST = {
-  commun: { name: 'rare', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [3, 8], xp: 30, boost: 15 },
-  rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [6, 14], xp: 80, boost: 30 },
-  epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [12, 20], xp: 200, boost: 60, extra: true },
+  commun: { name: 'rare', roll: [['coins', 40], ['xp', 25], ['boost', 20], ['freeze', 15]], coins: [3, 8], xp: 15, boost: 15 },
+  rare: { name: 'épique', roll: [['coins', 35], ['xp', 20], ['boost', 25], ['freeze', 20]], coins: [6, 14], xp: 40, boost: 30 },
+  epique: { name: 'légendaire', roll: [['freeze', 35], ['boost', 35], ['xp', 30]], coins: [12, 20], xp: 100, boost: 60, extra: true },
 };
 // Pièces d'un coffre : peu, pour que les pièces viennent surtout de l'ouverture de l'app chaque jour (20 au plus, légendaire).
 // Un gel tiré alors que la réserve est pleine devient l'xp du coffre, jamais des pièces : le plafond tient.
