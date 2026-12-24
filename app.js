@@ -1539,25 +1539,44 @@ function followView() {
   if (draft.dateSet || draft.date === d) return;
   draft.date = d;
   if (!$('#addOpts')) return;
-  if (draft.freq === 'monthly') { renderOpts(); return; }        // la note « chaque N du mois » change aussi
-  const inp = $('#optDate'); if (inp) inp.value = d;
+  paintWhen($('#addOpts [data-pane="when"]'), whenRows(draft, 'opt', today()));
   markOpts();
 }
 
-// Lignes « répéter / heure / quand », partagées par la zone d'écriture et la fiche d'une tâche.
+// Lignes « répéter / jour / heure / rappels », partagées par la zone d'écriture et la fiche d'une tâche.
 // p : préfixe des identifiants (opt = création, tw = modification) ; min : première date proposée.
+// Les champs date et heure du téléphone sont posés, invisibles, sur un bouton de l'app (.pick) : un champ vide reste lisible.
+const pickField = (type, id, value, txt, label, cls = '', extra = '') => `<label class="pick ${cls}"><span>${txt}</span><input type="${type}" id="${id}" value="${value}" aria-label="${label}"${extra}></label>`;
 function whenRows(d, p, min) {
-  const dateIn = `<input type="date" id="${p}Date" value="${d.date}" min="${min}" aria-label="Jour">`;
-  let when;
-  if (d.freq === 'once') when = dateIn;
-  else if (d.freq === 'monthly') when = `${dateIn}<span class="opt-note">chaque ${parse(d.date).getDate()} du mois</span>`;
-  else if (d.freq === 'daily') when = '<span class="opt-note">tous les jours</span>';
-  else when = `<div class="days">${DAY_ORDER.map(n => `<button type="button" data-day="${n}" class="${d.days.includes(n) ? 'on' : ''}" aria-pressed="${d.days.includes(n)}" aria-label="${DAY_SHORT[n]}">${DAY_INITIAL[n]}</button>`).join('')}</div>`;
-  return `<div class="opt-row"><span class="lbl">répéter</span><div class="seg">${FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="opt-row"><label class="lbl" for="${p}Time">heure</label><input type="time" id="${p}Time" value="${d.time}">${d.time ? '<button type="button" class="chip-x" data-clear-time>effacer</button>' : ''}</div>
-    ${remRow(d, p)}
-    <div class="opt-row"><span class="lbl">quand</span>${when}</div>`;
+  const td = today(), tm = addDays(td, 1), other = d.date !== td && d.date !== tm;
+  const short = parse(d.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+  const dateIn = (cls, txt) => pickField('date', `${p}Date`, d.date, txt, 'Jour', cls, ` min="${min}"`);
+  const seg = l => `<div class="seg">${l}</div>`;
+  let when = '';
+  if (d.freq === 'once') when = seg([[td, 'aujourd’hui'], [tm, 'demain']].map(([ds, l]) => `<button type="button" data-when="${ds}" class="${d.date === ds ? 'on' : ''}" aria-pressed="${d.date === ds}">${l}</button>`).join('') + dateIn(other ? 'on' : '', other ? short : 'autre jour'));
+  else if (d.freq === 'monthly') when = `<div class="opt-line">${ico('Calendar', 'ol-ico')}<span class="ol-t">chaque ${parse(d.date).getDate()} du mois</span>${dateIn('val on', short)}</div>`;
+  else if (d.freq === 'weekly') when = `<div class="days">${DAY_ORDER.map(n => `<button type="button" data-day="${n}" class="${d.days.includes(n) ? 'on' : ''}" aria-pressed="${d.days.includes(n)}" aria-label="${DAY_SHORT[n]}">${DAY_INITIAL[n]}</button>`).join('')}</div>`;
+  return `<div class="opt-b"><span class="lbl">répéter</span>${seg(FREQS.map(([k, l]) => `<button type="button" data-freq="${k}" class="${d.freq === k ? 'on' : ''}" aria-pressed="${d.freq === k}">${l}</button>`).join(''))}</div>
+    ${when ? `<div class="opt-b"><span class="lbl">${d.freq === 'weekly' ? 'quels jours' : 'quel jour'}</span>${when}</div>` : ''}
+    <div class="opt-line">${ico('Clock', 'ol-ico')}<span class="ol-t">heure${d.time ? '' : '<small>pour recevoir un rappel</small>'}</span>${pickField('time', `${p}Time`, d.time, d.time || 'ajouter', 'Heure', d.time ? 'val on' : 'val')}${d.time ? `<button type="button" class="ol-x" data-clear-time aria-label="Effacer l’heure">${ico('Cross')}</button>` : ''}</div>
+    ${remRow(d, p)}`;
 }
+// Redessine ces lignes sans toucher au champ en cours de réglage : le remplacer refermerait la roue du téléphone.
+function paintWhen(el, html) {
+  if (!el) return;
+  const a = document.activeElement, tmp = document.createElement('div'); tmp.innerHTML = html;
+  const twin = a && a.id && el.contains(a) && a.matches('.pick input') && tmp.querySelector('#' + a.id);
+  if (!twin) { el.innerHTML = html; return; }
+  const melt = (old, neu) => {
+    const k = [...old.childNodes].find(n => n.contains(a)), m = [...neu.childNodes], i = m.findIndex(n => n.contains(twin));
+    [...old.childNodes].forEach(n => { if (n !== k) n.remove(); });
+    m.slice(0, i).forEach(n => old.insertBefore(n, k)); old.append(...m.slice(i + 1));
+    if (k === a) { if (a.value !== twin.value) a.value = twin.value; } else { k.className = m[i].className; melt(k, m[i]); }
+  };
+  melt(el, tmp);
+}
+// Ordinateur : un clic n'importe où sur le bouton ouvre le calendrier ou l'horloge du navigateur (sur téléphone, c'est déjà le cas).
+document.addEventListener('click', e => { if (e.target.matches('.pick input') && matchMedia('(hover: hover) and (pointer: fine)').matches) try { e.target.showPicker(); } catch {} });
 // Ligne « rappels » : une semaine, un jour, quelques heures ou minutes avant l'heure de la tâche (plusieurs au choix),
 // plus « autre » pour un délai à soi (nombre + unité). Sans heure, rien à programmer.
 const REM_PRESETS = [0, 5, 15, 30, 60, 180, 1440, 10080];
@@ -1565,7 +1584,7 @@ const REM_UNITS = [[1, 'min'], [60, 'h'], [1440, 'jours'], [10080, 'semaines']];
 const remOf = t => Array.isArray(t.rem) ? t.rem : R.REM_DEFAULT;
 const remAdd = { opt: false, tw: false };          // formulaire « autre » ouvert (création / modification)
 function remRow(d, p) {
-  if (!d.time) return `<div class="opt-row"><span class="lbl">rappels</span><span class="opt-note">choisis une heure pour être prévenu</span></div>`;
+  if (!d.time) return '';
   const cur = remOf(d), all = [...new Set([...REM_PRESETS, ...cur])].sort((a, b) => a - b);
   const chips = all.map(o => { const on = cur.includes(o);
     return `<button type="button" data-rem="${o}" class="${on ? 'on' : ''}" aria-pressed="${on}">${R.remLabel(o)}</button>`; }).join('');
@@ -1573,7 +1592,7 @@ function remRow(d, p) {
       <select class="inp" id="${p}RemU" aria-label="Unité">${REM_UNITS.map(([v, l]) => `<option value="${v}"${v === 1440 ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <span class="opt-note">avant</span><button type="button" class="pill solid" data-rem-ok>ajouter</button></div>` : '';
   const off = !S.settings.notif && cur.length ? `<p class="rem-note">${ico('Bell')}<span>active les notifications pour recevoir ces rappels</span><button type="button" class="chip-x" data-rem-notif>activer</button></p>` : '';
-  return `<div class="opt-row rem-row"><span class="lbl">rappels</span><div class="rem-chips">${chips}<button type="button" data-rem-add class="rem-more${remAdd[p] ? ' on' : ''}" aria-expanded="${remAdd[p]}">${ico('Plus')}autre</button></div></div>${add}${off}`;
+  return `<div class="opt-b"><span class="lbl">rappels</span><div class="rem-chips">${chips}<button type="button" data-rem-add class="rem-more${remAdd[p] ? ' on' : ''}" aria-expanded="${remAdd[p]}">${ico('Plus')}autre</button></div>${add}${off}</div>`;
 }
 // Ajoute ou retire un rappel ; renvoie la nouvelle liste, ou null (refusé : trop de rappels, trop loin).
 function remToggle(list, o, el) {
@@ -1606,9 +1625,9 @@ function qtyNote(n, u) {
   return d.v !== null ? `${n} touches de ${amount(d.v, d.unit)} : ${amount(n * d.v, d.unit)} en tout` : `${n} touches pour la cocher${u ? `, une par ${u}` : ''}`;
 }
 function qtyRows(n, u, p) {
-  return `<div class="opt-row qty-row"><span class="lbl">quantité</span>
-    <div class="stepper"><button type="button" data-qn="-1" aria-label="Une fois de moins"${n <= 1 ? ' disabled' : ''}>−</button><label><small>×</small><input type="number" id="${p}QtyN" inputmode="numeric" min="1" max="${QTY_MAX}" value="${n}" aria-label="Nombre de fois"></label><button type="button" data-qn="1" aria-label="Une fois de plus"${n >= QTY_MAX ? ' disabled' : ''}>+</button></div>
-    <input class="inp qty-u" id="${p}QtyU" value="${esc(u)}" maxlength="24" placeholder="dose : 100 ml" aria-label="Ce que vaut une fois" autocomplete="off"></div>
+  return `<div class="opt-line">${ico('Tasks', 'ol-ico')}<span class="ol-t">nombre de fois</span>
+    <div class="stepper"><button type="button" data-qn="-1" aria-label="Une fois de moins"${n <= 1 ? ' disabled' : ''}>−</button><label><small>×</small><input type="number" id="${p}QtyN" inputmode="numeric" min="1" max="${QTY_MAX}" value="${n}" aria-label="Nombre de fois"></label><button type="button" data-qn="1" aria-label="Une fois de plus"${n >= QTY_MAX ? ' disabled' : ''}>+</button></div></div>
+    <label class="opt-line">${ico('Pen', 'ol-ico')}<span class="ol-t">une fois, c’est</span><input class="ol-in qty-u" id="${p}QtyU" value="${esc(u)}" maxlength="24" placeholder="100 ml, 1 page…" autocomplete="off"></label>
     <p class="qty-note" id="${p}QtyNote">${esc(qtyNote(n, u))}</p>`;
 }
 /* ---- Rubriques des réglages ----
@@ -1616,8 +1635,9 @@ function qtyRows(n, u, p) {
 let optTab = 'when', taskTab = 'subs';
 const OPT_TABS = [['when', 'quand'], ['qty', 'quantité'], ['link', 'lien'], ['cat', 'catégorie']];
 const TASK_TABS = [['subs', 'étapes'], ['note', 'note'], ...OPT_TABS];
+const TAB_ICO = { subs: 'Tasks', note: 'Pen', when: 'Calendar', link: 'Link', cat: 'Tag' };
 const tabBar = (tabs, cur) => `<div class="otabs" role="tablist">${tabs.map(([k, l]) =>
-  `<button type="button" role="tab" data-otab="${k}" class="${k === cur ? 'on' : ''}" aria-selected="${k === cur}">${l}</button>`).join('')}</div>`;
+  `<button type="button" role="tab" data-otab="${k}" class="${k === cur ? 'on' : ''}" aria-selected="${k === cur}"><i aria-hidden="true">${TAB_ICO[k] ? ico(TAB_ICO[k]) : '×2'}</i><span>${l}</span></button>`).join('')}</div>`;
 const pane = (k, cur, html) => `<div class="opane" data-pane="${k}" role="tabpanel"${k === cur ? '' : ' hidden'}>${html}</div>`;
 function showTab(root, k) {
   root.querySelectorAll('[data-otab]').forEach(b => { const on = b.dataset.otab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
@@ -1636,11 +1656,11 @@ function markOpts() {
 }
 function renderOpts() {
   const d = draft, prevCat = catScroll($('#addOpts'));
-  $('#addOpts').innerHTML = `<div class="opts-inner">${tabBar(OPT_TABS, optTab)}
+  $('#addOpts').innerHTML = `<div class="opts-inner"><div class="opt-card">${tabBar(OPT_TABS, optTab)}
     ${pane('when', optTab, whenRows(d, 'opt', today()))}
     ${pane('qty', optTab, qtyRows(d.qn, d.qu, 'opt'))}
-    ${pane('link', optTab, `<div class="opt-row"><label class="lbl" for="optLink">lien</label><input type="url" class="inp link-in" id="optLink" value="${esc(d.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`)}
-    ${pane('cat', optTab, `<div class="opt-row opt-cat"><span class="lbl">catégorie</span>${catPicker(d.cat === null ? 'auto' : d.cat, true)}</div>`)}</div>`;
+    ${pane('link', optTab, `<label class="opt-line">${ico('Link', 'ol-ico')}<input type="url" class="ol-in link-in" id="optLink" value="${esc(d.link)}" placeholder="colle un lien ici" aria-label="Lien" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`)}
+    ${pane('cat', optTab, catPicker(d.cat === null ? 'auto' : d.cat, true))}</div></div>`;
   markOpts();
   placeCat($('#addOpts'), prevCat);
 }
@@ -2695,14 +2715,14 @@ function renderTaskDlg(focusSub) {
     <h1 class="sub-t">modifier la tâche</h1>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
     <button class="pill soft fc-open" id="tFocus">${ico('Clock')}${fc && fc.id === t.id ? 'voir le minuteur' : 'se concentrer dessus'}</button>
-    ${tabBar(TASK_TABS, tb)}
+    <div class="opt-card">${tabBar(TASK_TABS, tb)}
     ${pane('subs', tb, `${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
       <form id="subForm"><input class="inp" id="subInput" maxlength="100" placeholder="ajouter une étape…" autocomplete="off" enterkeyhint="done" style="width:100%"></form>`)}
     ${pane('note', tb, `<textarea class="inp t-note" id="tNote" maxlength="${NOTE_MAX}" rows="6" placeholder="détails, adresse, idées…" aria-label="Note">\n${esc(t.note || '')}</textarea>`)}
     ${pane('when', tb, `<div class="t-when" id="tWhen">${whenHtml(t)}</div>`)}
     ${pane('qty', tb, `<div class="t-when" id="tQty">${qtyRows(t.qty ? t.qty.n : 1, t.qty ? t.qty.u : '', 'tq')}</div>`)}
-    ${pane('link', tb, `<div class="link-row" id="tLinkRow">${linkRow(t)}</div>`)}
-    ${pane('cat', tb, catPicker(t.cat, false))}
+    ${pane('link', tb, `<div class="opt-line" id="tLinkRow">${linkRow(t)}</div>`)}
+    ${pane('cat', tb, catPicker(t.cat, false))}</div>
     <div class="row-end"><button class="ghost danger hold-btn" id="tDelete" data-hold="2500" data-hold-hint="maintiens appuyé pour supprimer la tâche">${ico('Trash')}supprimer la tâche</button><button class="primary" id="tOk">ok</button></div>`;
   placeCat($('#taskBody'), prevCat);
   markTaskTabs();
@@ -2729,16 +2749,16 @@ function whenHtml(t) {
   return `${whenRows(t, 'tw', t.date < td ? t.date : td)}${note ? `<p class="when-next">${note}${t.time ? ` · ${t.time}` : ''}</p>` : ''}${run}${post}${cal}`;
 }
 function linkRow(t) {
-  return `<input type="url" id="tLink" value="${esc(t.link)}" placeholder="https://…" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+  return `${ico('Link', 'ol-ico')}<input type="url" class="ol-in link-in" id="tLink" aria-label="Lien" value="${esc(t.link)}" placeholder="colle un lien ici" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
     ${t.link ? `<a class="link-open" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">${ico('Link')}ouvrir</a>` : ''}`;
 }
-function renderWhen() { const t = task(editing), el = $('#tWhen'); if (t && el) el.innerHTML = whenHtml(t); }
+function renderWhen() { const t = task(editing), el = $('#tWhen'); if (t) paintWhen(el, whenHtml(t)); }
 
 function editWhen(t, patch, el) {
   const td = today(), n = { freq: t.freq, time: t.time, date: t.date, days: [...t.days], ...patch };
   if ('date' in patch) {
-    const no = msg => { nope(msg, el); if (el) el.value = t.date; };   // on remet l'ancienne date sans redessiner : l'élément secoue
-    if (!isDate(n.date) || n.date === t.date) { if (el) el.value = t.date; return; }
+    const no = msg => { nope(msg, el && el.closest('.pick') || el); if (el && el.matches('input')) el.value = t.date; };   // on remet l'ancienne date sans redessiner : l'élément secoue
+    if (!isDate(n.date) || n.date === t.date) { if (el && el.matches('input')) el.value = t.date; return; }
     if (n.date < td) return no('impossible de prévoir dans le passé');
     if (t.freq === 'once' && t.done[t.date]) return no('déjà faite, elle reste à sa date');
   }
@@ -2806,6 +2826,8 @@ function bindTaskDlg() {
     const cb = e.target.closest('[data-cat]');
     const fq = e.target.closest('#tWhen [data-freq]'), dy = e.target.closest('#tWhen [data-day]');
     if (fq) { editWhen(t, { freq: fq.dataset.freq }, fq); return; }
+    const wd = e.target.closest('#tWhen [data-when]');
+    if (wd) { editWhen(t, { date: wd.dataset.when }, wd); return; }
     const qn = e.target.closest('[data-qn]');
     if (qn) { haptic('tick'); editQty(t, (t.qty ? t.qty.n : 1) + +qn.dataset.qn, $('#tqQtyU').value); return; }
     if (dy) { const k = +dy.dataset.day; editWhen(t, { days: t.days.includes(k) ? t.days.filter(x => x !== k) : [...t.days, k] }, dy); return; }
@@ -5086,8 +5108,9 @@ function linkReturn() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'settings') loadLinks(); });
 
+const slotsNote = () => { const l = R.slots(S.settings.level, S.settings.time); return `${l.length} ${plural(l.length, 'rappel', 'rappels')} par jour : ${l.join(' · ')}`; };
 function renderSettings() {
-  const st = S.settings, on = notifOn(), times = R.slots(st.level, st.time), p = S.profile, i = rankIndex(S.xp);
+  const st = S.settings, on = notifOn(), p = S.profile, i = rankIndex(S.xp);
   const prevScroll = $('#settings').scrollTop;
   $('#setBody').innerHTML = `
     <nav class="pg-bar set-back"><button class="pill soft" id="setBack">${ico('ChevronLeft')}profil</button></nav>
@@ -5115,9 +5138,9 @@ function renderSettings() {
       <div class="set-card">
         <div class="switch"><span>${ico('Bell', 'set-ico')}rappels</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
         <div class="notif-opts" ${on ? '' : 'hidden'}>
-          <div class="opt-row"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-          <div class="opt-row"><label class="lbl" for="notifTime">dès</label><input type="time" id="notifTime" value="${st.time}"></div>
-          <p class="note">${times.length} ${plural(times.length, 'rappel', 'rappels')} par jour : ${times.join(' · ')}</p>
+          <div class="opt-b"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="opt-line">${ico('Clock', 'ol-ico')}<span class="ol-t">à partir de</span>${pickField('time', 'notifTime', st.time, st.time, 'Heure du premier rappel', 'val on')}</div>
+          <p class="note" id="notifSlots">${slotsNote()}</p>
           <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
         </div>
       </div>
@@ -5200,7 +5223,9 @@ function bindNotif() {
   });
   body.addEventListener('change', e => {
     if (e.target.id !== 'notifTime' || !e.target.value) return;
-    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings();
+    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders();
+    $('#notifSlots').textContent = slotsNote();
+    e.target.previousElementSibling.textContent = e.target.value;    // sans tout redessiner : la roue du téléphone reste ouverte
   });
 }
 
@@ -6210,7 +6235,9 @@ function bindComposer() {
     if (e.target.closest('[data-rem-add]')) { remAdd.opt = !remAdd.opt; haptic('tick'); renderOpts(); if (remAdd.opt) $('#optRemN').select(); return; }
     if (e.target.closest('[data-rem-ok]')) { remAddOk('opt'); return; }
     if (e.target.closest('[data-rem-notif]')) { setNotif(true).then(renderOpts); return; }
-    if (f || d || c || qn) haptic('tick');
+    const wd = e.target.closest('[data-when]');
+    if (f || d || c || qn || wd) haptic('tick');
+    if (wd) { draft.date = wd.dataset.when; draft.dateSet = draft.date !== viewDate(); renderOpts(); return; }
     if (qn) { draft.qn = qtyN(draft.qn + +qn.dataset.qn); renderOpts(); return; }
     if (c) {                                       // pas de nouveau rendu : la liste ne bouge pas
       draft.cat = c.dataset.cat === 'auto' ? null : c.dataset.cat; markCat(c);
@@ -6230,10 +6257,11 @@ function bindComposer() {
   $('#addOpts').addEventListener('input', e => {
     if (e.target.id === 'optQtyU') { draft.qu = e.target.value.trim(); $('#optQtyNote').textContent = qtyNote(draft.qn, draft.qu); }
   });
+  const repaint = () => { paintWhen($('#addOpts [data-pane="when"]'), whenRows(draft, 'opt', today())); markOpts(); };
   $('#addOpts').addEventListener('change', e => {
     if (e.target.id === 'optQtyN') { draft.qn = qtyN(e.target.value); renderOpts(); }
-    else if (e.target.id === 'optTime') { draft.time = e.target.value; renderOpts(); }
-    else if (e.target.id === 'optDate') { draft.date = e.target.value || viewDate(); draft.dateSet = !!e.target.value; renderOpts(); }
+    else if (e.target.id === 'optTime') { draft.time = e.target.value; repaint(); }
+    else if (e.target.id === 'optDate') { draft.date = e.target.value || viewDate(); draft.dateSet = !!e.target.value; repaint(); }
     else if (e.target.id === 'optLink') {
       const l = cleanLink(e.target.value);
       if (l === null) { draft.link = ''; nope('ce n’est pas un lien', e.target); }
