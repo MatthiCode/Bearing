@@ -28,6 +28,9 @@ const SUG_CATS = ['sport', 'sante', 'etudes', 'travail', 'maison', 'social', 'fi
 const CAT_NAME = { sante: 'santé', etudes: 'études' };
 const sugTo = (u, day) => u.sugs && u.sugs.d === day && Array.isArray(u.sugs.to) ? u.sugs.to : [];
 const sugOut = x => ({ id: x.id, title: x.title, cat: x.cat || '', days: x.days || (x.freq === 'daily' ? 30 : 1), at: x.at });
+// Gels de série offerts : 1 par jour et par ami, 2 en attente au plus chez celui qui les reçoit (sa réserve n'en contient pas plus).
+const GIFT_MAX = 2;
+const giftTo = (u, day) => u.gave && u.gave.d === day && Array.isArray(u.gave.to) ? u.gave.to : [];
 // Titre proposé : texte simple, sans caractères de contrôle ni d'inversion de sens, espaces resserrés, 60 caractères.
 const cleanBio = v => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 50).join('').trim() : '';   // bio du profil, 50 caractères
 const cleanTitle = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
@@ -314,7 +317,7 @@ export class Social {
       const friends = await Promise.all((u.friends || []).map(v).filter(Boolean).map(async f => ({ ...view(f), fs: friendStreak(u, f, day), cheered: (u.cheers || {})[f.id] === day,
         duo: (u.duo || []).includes(f.id) ? await this.duo(u, f, day) : { wins: 0, q: [] } })));
       if ((u.news || []).length !== freshNews(u).length) { u.news = freshNews(u); await this.save(u); }   // ménage des nouvelles de plus de 24 h
-      const newsIds = [...new Set([...(u.news || []), ...(u.sug || [])].map(n => n.from))].filter(id => !all.has(id));
+      const newsIds = [...new Set([...(u.news || []), ...(u.sug || []), ...(u.gifts || [])].map(n => n.from))].filter(id => id && !all.has(id));
       (await Promise.all(newsIds.map(id => this.user(id)))).filter(Boolean).forEach(x => all.set(x.id, x));
       return J({
         me: { ...this.me(u), wk: weekXp(u, day) }, friends,
@@ -322,6 +325,8 @@ export class Social {
         news: (u.news || []).filter(n => all.has(n.from)).map(n => ({ ...n, who: view(all.get(n.from)) })),
         sug: (u.sug || []).filter(x => all.has(x.from)).map(x => ({ ...sugOut(x), who: view(all.get(x.from)) })),
         sugTo: sugTo(u, day),                                   // amis à qui une tâche a déjà été proposée aujourd'hui
+        gifts: (u.gifts || []).map(g => ({ id: g.id, who: all.has(g.from) ? view(all.get(g.from)) : null })),   // gels offerts, à récupérer
+        giftTo: giftTo(u, day),
         week: { from: monday(day), to: addDays(monday(day), 6), day },
         sugg: await this.suggestions(u, (u.friends || []).map(v).filter(Boolean)),
       });
@@ -404,6 +409,25 @@ export class Social {
       await this.pushTo(t.id, { title: lines[0], body: lines[1], tag: 'bearing-cheer-' + u.id });
       return J({ ok: true });
     }
+    // ---- Offrir un gel de série (l'app de celui qui offre retire le gel ou les pièces quand la réponse est bonne)
+    if (path === '/gift') {
+      const t = await this.user(b.id), day = localDay(u.tz), to = giftTo(u, day);
+      if (!t || !(u.friends || []).includes(t.id)) return J({ error: 'pas ami' }, 400);
+      if (to.includes(t.id)) return J({ error: 'déjà un gel offert aujourd’hui' }, 429);
+      if ((t.gifts || []).length >= GIFT_MAX) return J({ error: 'cet ami a déjà des gels en attente' }, 409);
+      u.gave = { d: day, to: [...to, t.id] };
+      t.gifts = [...(t.gifts || []), { id: rand(6), from: u.id, at: Date.now() }];
+      await this.news(t, { k: 'gift', from: u.id });
+      await this.save(u); await this.save(t);
+      await this.pushTo(t.id, { title: `${view(u).name || '@' + u.handle} t’offre un gel de série`, body: 'ouvre bearing pour le récupérer.', tag: 'bearing-gift-' + u.id });
+      return J({ ok: true });
+    }
+    if (path === '/gift/claim') {                             // une seule fois, même avec deux appareils
+      if (!(u.gifts || []).some(g => g.id === b.gid)) return J({ error: 'introuvable' }, 404);
+      u.gifts = u.gifts.filter(g => g.id !== b.gid);
+      await this.save(u);
+      return J({ ok: true });
+    }
     // ---- Proposer une tâche à un ami
     if (path === '/suggest') {
       const t = await this.user(b.id), day = localDay(u.tz);
@@ -474,6 +498,7 @@ export class Social {
         const t = await this.user(id); if (!t) continue;
         t.friends = (t.friends || []).filter(i => i !== u.id); t.reqIn = (t.reqIn || []).filter(i => i !== u.id); t.reqOut = (t.reqOut || []).filter(i => i !== u.id);
         t.news = (t.news || []).filter(n => n.from !== u.id); t.sug = (t.sug || []).filter(s => s.from !== u.id);
+        t.gifts = (t.gifts || []).map(g => g.from === u.id ? { ...g, from: '' } : g);   // le cadeau reste, sans son auteur
         await this.dropDuo(u, t);
         await this.save(t);
       }

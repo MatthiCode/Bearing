@@ -56,7 +56,9 @@ Pour des notifications à l'heure même app fermée (iPhone compris, iOS 16.4+ a
 
 ## Amis et compte (facultatif)
 
-Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo, sauvegarde synchronisée entre appareils, amis par lien d'invitation ou `@pseudo`, séries à deux, quêtes à deux, encouragements, tâches proposées.
+Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo, sauvegarde synchronisée entre appareils, amis par lien d'invitation ou `@pseudo`, séries à deux, quêtes à deux, encouragements, tâches proposées, gels offerts.
+
+**Offrir un gel de série** : profil d'un ami → offrir un gel. On donne un des siens, sinon il coûte 50 pièces ; 1 par jour et par ami. L'ami le reçoit à sa prochaine ouverture, et il sert aussitôt si sa série vient d'être coupée. Réserve pleine (2) : il attend sur le serveur, 2 au plus. Routes `/gift` et `/gift/claim`.
 
 **Suggestions d'amis** : l'onglet amis propose jusqu'à 6 amis de tes amis, classés par nombre d'amis en commun (seul ce nombre est montré). « + » envoie une demande, « × » masque la suggestion pendant 90 jours. Ne sont jamais proposés : les demandes en cours, quelqu'un qui a refusé ta demande il y a moins de 30 jours, ni ceux qui ont coupé paramètres → compte → apparaître dans les suggestions. Serveur : `suggestions()` dans `push/social.js`, routes `/friend/hide` et `/privacy`.
 

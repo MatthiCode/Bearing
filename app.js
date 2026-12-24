@@ -5573,7 +5573,7 @@ async function loadFriends() {
     if (s === 200 && acct) { FR = j; frAt = Date.now(); try { localStorage.setItem(FR_KEY, JSON.stringify(j)); } catch {} if (j.me) { acct.handle = j.me.handle; acct.inv = j.me.inv; saveAcct(); } }
   } catch {} finally { frBusy = false; }
   if (tab === 'friends') renderFriends();
-  frDot(); renderDuos(); await claimDuos(); maybeQuestPop();
+  frDot(); renderDuos(); await claimDuos(); await claimGifts(); maybeQuestPop();
 }
 // Point sur l'onglet : une demande d'ami ou une nouvelle pas encore vue.
 function frDot() {
@@ -5592,7 +5592,7 @@ function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`;
 }
-const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé', sugok: 'a ajouté ta tâche',
+const NEWS = { req: 'veut être ton ami', friend: 'et toi êtes amis', cheer: 't’encourage', pass: 't’a dépassé', sugok: 'a ajouté ta tâche', gift: 't’offre un gel de série',
   qnew: 'lance une quête à deux avec toi', qdone: 'et toi avez réussi une quête à deux' };
 let frSaid = false;
 function renderFriends() {
@@ -5827,6 +5827,7 @@ function bindFriends() {
     const t = e.target;
     if (t.closest('#fpCheer')) cheer();
     else if (t.closest('#fpSug')) openSuggest();
+    else if (t.closest('#fpGift')) openGift();
     else if (t.closest('[data-qcancel]')) cancelQuest(t.closest('[data-qcancel]'));
     else if (t.closest('#fpAdd')) addFromProfile();
     else if (t.closest('#fpAcc')) { const j = await frAction('/friend/accept', fp.u.id); if (j) { haptic('party'); sfx('streak'); toast('nouvel ami'); refreshFriend(); } }
@@ -5889,6 +5890,8 @@ function renderFriend() {
     ${rel === 'friend' ? questsHTML(u) : ''}
     ${rel === 'friend' ? (sugDone(u.id) ? `<button class="pill soft wide fp-sug" id="fpSug" disabled>${ico('Check')}tâche proposée aujourd’hui</button>`
       : `<button class="pill soft wide fp-sug" id="fpSug">${ico('Tasks')}proposer une tâche</button>`) : ''}
+    ${rel === 'friend' && FR && FR.giftTo ? (giftDone(u.id) ? `<button class="pill soft wide fp-sug" id="fpGift" disabled>${ico('Check')}gel offert aujourd’hui</button>`
+      : `<button class="pill soft wide fp-sug" id="fpGift">${ico('Snow')}offrir un gel</button>`) : ''}
     ${rel === 'friend' ? `<button class="set-row set-danger hold-btn fp-rm" id="fpRemove" data-hold="2000" data-hold-hint="maintiens appuyé pour retirer cet ami">${ico('Cross', 'set-ico')}<span>retirer des amis</span></button>` : ''}`;
 }
 async function cheer() {
@@ -5902,6 +5905,57 @@ async function cheer() {
       if (s === 200) toast('encouragement envoyé'); loadFriends();
     } else { nope(j.error || 'impossible'); btn.disabled = false; }
   } catch { nope('serveur injoignable'); btn.disabled = false; }
+}
+// Offrir un gel de série : un des siens, sinon au prix de la boutique. 1 par jour et par ami (vérifié par le serveur) ;
+// rien n'est retiré tant que le serveur n'a pas accepté.
+const giftDone = id => !!(FR && (FR.giftTo || []).includes(id));
+function openGift() {
+  if (!fp || !fp.u) return;
+  const to = fp.u, own = S.premium || S.freezes > 0;
+  if (giftDone(to.id)) return nope('déjà un gel offert aujourd’hui');
+  if (!own && S.coins < FREEZE_PRICE) return nope(`il te manque ${coinTxt(FREEZE_PRICE - S.coins)}`);
+  $('#askBody').innerHTML = `
+    <div class="buy-art">${SHOP_ART.freeze}</div><h3>un gel pour ${esc(frName(to))}</h3>
+    <p>il protège sa série pendant un jour manqué.</p>
+    <p class="buy-price">${S.premium ? '' : own ? `il te restera ${S.freezes - 1} ${plural(S.freezes - 1, 'gel', 'gels')}` : `<b>${ico('Coin')}${FREEZE_PRICE}</b>`}</p>
+    <button class="primary hold-btn" id="askGift" data-hold="1500" data-hold-hint="maintiens appuyé pour offrir">offrir</button>
+    <button class="ghost" id="askNo">annuler</button>`;
+  let sent = false;
+  HOLDS.askGift = async () => {
+    if (sent) return;
+    sent = true; $('#dlgAsk').close();
+    try {
+      const { s, j } = await api('/gift', { id: to.id });
+      if (s === 429 && /aujourd/.test(j.error || '') && FR) { FR.giftTo = [...(FR.giftTo || []), to.id]; renderFriend(); }
+      if (s !== 200) return nope(j.error || 'impossible');
+      if (!S.premium) { if (own && S.freezes > 0) S.freezes--; else S.coins = Math.max(0, S.coins - FREEZE_PRICE); }
+      if (FR) FR.giftTo = [...(FR.giftTo || []), to.id];
+      save(); render(); renderFriend();
+      haptic('success'); sfx('achv'); toast(`gel offert à ${frName(to)}`);
+    } catch { nope('serveur injoignable'); }
+  };
+  $('#dlgAsk').showModal();
+}
+// Gels reçus : récupérés tout seuls dès qu'il y a de la place, et utilisés aussitôt si un jour vient d'être manqué.
+let gifting = false;
+async function claimGifts() {
+  if (!acct || !FR || gifting) return;
+  gifting = true;
+  try {
+    for (const g of [...(FR.gifts || [])]) {
+      if (!S.premium && S.freezes >= FREEZE_MAX) break;     // réserve pleine : il attend chez le serveur
+      const { s } = await api('/gift/claim', { gid: g.id });
+      if (!acct || !FR) return;
+      if (s !== 200 && s !== 404) break;
+      FR.gifts = (FR.gifts || []).filter(x => x.id !== g.id);
+      if (s === 404) continue;                             // déjà pris par un autre appareil
+      if (!S.premium) S.freezes = Math.min(FREEZE_MAX, S.freezes + 1);
+      save();
+      const used = useFreezes(); render();
+      haptic('success'); sfx('achv');
+      if (!used) toast(`${g.who ? frName(g.who) : 'un ami'} t’offre un gel de série${S.premium ? '' : ` · ${S.freezes}/${FREEZE_MAX}`}`);
+    }
+  } catch {} finally { gifting = false; }
 }
 // Proposer une tâche à un ami : 1 par jour et par ami. Un titre, une catégorie (« auto » : devinée d'après le titre
 // chez l'ami) et une durée : aujourd'hui seulement, ou chaque jour pendant 3 jours, 1 semaine ou 1 mois.

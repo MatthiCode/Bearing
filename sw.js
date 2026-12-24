@@ -2,7 +2,7 @@
 importScripts('reminders.js');
 const R = self.BearingReminders;
 
-const VERSION = 'bearing-v203';
+const VERSION = 'bearing-v204';
 const META_CACHE = 'bearing-meta';
 const META_KEY = '/__bearing_meta';
 const SHELL = ['./', 'index.html', 'privacy.html', 'style.css', 'app.js', 'icons.js', 'reminders.js', 'cal.js', 'merge.js', 'steps.js', 'tips.js', 'sfx.js', 'manifest.webmanifest',
@@ -90,7 +90,7 @@ self.addEventListener('periodicsync', e => { if (e.tag === 'bearing-daily') e.wa
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const amis = /^bearing-(req|cheer|friend|pass|fs|sug)/.test(e.notification.tag || '');   // nouvelles des amis → onglet amis
+  const amis = /^bearing-(req|cheer|friend|pass|fs|sug|gift)/.test(e.notification.tag || '');   // nouvelles des amis → onglet amis
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => 'focus' in c);
     if (open) { if (amis) open.postMessage({ tab: 'friends' }); return open.focus(); }
