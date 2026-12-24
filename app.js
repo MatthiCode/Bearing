@@ -2090,7 +2090,8 @@ function liquidLens() {
 }
 
 /* ============================== Rubriques (conseils) ==============================
-   La bibliothèque : en haut, la fiche du jour avec la mascotte, puis une carte par rubrique, à sa couleur. Toucher une
+   La bibliothèque : en haut, la fiche du jour avec la mascotte, puis une carte par rubrique. Les cartes sont celles de la
+   boutique ; la couleur d'une rubrique ne teinte que son icône. Toucher une
    carte ouvre la rubrique (#rubPage) : ses fiches, toutes libres, puis son quiz (ouvert une fois les fiches lues) et
    son coffre (une fois le quiz réussi). La 1re lecture d'une fiche et la 1re réussite d'un quiz rapportent de l'xp. */
 let tipOpen = null;             // fiche affichée dans la page
@@ -2140,11 +2141,8 @@ function renderTips() {
   const body = $('#tipsBody');
   if (!T) { body.innerHTML = ''; return; }
   const total = T.ALL.length, lus = T.ALL.filter(t => S.read[t.id]).length;
-  const quizOk = T.RUBRIQUES.filter(r => quizPassed(r.id)).length;
   body.innerHTML = `
-    <header class="top pt-top"><h1 class="word"><span>rubriques</span></h1>
-      <span class="pt-counts"><span class="pt-count" aria-label="${lus} fiches lues sur ${total}">${ico('Rubrique')}<span><b>${lus}</b>/${total}</span></span>
-      <span class="pt-count pt-count-q" aria-label="${quizOk} quiz réussis sur ${T.RUBRIQUES.length}">${ico('HelpCircle')}<span><b>${quizOk}</b>/${T.RUBRIQUES.length}</span></span></span></header>
+    <header class="shop-head"><h1>rubriques</h1><span class="purse bib-count" aria-label="${lus} fiches lues sur ${total}">${ico('Rubrique')}<b>${lus}<small>/${total}</small></b></span></header>
     ${dayHTML()}
     <div class="bib-grid">${T.RUBRIQUES.map(r => {
       const n = readIn(r), done = rubFull(r) && S.rubChest[r.id], call = rubFull(r) && !done ? 'coffre' : n === r.tips.length && !done ? 'quiz' : '';
@@ -2163,9 +2161,8 @@ function renderRub() {
   $('#rubBody').innerHTML = `
     <nav class="pg-bar"><button class="pill soft" data-back>${ico('ChevronLeft')}retour</button><span class="pg-count">${n}/${all} ${plural(n, 'lue', 'lues')}</span></nav>
     <div class="bib" style="--c:${rubColor(r)}">
-      <header class="bib-head"><div class="bib-head-txt"><h1>${esc(r.name)}</h1><p>${esc(r.desc)}</p>${rubBar(r)}</div>
-        <div class="bib-day-art" aria-hidden="true">${mascotSvg(rubFull(r) ? 'wink' : 'happy')}</div></header>
-      <div class="bib-list">${r.tips.map((t, k) => {
+      <header class="bib-head"><h1 class="sub-t">${esc(r.name)}</h1><p>${esc(r.desc)}</p>${rubBar(r)}</header>
+      <div class="bib-list bib-tips">${r.tips.map((t, k) => {
         const read = !!S.read[t.id];
         return row(read ? 'read' : '', `data-tip="${t.id}" data-step="${t.id}"`, read ? ico('Check') : `<em>${k + 1}</em>`, esc(t.t), read ? 'lue' : `${t.min} min · +${XP_TIP * boostX()} xp`, ico('ChevronRight'));
       }).join('')}</div>
@@ -2173,7 +2170,7 @@ function renderRub() {
         ${nq ? row(`bib-quiz ${qOk ? 'read' : qLk ? 'locked' : ''}`, `data-quiz="${r.id}" data-step="quiz:${r.id}"`, ico(qOk ? 'Check' : 'HelpCircle'), 'le quiz',
           qLk ? `encore ${left} ${plural(left, 'fiche', 'fiches')} à lire` : qOk ? `réussi · ${best}/${nq}` : `${nq} questions · jusqu’à +${XP_QUIZ * nq * boostX()} xp`, ico(qLk ? 'Lock' : 'ChevronRight')) : ''}
         ${row(`bib-chest ${opened ? 'opened' : ready ? 'ready' : 'locked'}`, `data-chest="${r.id}"`, chestArt('commun', { open: opened }), 'le coffre',
-          opened ? 'déjà ouvert' : ready ? 'il est à toi, ouvre-le !' : 'réussis le quiz pour l’ouvrir', ico(opened ? 'Check' : ready ? 'ChevronRight' : 'Lock'))}
+          opened ? 'déjà ouvert' : ready ? 'il est à toi' : 'réussis le quiz pour l’ouvrir', ready ? '<span class="cc-go">ouvrir</span>' : ico(opened ? 'Check' : 'Lock'))}
       </div>
     </div>`;
 }
