@@ -73,15 +73,15 @@ const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];                 // lundi → dimanche (
 const DAY_INITIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const DAY_SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const FREQS = [['once', 'une fois'], ['daily', 'jour'], ['weekly', 'semaine'], ['monthly', 'mois']];
-// Catégories de tâches (icônes Papicons, une couleur chacune). La catégorie est devinée d'après le titre (steps.js) et modifiable.
+// Catégories de tâches (icônes Papicons, une couleur chacune ; jamais de rouge, réservé au retard). La catégorie est devinée d'après le titre (steps.js) et modifiable.
 const CATS = [
-  { id: 'sport',    name: 'sport',    ico: 'Walk', color: '#ff6b5e' },
+  { id: 'sport',    name: 'sport',    ico: 'Walk', color: '#6fdc5a' },
   { id: 'sante',    name: 'santé',    ico: 'Heart', color: '#ff7eb6' },
   { id: 'etudes',   name: 'études',   ico: 'GraduationHat', color: '#8c95ff' },
   { id: 'travail',  name: 'travail',  ico: 'Bolt', color: '#ffd23f' },
   { id: 'maison',   name: 'maison',   ico: 'Home', color: '#4cc9ff' },
   { id: 'social',   name: 'social',   ico: 'Users', color: '#d68bff' },
-  { id: 'finances', name: 'finances', ico: 'PiggyBank', color: '#4fdc8c' },
+  { id: 'finances', name: 'finances', ico: 'PiggyBank', color: '#35d6c4' },
   { id: 'perso',    name: 'perso',    ico: 'Star', color: '#ff9f43' },
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
@@ -820,22 +820,28 @@ function runTag(t, ds) {
   const n = ds <= today() ? taskRun(t, ds) : 0;
   return n < 2 ? '' : `<span class="t-run ${t.done[ds] ? 'on' : ''}" aria-label="tenue ${n} ${runUnit(t, n)}">${ico('Flame')}${n} ${runUnit(t, n)}</span>`;
 }
+// En haut de la fiche : tout ce que la liste ne montre pas (avancement du jour, répétition, tenue, report, étapes, lien).
+function taskInfo(t) {
+  const ds = today(), on = occursOn(t, ds), done = !!t.done[ds], q = qtyOf(t), l = [];
+  if (on && !done && t.prog && t.prog[ds]) l.push(`<span class="t-prog">${ico('Play')}en cours</span>`);
+  if (t.post && !done) l.push(postTag(t));
+  if (q) l.push(`<span>${esc(qtyLabel(q, on ? countOf(t, ds) : 0))}</span>`);
+  if (t.freq !== 'once') l.push(`<span>${esc(freqLabel(t))}</span>`);
+  const run = runTag(t, ds); if (run) l.push(run);
+  if (t.subs.length) l.push(`<span>${on ? `${subsDone(t, ds).length}/` : ''}${t.subs.length} ${plural(t.subs.length, 'étape', 'étapes')}</span>`);
+  if (t.link) l.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
+  return l.join('');
+}
+function renderInfo() { const t = task(editing), el = $('#tInfo'); if (t && el) { el.innerHTML = taskInfo(t); el.hidden = !el.innerHTML; } }
 function taskHTML(t, ds, isToday, nowHM) {
   const done = !!t.done[ds], sd = subsDone(t, ds), pend = pendingFor(t.id);
   const later = isToday && !done && t.freq !== 'daily' && nowHM >= pad(LATE_H) + ':00'
     ? `<button class="later" data-later aria-label="Repousser à demain">${ico('ArrowRight')}</button>` : '';
+  // Sous le titre : l'heure et la catégorie, rien d'autre. Le reste est en haut de la fiche (taskInfo).
   const meta = [], prog = !done && !!(t.prog && t.prog[ds]);
-  if (prog) meta.push(`<span class="t-prog">${ico('Play')}en cours</span>`);
-  if (t.post && !done) meta.push(postTag(t));
   if (t.time) meta.push(`<span class="${isToday && !done && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
   if (t.cat) meta.push(catTag(t));
-  if (t.freq !== 'once') meta.push(`<span>${esc(freqLabel(t))}</span>`);
-  const run = runTag(t, ds); if (run) meta.push(run);
-  if (t.subs.length) meta.push(`<span>${sd.length}/${t.subs.length}</span>`);
   const q = qtyOf(t), k = countOf(t, ds);
-  if (q) meta.unshift(`<span class="q-amt">${esc(qtyLabel(q, k))}</span>`);
-  if (t.link) meta.push(`<a class="t-link" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien ${esc(linkHost(t.link))}">${ico('Link')}${esc(linkHost(t.link))}</a>`);
-  if (t.note) meta.push(`<span class="t-hasnote">${ico('Pen')}note</span>`);
   const subs = t.subs.length ? `<ul class="subs">${t.subs.map(s =>
     `<li class="sub ${sd.includes(s.id) ? 'done' : ''}" data-sub="${esc(s.id)}">${esc(s.title)}</li>`).join('')}</ul>` : '';
   const xp = pend ? `<button class="xp" data-claim="${esc(t.id)}" style="--hold:${HOLD_MS}ms" aria-label="Maintenir pour récolter ${pend} XP">
@@ -845,7 +851,7 @@ function taskHTML(t, ds, isToday, nowHM) {
     <div class="go ${prog ? 'fin' : ''}" aria-hidden="true">${prog ? `${ico('Check')}<span>finir</span>` : `${ico('Play')}<span>en cours</span>`}</div>
     <div class="card ${done ? 'done' : ''} ${prog ? 'prog' : ''}">
       <div class="main-row ${q ? 'has-qty' : ''}" tabindex="0" role="checkbox" aria-checked="${done}"${q ? ` aria-label="${esc(t.title)}, ${esc(qtyLabel(q, k))}"` : ''}>
-        ${q ? qtyRing(q, k) : ''}<div class="txt"><div class="title"><span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
+        ${q ? qtyRing(q, k) : ''}<div class="txt"><div class="title">${prog ? `<span class="t-play" role="img" aria-label="en cours">${ico('Play')}</span>` : ''}<span class="tt">${esc(t.title)}</span></div>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
         ${later}${xp}
       </div>${subs}
     </div></li>`;
@@ -887,7 +893,6 @@ function renderWeek(dir = 0) {
       const ok = !!t.done[ds], meta = [];
       if (t.time) meta.push(`<span class="${ds === td && !ok && t.time < nowHM ? 'late' : ''}">${t.time}</span>`);
       if (t.cat) meta.push(catTag(t));
-      if (t.post && !ok) meta.push(postTag(t));
       return `<li class="wv-t ${ok ? 'done' : ''}"><i class="wv-c" aria-hidden="true">${ok ? ico('Check') : ''}</i>
         <span class="wv-tt"><span>${esc(t.title)}</span>${meta.length ? `<span class="meta">${meta.join('')}</span>` : ''}</span></li>`;
     }).join('');
@@ -1325,7 +1330,7 @@ function guardToday(el) {
 function paintQty(t, ds, pop) {
   const q = qtyOf(t), li = $(`.task[data-id="${CSS.escape(t.id)}"]`);
   if (!q || !li) return;
-  const k = countOf(t, ds), ring = li.querySelector('.qty'), amt = li.querySelector('.q-amt');
+  const k = countOf(t, ds), ring = li.querySelector('.qty');
   if (ring) {
     ring.outerHTML = qtyRing(q, k);
     const r = li.querySelector('.qty'), run = r.querySelector('.run'), to = run.style.strokeDashoffset;
@@ -1335,7 +1340,6 @@ function paintQty(t, ds, pop) {
     }
     if (pop && !calm.matches) r.classList.add(pop > 0 ? 'q-up' : 'q-down');
   }
-  if (amt) amt.textContent = qtyLabel(q, k);
   li.querySelector('.main-row').setAttribute('aria-label', `${t.title}, ${qtyLabel(q, k)}`);
 }
 // Une dose de plus (ou de moins, pour « annuler »). La dernière coche la tâche.
@@ -1410,7 +1414,7 @@ function completeTask(t) {
   else achv(700);
 }
 
-// Glisser une tâche à droite : la 1re fois elle passe « en cours » (une pastille sous son titre), la 2e fois elle est finie.
+// Glisser une tâche à droite : la 1re fois elle passe « en cours » (un signe « lecture » devant son titre), la 2e fois elle est finie.
 function advanceTask(id) {
   const t = task(id), row = $(`.task[data-id="${CSS.escape(id)}"] .main-row`);
   if (!t || !guardToday(row)) return;
@@ -1421,7 +1425,7 @@ function advanceTask(id) {
     t.prog[ds] = 1; save();
     haptic('light'); sfx('sub');
     justId = id; render();
-    const pill = $(`.task[data-id="${CSS.escape(id)}"] .t-prog`);
+    const pill = $(`.task[data-id="${CSS.escape(id)}"] .t-play`);
     if (pill && !calm.matches) pill.classList.add('in');
     return;
   }
@@ -1647,7 +1651,7 @@ function showTab(root, k) {
 function markTabs(root, set) { root.querySelectorAll('[data-otab]').forEach(b => b.classList.toggle('set', !!set[b.dataset.otab])); }
 const draftSet = () => ({ when: draft.freq !== 'once' || !!draft.time || draft.dateSet, qty: draft.qn > 1, link: !!draft.link, cat: draft.cat !== null });
 const taskSet = t => ({ subs: t.subs.length > 0, note: !!cleanNote(t.note), when: t.freq !== 'once' || !!t.time, qty: !!qtyOf(t), link: !!t.link, cat: !!t.cat });
-function markTaskTabs() { const t = task(editing), b = $('#taskBody'); if (t && b) markTabs(b, taskSet(t)); }
+function markTaskTabs() { const t = task(editing), b = $('#taskBody'); if (t && b) { markTabs(b, taskSet(t)); renderInfo(); } }
 const qtyN = v => clamp(Math.floor(Number(v)) || 1, 1, QTY_MAX);
 function markOpts() {
   const set = draftSet();
@@ -1813,7 +1817,7 @@ function bindList() {
 
   list.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest('.xp, .trash, .t-link, .later')) return;     // le lien s'ouvre sans cocher la tâche
+    if (e.target.closest('.xp, .trash, .later')) return;
     const card = e.target.closest('.card'); if (!card) return;
     endGesture();
     const li = card.parentElement;
@@ -1895,7 +1899,7 @@ function bindList() {
   });
   list.addEventListener('keydown', e => {
     const row = e.target.closest('.main-row');
-    if (!row || e.target.closest('.t-link, .later')) return;
+    if (!row || e.target.closest('.later')) return;
     const id = row.closest('.task').dataset.id;
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveTask(id, e.key === 'ArrowUp' ? -1 : 1); }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTask(id); }
@@ -2714,6 +2718,7 @@ function renderTaskDlg(focusSub) {
     <nav class="pg-bar"><button class="pill soft" id="tBack">${ico('ChevronLeft')}retour</button></nav>
     <h1 class="sub-t">modifier la tâche</h1>
     <label class="field"><span>tâche</span><input id="tTitle" value="${esc(t.title)}" maxlength="120"></label>
+    <div class="meta t-info" id="tInfo" hidden></div>
     <button class="pill soft fc-open" id="tFocus">${ico('Clock')}${fc && fc.id === t.id ? 'voir le minuteur' : 'se concentrer dessus'}</button>
     <div class="opt-card">${tabBar(TASK_TABS, tb)}
     ${pane('subs', tb, `${t.subs.length ? `<div class="sub-edit">${t.subs.map(s => `<div class="sub-line"><span>${esc(s.title)}</span><button data-rm="${esc(s.id)}" aria-label="Retirer">${ico('Cross')}</button></div>`).join('')}</div>` : ''}
