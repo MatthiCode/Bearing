@@ -922,15 +922,31 @@ function bindWeek() {
   }, { passive: true });
 }
 
-/* ---- Calendrier : un point sous chaque jour qui a des tâches ---- */
+/* ---- Calendrier : tout l'écran, le mois entier, et dans chaque jour ses tâches (celles de tous les jours n'y sont pas :
+   elles rempliraient chaque case). calFit garde ce qui tient dans une case et résume le reste en « +3 ». ---- */
 let calMonth = null;                          // 1er du mois affiché (AAAA-MM-01)
 const monthStart = ds => ds.slice(0, 8) + '01';
 const shiftMonth = (ms, n) => { const d = parse(ms); return ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
 
 function openCal() {
   calMonth = monthStart(view);
-  renderCal();
   $('#dlgCal').showModal();
+  if (!calHist) { calHist = true; history.pushState({ tab, cal: 1 }, ''); }   // le « retour » du téléphone ferme le calendrier
+  renderCal();
+}
+let calHist = false, calPop = false;
+function calFit() {
+  const cells = [...document.querySelectorAll('#calBody .cal-ts')], one = cells.find(c => c.firstElementChild);
+  if (!one) return;
+  const h = one.clientHeight, first = one.firstElementChild, step = first.offsetHeight + parseFloat(getComputedStyle(one).rowGap || 0);
+  const max = Math.max(1, Math.floor((h + step - first.offsetHeight) / step));
+  cells.forEach(c => {
+    const t = [...c.querySelectorAll('.cal-t')], more = c.querySelector('.cal-more');
+    if (more) more.remove();
+    const show = t.length > max ? Math.max(1, max - 1) : t.length;
+    t.forEach((x, i) => { x.hidden = i >= show; });
+    if (t.length > show) c.insertAdjacentHTML('beforeend', `<span class="cal-more">+${t.length - show}</span>`);
+  });
 }
 
 function renderCal(dir = 0) {
@@ -941,35 +957,38 @@ function renderCal(dir = 0) {
   let cells = '';
   for (let i = 0; i < lead; i++) cells += '<span></span>';
   for (let d = 1; d <= days; d++) {
-    const ds = calMonth.slice(0, 8) + pad(d), items = S.tasks.filter(t => t.freq === 'once' && t.date === ds);   // tâches ponctuelles seulement
-    const done = items.length && items.every(t => t.done[ds]);
+    const ds = calMonth.slice(0, 8) + pad(d), items = dayTasks(ds).filter(t => t.freq !== 'daily');
     const cls = [ds === td && 'today', ds === view && 'sel', ds < td && 'past', S.log[ds] > 0 && 'lit'].filter(Boolean).join(' ');
     const label = `${fmtFull(ds)}${items.length ? ` · ${items.length} ${plural(items.length, 'tâche', 'tâches')}` : ''}`;
     cells += `<button class="${cls}" data-day="${ds}" aria-label="${esc(label)}"${ds === view ? ' aria-current="date"' : ''}>
-      <b>${d}</b>${items.length ? `<i class="dot ${done ? 'done' : ''}"></i>` : ''}</button>`;
+      <b>${d}</b><span class="cal-ts">${items.map(t => `<span class="cal-t ${t.done[ds] ? 'done' : ''}"${t.cat ? ` style="--cc:${CAT[t.cat].color}"` : ''}>${esc(t.title)}</span>`).join('')}</span></button>`;
   }
+  for (let i = lead + days; i % 7; i++) cells += '<span></span>';
+  const weeks = Math.ceil((lead + days) / 7), here = calMonth === monthStart(td) && view === td;
   $('#calBody').innerHTML = `
     <div class="cal-head">
+      <button class="cal-nav" data-close aria-label="Fermer le calendrier">${ico('Cross')}</button>
+      <h2 tabindex="-1">${title}</h2>
+      ${here ? '' : '<button class="cal-now" data-today>aujourd’hui</button>'}
       <button class="cal-nav" data-nav="-1" aria-label="Mois précédent">${ico('ChevronLeft')}</button>
-      <h2>${title}</h2>
       <button class="cal-nav" data-nav="1" aria-label="Mois suivant">${ico('ChevronRight')}</button>
     </div>
-    <div class="cal-week">${DAY_ORDER.map(d => `<span>${DAY_INITIAL[d]}</span>`).join('')}</div>
-    <div class="cal-grid ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}">${cells}</div>
-    <div class="cal-foot">
-      <span class="cal-legend"><i class="dot"></i>tâches<i class="dot done"></i>tout fait</span>
-      ${calMonth === monthStart(td) && view === td ? '' : '<button class="btn" data-today>aujourd\'hui</button>'}
-    </div>`;
+    <div class="cal-week" aria-hidden="true">${DAY_ORDER.map(d => `<span>${DAY_INITIAL[d]}</span>`).join('')}</div>
+    <div class="cal-grid ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}" style="--weeks:${weeks}">${cells}</div>`;
+  if (!dir) $('#calBody h2').focus({ preventScroll: true });
+  calFit();
 }
 
 function bindCal() {
   $('#dateBtn').onclick = () => { haptic('tick'); openCal(); };
   const body = $('#calBody'), dlg = $('#dlgCal');
-  wireDialog(dlg);
+  addEventListener('resize', () => { if (dlg.open) calFit(); });
+  dlg.addEventListener('close', () => { if (calHist) { calHist = false; calPop = true; history.back(); } });
   const go = n => { calMonth = shiftMonth(calMonth, n); haptic('tick'); renderCal(n); };
   body.addEventListener('click', e => {
     const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-day]');
     if (nav) go(+nav.dataset.nav);
+    else if (e.target.closest('[data-close]')) dlg.close();
     else if (day) { view = day.dataset.day; haptic('light'); closeRows(); renderList(); dlg.close(); }
     else if (e.target.closest('[data-today]')) { view = today(); closeRows(); renderList(); dlg.close(); }
   });
@@ -1034,6 +1053,27 @@ function addIdea(title) {
   draft = newDraft(); addTask(title);
   if (keep.dateSet || keep.freq !== 'once' || keep.time) { draft = keep; renderOpts(); }
   haptic('light');
+}
+/* Toucher « 3 faites » : les tâches se déplient l'une après l'autre sous la ligne, et se replient par le bas en sens inverse. */
+const foldRows = () => { const out = []; let el = $('#list > .fold'); while (el && (el = el.nextElementSibling)) out.push(el); return out; };
+let foldRun = 0;
+function toggleFold() {
+  const open = S.settings.doneOpen = !S.settings.doneOpen, run = ++foldRun;
+  save(); haptic('tick'); closeRows();
+  const focus = () => $('#list [data-fold]')?.focus({ preventScroll: true });
+  const move = (rows, show) => rows.map((el, i) => {
+    const k = Math.min(show ? i : rows.length - 1 - i, 8), h = el.offsetHeight;
+    const shut = { height: 0, opacity: 0, transform: 'translateY(-.8rem) scale(.97)', overflow: 'hidden' }, full = { height: h + 'px', opacity: 1, transform: 'none', overflow: 'hidden' };
+    return el.animate(show ? [shut, full] : [full, shut], { duration: show ? 380 : 240, delay: k * (show ? 45 : 25), easing: show ? 'cubic-bezier(.2, 1.15, .35, 1)' : 'cubic-bezier(.4, 0, .7, .2)', fill: 'both' });
+  });
+  const turn = () => { if (!calm.matches) $('#list .fold-ch')?.animate([{ transform: `rotate(${open ? 0 : 180}deg)` }, { transform: `rotate(${open ? 180 : 0}deg)` }], { duration: 320, easing: 'cubic-bezier(.3, 1.4, .5, 1)' }); };
+  if (open || calm.matches) {
+    renderList(); focus(); turn();
+    if (!calm.matches) { const an = move(foldRows(), true); Promise.allSettled(an.map(a => a.finished)).then(() => an.forEach(a => a.cancel())); }
+    return;
+  }
+  $('#list [data-fold]').setAttribute('aria-expanded', 'false'); turn();
+  Promise.allSettled(move(foldRows(), false).map(a => a.finished)).then(() => { if (run === foldRun) { renderList(); focus(); } });
 }
 function renderList(dir = 0) {
   const ds = view, isToday = ds === today();
@@ -1747,7 +1787,7 @@ function bindList() {
   list.addEventListener('click', e => {
     const b = e.target.closest('[data-idea]');
     if (b) addIdea(b.dataset.idea);
-    else if (e.target.closest('[data-fold]')) { S.settings.doneOpen = !S.settings.doneOpen; save(); haptic('tick'); closeRows(); renderList(); const f = $('#list [data-fold]'); if (f) f.focus({ preventScroll: true }); }
+    else if (e.target.closest('[data-fold]')) toggleFold();
     else if (e.target.closest('[data-more]')) { ideaTurn++; haptic('tick'); renderList(); }
   });
 
@@ -4472,9 +4512,9 @@ const STEPS = [
     done: () => !!tutoTask().done[today()] },
   { ch: 'xp', pg: 'home', sel: () => '#harvest .harvest', t: 'maintiens appuyé pour récolter ton xp', s: 'garde le doigt dessus jusqu’au bout',
     done: () => !S.rewards.some(r => !r.claimed) },
-  { ch: 'calendrier', pg: 'home', sel: () => '#dateBtn', t: 'touche la date pour ouvrir le calendrier', s: 'un point marque chaque jour où une tâche est prévue',
+  { ch: 'calendrier', pg: 'home', sel: () => '#dateBtn', t: 'touche la date pour ouvrir le calendrier', s: 'tout ton mois d’un coup d’œil, avec les tâches prévues',
     done: () => isOpen('dlgCal') },
-  { ch: 'calendrier', dlg: 'dlgCal', sel: () => '#calBody .cal-grid', up: true, t: 'touche un jour pour y aller', s: 'demain par exemple, pour préparer tes tâches à l’avance',
+  { ch: 'calendrier', dlg: 'dlgCal', sel: () => { const d = `#calBody [data-day="${addDays(today(), 1)}"]`; return $(d) ? d : '#calBody .today'; }, t: 'touche un jour pour y aller', s: 'demain par exemple, pour préparer tes tâches à l’avance',
     done: () => !isOpen('dlgCal') },
   { ch: 'calendrier', pg: 'home', sel: () => '#backToday', t: 'reviens à aujourd’hui', s: 'ce bouton apparaît dès que tu regardes un autre jour',
     skip: () => view === today(), done: () => view === today() },
@@ -6222,6 +6262,8 @@ function bindNav() {
   bindTabbar();
   addEventListener('popstate', e => {
     if (taskPop) { taskPop = false; return; }
+    if (calPop) { calPop = false; return; }
+    if (calHist) { calHist = false; $('#dlgCal').close(); return; }
     if (taskHist) { taskHist = false; $('#dlgTask').close(); return; }
     if (distPop) { distPop = false; return; }
     if (distOn) { closeDist(true); return; }
