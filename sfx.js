@@ -86,11 +86,6 @@
     page() { hiss(0, .16, { from: 1800, to: 5200, vol: .045, q: .9 }); tone(N[7], .07, .07, { type: 'triangle', vol: .04 }); },  // une fiche s'ouvre : page qu'on tourne
     xp() { [N[7], N[9], N[11]].forEach((f, i) => tone(f, .1 + i * .055, .22, { vol: .06 })); },                              // de l'xp gagnée : trois étincelles
     done() { tone(N[2], 0, .1, { vol: .14, to: N[5] }); [N[7], N[9], N[12]].forEach((f, i) => tone(f, .08 + i * .05, .3, { type: 'triangle', vol: .07 })); },   // une étape vient d'être faite
-    // Changement de rubrique : un souffle et deux notes, plus aiguës de rubrique en rubrique (vers le bas) ou l'inverse
-    unit(u = 0, down = true) {
-      const b = Math.min(u, 5); hiss(0, .22, { from: down ? 700 : 2600, to: down ? 2600 : 700, vol: .045 });
-      tone(N[b], .05, .16, { type: 'triangle', vol: .09 }); tone(N[b + 4], .12, .3, { vol: .08 });
-    },
     jump(up) { hiss(0, .3, { from: up ? 600 : 3400, to: up ? 3400 : 600, vol: .05 }); tone(up ? N[3] : N[8], 0, .22, { vol: .06, to: up ? N[8] : N[3] }); },
     quiz() { [N[0], N[2], N[4], N[7]].forEach((f, i) => tone(f, i * .05, .2, { type: 'triangle', vol: .08 })); },            // le quiz s'ouvre
     pick() { tone(N[5], 0, .05, { type: 'triangle', vol: .09 }); tone(N[6], .03, .04, { vol: .04 }); },                       // on choisit une réponse
