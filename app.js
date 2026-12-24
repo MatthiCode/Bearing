@@ -43,7 +43,8 @@ const ANNOUNCE = {
   ],
 };
 const dayCoins = run => Math.min(COIN_DAY_MAX, COIN_DAY + COIN_STEP * (run - 1));
-const streakBonus = n => Math.min(5 * n, 50);
+const XP_STREAK = 2, XP_STREAK_MAX = 20;      // bonus de série : xp par jour d’affilée, plafonné
+const streakBonus = n => Math.min(XP_STREAK * n, XP_STREAK_MAX);
 
 // Rangs en lettres, du rang F au rang Ω (au-dessus de S : S+, puis X, puis Ω, le dernier).
 const RANKS = [
@@ -2975,7 +2976,7 @@ function openRanks() {
     <div class="rules">
       <div><b>+${XP_TASK}</b>tâche terminée</div>
       <div><b>+${XP_SUB}</b>étape terminée</div>
-      <div><b>+5/jour</b>de série (max 50)</div>
+      <div><b>+${XP_STREAK}/jour</b>de série (max ${XP_STREAK_MAX})</div>
     </div>
     <div class="rank-list">${RANKS.map((r, i) => `
       <div class="rank-item ${i <= cur ? 'reached' : ''} ${i === cur ? 'current' : ''}">

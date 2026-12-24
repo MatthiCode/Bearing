@@ -17,7 +17,7 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 - **Accueil** : l'anneau autour de la photo montre la part des tâches du jour déjà faites ; la lumière du fond suit l'heure (aube, jour, soir, nuit), mêlée à la couleur de l'app ; un jour sans tâche, la mascotte propose 3 idées à ajouter d'un toucher.
 - **Tenue d'une tâche** : une tâche qui se répète affiche depuis combien de jours (ou de fois) elle est tenue, et son record dans sa fiche. Pour information : ni xp, ni pièces. Les jours non prévus et les jours gelés ne la cassent pas.
 - **Retour après une absence** (2 jours ou plus) : la mascotte accueille, dans une position qui dépend de la durée (`BACK`, `MZ_POSE` dans `app.js`).
-- **Progression** : xp (tâche +10, étape +2, bonus de série), 10 rangs de F à Ω, série quotidienne avec gels, paliers et flamme qui évolue, succès et distinctions, récap du dimanche.
+- **Progression** : xp (tâche +10, étape +2, bonus de série +2 par jour, 20 au plus), 10 rangs de F à Ω, série quotidienne avec gels, paliers et flamme qui évolue, succès et distinctions, récap du dimanche.
 - **Pièces et boutique** : des pièces chaque jour d'ouverture ; boost d'xp ×2, coffres (rare bleu, épique violet, légendaire orange), gels de série, couleurs de l'app, **garde-robe** de la mascotte (chapeaux, écharpes, décors : `WEAR` dans `app.js`), portée partout où elle apparaît.
 - **Rubriques** : 24 fiches de conseils en 6 rubriques, toutes libres. La fiche du jour en haut, une carte par rubrique ; un quiz s'ouvre quand ses fiches sont lues, puis un coffre.
 - **Paramètres** : profil, compte, couleur, rappels, vibrations, **mode calme**, sons, tuto, confidentialité, export / import / effacement des données.
