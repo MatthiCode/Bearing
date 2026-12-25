@@ -650,9 +650,17 @@ function setSub(t, sid, ds, on) {
   const has = arr.includes(sid), key = `${t.id}|${ds}|s${sid}`;
   if (has === on) { if (!arr.length) delete t.subDone[ds]; return false; }
   if (on) { arr.push(sid); addReward(key, t.id, XP_SUB, (t.subs.find(s => s.id === sid) || {}).title || '', ds); bump(ds, 1); S.stats.subs++; }
-  else { arr.splice(arr.indexOf(sid), 1); removeReward(key); bump(ds, -1); S.stats.subs = Math.max(0, S.stats.subs - 1); }
+  else { arr.splice(arr.indexOf(sid), 1); if (S.rewards.some(r => r.key === key)) { removeReward(key); bump(ds, -1); }   // cochée un autre jour (carrySubs) : rien à reprendre à celui-ci
+    S.stats.subs = Math.max(0, S.stats.subs - 1); }
   if (!arr.length) delete t.subDone[ds];
   return true;
+}
+
+// Tâche déplacée de « from » à « to » : ses étapes cochées la suivent, sans redonner d'xp (déjà gagnée le jour où on les a cochées).
+function carrySubs(t, from, to, into = t) {
+  const ids = subsDone(t, from); if (!ids.length || (into === t && from === to)) return;
+  into.subDone[to] = [...new Set([...(into.subDone[to] || []), ...ids])];
+  if (into === t) delete t.subDone[from];
 }
 
 // Un jour « gelé » (gel de série) ne compte pas dans la série mais ne la casse pas.
@@ -1110,10 +1118,10 @@ function overdueToday(id) {
   const t = task(id), td = today(); if (!t || t.freq !== 'once' || t.date >= td) return;
   const was = { date: t.date, post: t.post };
   t.post = { from: was.post ? was.post.from : was.date, n: (was.post ? was.post.n : 0) + 1 };
-  t.date = td;
+  t.date = td; carrySubs(t, was.date, td);
   haptic('tick'); sfx('add'); save(); render();
   const li = $(`#list .task[data-id="${CSS.escape(id)}"]`); if (li) li.classList.add('enter');
-  toast('remise à aujourd’hui', 'annuler', () => { Object.assign(t, was); haptic('tick'); sfx('undo'); save(); render(); });
+  toast('remise à aujourd’hui', 'annuler', () => { Object.assign(t, was); carrySubs(t, td, was.date); haptic('tick'); sfx('undo'); save(); render(); });
 }
 function bindOverdue() {
   $('#overdue').addEventListener('click', e => {
@@ -1516,19 +1524,20 @@ function postpone(id) {
   if (t.done[td]) return nope('déjà faite aujourd’hui', li);
   let copy = null;
   const post0 = t.post;
-  if (t.freq === 'once') { t.date = tm; t.post = { from: post0 ? post0.from : td, n: (post0 ? post0.n : 0) + 1 }; }
+  if (t.freq === 'once') { t.date = tm; carrySubs(t, td, tm); t.post = { from: post0 ? post0.from : td, n: (post0 ? post0.n : 0) + 1 }; }
   else {
     t.skip[td] = 1;
     if (!occursOn(t, tm)) {
       copy = cleanTask({ ...t, id: uid(), freq: 'once', date: tm, days: [], done: {}, subDone: {}, skip: {}, count: {}, created: Date.now(), post: { from: td, n: 1 } });
-      S.tasks.push(copy);
-    }
+      carrySubs(t, td, tm, copy); S.tasks.push(copy);
+    } else carrySubs(t, td, tm);
   }
   haptic('tick'); sfx('later'); save();
   const finish = () => {
     render();
     toast('repoussée à demain', 'annuler', () => {                // 3 s pour revenir en arrière
       if (t.freq === 'once') { t.date = td; t.post = post0; } else delete t.skip[td];
+      if (!copy) carrySubs(t, tm, td);
       if (copy) S.tasks = S.tasks.filter(x => x !== copy);
       haptic('tick'); sfx('undo'); save(); render();
       const back = $(`.task[data-id="${CSS.escape(id)}"]`); if (back) back.classList.add('enter');
@@ -2822,6 +2831,7 @@ function editWhen(t, patch, el) {
   }
   if (n.freq === 'weekly' && !n.days.length) return nope('garde au moins un jour', el);
   if (patch.freq && patch.freq !== t.freq) { t.until = ''; t.post = null; }   // nouvelle répétition choisie à la main : plus de date de fin, plus de report
+  if (t.freq === 'once' && n.freq === 'once') carrySubs(t, t.date, n.date);
   t.freq = n.freq; t.time = n.time; t.date = n.date; t.days = n.freq === 'weekly' ? [...n.days].sort() : [];
   haptic('tick'); save(); render(); renderWhen(); achv();
 }
