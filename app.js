@@ -1080,12 +1080,59 @@ function toggleFold() {
   $('#list [data-fold]').setAttribute('aria-expanded', 'false'); turn();
   Promise.allSettled(move(foldRows(), false).map(a => a.finished)).then(() => { if (run === foldRun) { renderList(); focus(); } });
 }
+/* ---- En retard : les tâches ponctuelles des 30 derniers jours jamais faites, au-dessus de la liste du jour. « aujourd'hui »
+   remet la tâche dans la journée, la corbeille la supprime, toucher son titre ouvre sa fiche. Les tâches qui se répètent n'y
+   sont pas : elles reviennent d'elles-mêmes. */
+const OD_DAYS = 30, OD_SHOW = 3;
+let odOpen = false;                                      // « voir les autres » touché
+function overdue() {
+  const td = today(), from = addDays(td, -OD_DAYS);
+  return S.tasks.filter(t => t.freq === 'once' && t.date < td && t.date >= from && !Object.keys(t.done).length)
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (a.time || '99') < (b.time || '99') ? -1 : 1);
+}
+function odDay(ds) {
+  const n = R.dayDiff(ds, today());
+  return n === 1 ? 'hier' : n < 7 ? parse(ds).toLocaleDateString('fr-FR', { weekday: 'long' }) : parse(ds).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+function renderOverdue() {
+  const el = $('#overdue'), l = view === today() && !S.settings.week && S.tuto === 1 ? overdue() : [];
+  el.hidden = !l.length;
+  if (l.length <= OD_SHOW) odOpen = false;
+  const rest = odOpen ? 0 : l.length - OD_SHOW;
+  el.innerHTML = l.length ? `<h2 class="od-h">en retard <small>${l.length}</small></h2>
+    <ul class="od-c">${l.slice(0, odOpen ? l.length : OD_SHOW).map(t => `<li class="od-r" data-od="${esc(t.id)}">
+      <button class="od-t" data-od-open><b>${esc(t.title)}</b><span class="meta"><span class="late">${odDay(t.date)}</span>${catTag(t)}</span></button>
+      <button class="od-go" data-od-go aria-label="Remettre à aujourd’hui : ${esc(t.title)}">aujourd’hui</button>
+      <button class="od-x" data-od-del aria-label="Supprimer : ${esc(t.title)}">${ico('Trash')}</button></li>`).join('')}
+    ${rest > 0 ? `<li><button class="od-more" data-od-more>${rest > 1 ? `voir les ${rest} autres` : 'voir l’autre'}</button></li>` : ''}</ul>` : '';
+}
+function overdueToday(id) {
+  const t = task(id), td = today(); if (!t || t.freq !== 'once' || t.date >= td) return;
+  const was = { date: t.date, post: t.post };
+  t.post = { from: was.post ? was.post.from : was.date, n: (was.post ? was.post.n : 0) + 1 };
+  t.date = td;
+  haptic('tick'); sfx('add'); save(); render();
+  const li = $(`#list .task[data-id="${CSS.escape(id)}"]`); if (li) li.classList.add('enter');
+  toast('remise à aujourd’hui', 'annuler', () => { Object.assign(t, was); haptic('tick'); sfx('undo'); save(); render(); });
+}
+function bindOverdue() {
+  $('#overdue').addEventListener('click', e => {
+    const li = e.target.closest('[data-od]'), id = li && li.dataset.od;
+    if (e.target.closest('[data-od-more]')) { odOpen = true; haptic('tick'); renderOverdue(); const n = document.querySelectorAll('#overdue .od-t')[OD_SHOW]; if (n) n.focus({ preventScroll: true }); return; }
+    if (!id) return;
+    if (e.target.closest('[data-od-open]')) { haptic('tick'); openTask(id); return; }
+    const go = e.target.closest('[data-od-go]'), del = e.target.closest('[data-od-del]');
+    if (!go && !del || li.classList.contains('off')) return;
+    li.classList.add('off');                             // un seul toucher compte
+    setTimeout(() => go ? overdueToday(id) : deleteTask(id), calm.matches || S.settings.calm ? 0 : 180);
+  });
+}
 function renderList(dir = 0) {
   const ds = view, isToday = ds === today();
   const now = new Date(), nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const items = dayTasks(ds), wk = S.settings.week;
   renderDate(); followView(); renderRing();
-  $('#list').hidden = wk; $('#week').hidden = !wk;
+  $('#list').hidden = wk; $('#week').hidden = !wk; renderOverdue();
   if (wk) { renderWeek(dir); justId = null; return; }
   if (!items.length && ds >= today() && S.tuto === 1) { renderIdeas(ds); justId = null; return; }
   // Les tâches faites sont repliées sous « 3 faites » (sauf pendant le tuto, qui montre la tâche cochée).
@@ -6329,7 +6376,7 @@ function bindNav() {
   $('#rank').onclick = openRanks;
   $('#achvBtn').onclick = () => openAchv();
   document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
-  bindShop(); bindFind(); bindFriends(); wireDialog($('#dlgAcct'));
+  bindShop(); bindFind(); bindOverdue(); bindFriends(); wireDialog($('#dlgAcct'));
   // Toucher le compteur de série rejoue l'animation « série +1 ».
   $('#statStreak').onclick = openStreakPage;
   $('#streakPageBody').addEventListener('click', e => { const f = e.target.closest('.sp-flame'); if (f) pokeFlame(f); });

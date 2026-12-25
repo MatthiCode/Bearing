@@ -249,6 +249,25 @@ small { color: var(--muted); }
 @keyframes hv-shine { 0%, 45% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 
 /* ---------- Liste ---------- */
+/* En retard : une carte au-dessus de la liste du jour */
+.od { margin-top: 1.7rem; }
+.od-h { margin: 0 0 .7rem; font-size: var(--fs-3); font-weight: 600; color: var(--danger); letter-spacing: 0; }
+.od-h small { margin-left: .25rem; font-size: var(--fs-2); color: var(--muted); }
+.od-c { list-style: none; margin: 0; padding: .2rem 1rem; border-radius: var(--r-4); background: var(--surface); }
+.od-r { display: flex; align-items: center; gap: .5rem; transition: opacity .18s, transform .18s var(--ease); }
+.od-c > li + li { border-top: 1px solid var(--line); }
+.od-r.off { opacity: 0; transform: translateX(1rem); pointer-events: none; }
+.od-t { flex: 1; min-width: 0; padding: .8rem 0; text-align: left; }
+.od-t b { display: block; font-size: var(--fs-4); font-weight: 500; overflow-wrap: anywhere; }
+.od-t .meta { margin-top: .2rem; font-size: var(--fs-2); }
+.od-go { flex: none; min-height: 2.6rem; padding: 0 .85rem; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-2); font-weight: 600; }
+.od-x { flex: none; width: 2.6rem; height: 2.6rem; margin-right: -.6rem; display: grid; place-items: center; color: var(--muted); }
+.od-x svg { width: 1.05rem; height: 1.05rem; }
+@media (max-width: 359px) {                              /* très petit écran : les boutons passent sous le titre */
+  .od-r { flex-wrap: wrap; row-gap: 0; padding-bottom: .6rem; }
+  .od-t { flex-basis: 100%; padding-bottom: .5rem; }
+}
+.od-more { width: 100%; padding: .85rem 0; font-size: var(--fs-3); color: var(--soft); text-align: center; }
 .list { list-style: none; margin: 1.4rem 0 0; padding: 0; }
 .task { position: relative; overflow: hidden; }
 .task .trash { position: absolute; top: 0; right: 0; bottom: 0; width: 5rem; display: grid; place-items: center; color: var(--danger); }
