@@ -21,8 +21,8 @@ Ce que l'app collecte, et comment l'effacer : [page de confidentialité](privacy
 - **Progression** : xp (tâche +10, étape +2, bonus de série +2 par jour, 20 au plus), 10 rangs de F à Ω, série quotidienne avec gels, paliers et flamme qui évolue, succès et distinctions, récap du dimanche.
 - **Pièces et boutique** : des pièces chaque jour d'ouverture ; boost d'xp ×2, coffres (rare bleu, épique violet, légendaire orange), gels de série, couleurs de l'app, **garde-robe** de la mascotte (chapeaux, écharpes, décors : `WEAR` dans `app.js`), portée partout où elle apparaît.
 - **Rubriques** : 24 fiches de conseils en 6 rubriques, toutes libres. La fiche du jour en haut, une carte par rubrique ; un quiz s'ouvre quand ses fiches sont lues, puis un coffre.
-- **Paramètres** : profil, compte, couleur, rappels, vibrations, **mode calme**, sons, tuto, confidentialité, export / import / effacement des données.
-- **Mode calme** (paramètres → animations) : coupe toutes les animations et transitions de l'app (écrans de série, coffres, flammes vivantes, bulle de la barre…). Il s'active aussi tout seul si le téléphone demande moins d'animations. Seules les jauges d'appui maintenu restent, puisqu'elles disent combien de temps tenir.
+- **Paramètres** : profil, compte (dont l'état de la sauvegarde, à toucher pour réessayer), connexions, notifications, couleur, sons et animations, données, aide et numéro de version. « Tout effacer » vide l'appareil et déconnecte ; le compte garde sa sauvegarde.
+- **Mode calme** (paramètres → sons et animations) : coupe toutes les animations et transitions de l'app (écrans de série, coffres, flammes vivantes, bulle de la barre…). Il s'active aussi tout seul si le téléphone demande moins d'animations. Seules les jauges d'appui maintenu restent, puisqu'elles disent combien de temps tenir.
 
 ## Grands écrans
 
@@ -60,7 +60,7 @@ Connexion avec Google (seul l'identifiant anonyme du compte est gardé), pseudo,
 
 **Offrir un gel de série** : profil d'un ami → offrir un gel. On donne un des siens, sinon il coûte 50 pièces ; 1 par jour et par ami. L'ami le reçoit à sa prochaine ouverture, et il sert aussitôt si sa série vient d'être coupée. Réserve pleine (2) : il attend sur le serveur, 2 au plus. Routes `/gift` et `/gift/claim`.
 
-**Suggestions d'amis** : l'onglet amis propose jusqu'à 6 amis de tes amis, classés par nombre d'amis en commun (seul ce nombre est montré). « + » envoie une demande, « × » masque la suggestion pendant 90 jours. Ne sont jamais proposés : les demandes en cours, quelqu'un qui a refusé ta demande il y a moins de 30 jours, ni ceux qui ont coupé paramètres → compte → apparaître dans les suggestions. Serveur : `suggestions()` dans `push/social.js`, routes `/friend/hide` et `/privacy`.
+**Suggestions d'amis** : l'onglet amis propose jusqu'à 6 amis de tes amis, classés par nombre d'amis en commun (seul ce nombre est montré). « + » envoie une demande, « × » masque la suggestion pendant 90 jours. Ne sont jamais proposés : les demandes en cours, quelqu'un qui a refusé ta demande il y a moins de 30 jours, ni ceux qui ont coupé paramètres → compte → suggestions d’amis. Serveur : `suggestions()` dans `push/social.js`, routes `/friend/hide` et `/privacy`.
 
 **Classement de la semaine** : l'xp gagnée depuis lundi, toi et tes amis. Seule compte l'xp gagnée soi-même (tâches, étapes, série, fiches, quiz, quêtes) : **ni l'xp des coffres, ni le bonus des boosts**. L'app tient pour cela un journal à part (`S.lbLog`), envoyé au serveur dans le profil public ; décocher une tâche retire aussi son xp du classement.
 

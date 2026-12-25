@@ -557,9 +557,9 @@ const readJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {
 let acct = (a => a && a.token ? a : null)(readJ(ACCT_KEY));
 const wasDirty = !!(acct && acct.dirty);               // changements d'une session précédente pas encore envoyés
 let FR = acct ? readJ(FR_KEY) : null;                    // dernière liste d'amis reçue (affichée tout de suite à l'ouverture)
-function saveAcct() { try { acct ? localStorage.setItem(ACCT_KEY, JSON.stringify(acct)) : localStorage.removeItem(ACCT_KEY); } catch {} }
+function saveAcct() { try { acct ? localStorage.setItem(ACCT_KEY, JSON.stringify(acct)) : localStorage.removeItem(ACCT_KEY); } catch {} paintSync(); }
 let applying = false;
-let cloudT = null, cloudBusy = false, cloudReady = false;
+let cloudT = null, cloudBusy = false, cloudReady = false, cloudErr = '';   // cloudErr : pourquoi le dernier envoi a échoué ('net', 'heavy')
 function cloudSoon() {
   if (!acct || applying) return;
   if (!acct.dirty) { acct.dirty = 1; saveAcct(); }
@@ -2027,7 +2027,7 @@ function setTab(name, fromHistory) {
   $('#friendsPage').classList.toggle('open', name === 'friends');
   if (name === 'shop') { renderShop(); $('#shopPage').scrollTop = 0; }
   if (name === 'friends') { renderFriends(); $('#friendsPage').scrollTop = 0; loadFriends(); if (acct && acct.handle && readJ(INV_KEY)) setTimeout(inviteAfterLogin, 300); }
-  if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; loadLinks(); }
+  if (name === 'settings') { renderSettings(); $('#settings').scrollTop = 0; loadLinks(); showVer(); }
   document.body.classList.toggle('panel-open', name !== 'home');
   if (name === 'panel') requestAnimationFrame(() => { const s = $('#heatScroll'); s.scrollLeft = s.scrollWidth; });
   if (name === 'tips') { renderTips(); $('#tips').scrollTop = 0; }
@@ -5100,90 +5100,91 @@ function linkReturn() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'settings') loadLinks(); });
 
 const slotsNote = () => { const l = R.slots(S.settings.level, S.settings.time); return `${l.length} ${plural(l.length, 'rappel', 'rappels')} par jour : ${l.join(' · ')}`; };
+// Une ligne de réglage : un titre, et s'il le faut une phrase courte dessous. Un interrupteur se touche sur toute sa ligne.
+const setT = (l, sub = '') => `<span class="set-t">${l}${sub ? `<small>${sub}</small>` : ''}</span>`;
+const setSwitch = (id, ic, l, on, sub = '') => `<div class="switch set-row"><span>${ico(ic, 'set-ico')}${setT(l, sub)}</span><button class="tgl ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${!!on}" aria-label="${l}"></button></div>`;
+const setTgl = (id, on) => { const b = $('#' + id); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } };   // sans redessiner : le bouton glisse
+let appVer = '';
+async function showVer() {                                 // version installée : le nom du cache du service worker
+  try { appVer = ((await caches.keys()).map(k => /^bearing-v(\d+)$/.exec(k)).filter(Boolean).map(m => +m[1]).sort((a, b) => b - a)[0] || '') + ''; } catch {}
+  const el = $('#setVer'); if (el && appVer) el.textContent = `bearing · version ${appVer}`;
+}
 function renderSettings() {
   const st = S.settings, on = notifOn(), p = S.profile, i = rankIndex(S.xp);
-  const prevScroll = $('#settings').scrollTop;
+  const prevScroll = $('#settings').scrollTop, foc = $('#setBody').contains(document.activeElement) ? document.activeElement.id : '';
   $('#setBody').innerHTML = `
     <nav class="pg-bar set-back"><button class="pill soft" id="setBack">${ico('ChevronLeft')}profil</button></nav>
     <header class="top"><h1 class="word"><span>paramètres</span></h1></header>
     <div class="set-cols"><div>
     <section class="set-sec">
-      <h2 class="set-h">profil</h2>
       <button class="set-card set-profile" id="setProfile">
         <span class="me set-av" style="${p.avatar ? `background-image:url(&quot;${esc(p.avatar)}&quot;)` : ''}">${p.avatar ? '' : esc((p.name || 'V').trim().charAt(0).toUpperCase())}</span>
-        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b></span>
+        <span class="set-id"><b>${esc(p.name || 'Voyageur')}</b><small>photo, nom, bio</small></span>
         ${ico('ChevronRight', 'set-go')}
       </button>
     </section>
     ${accountSection()}
     ${linkSection()}
     <section class="set-sec">
+      <h2 class="set-h">notifications</h2>
+      <div class="set-card">
+        ${setSwitch('tglNotif', 'Bell', 'rappels', on, on ? '' : 'pour tes tâches et ta série')}
+        <div class="notif-opts" ${on ? '' : 'hidden'}>
+          <div class="opt-b"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="opt-line">${ico('Clock', 'ol-ico')}<span class="ol-t">à partir de</span>${pickField('time', 'notifTime', st.time, st.time, 'Heure du premier rappel', 'val on')}</div>
+          <p class="note" id="notifSlots">${slotsNote()}</p>
+          <div class="btn-row"><button class="btn" id="testNotif">envoyer un test</button></div>
+        </div>
+      </div>
+      ${notifWarn() ? `<p class="note set-note">${notifWarn()}</p>` : ''}
+    </section>
+    </div><div>
+    <section class="set-sec">
       <h2 class="set-h">couleur</h2>
       <div class="set-card themes" role="radiogroup" aria-label="Couleur de l'app">
         ${THEMES.map(t => `<button class="theme ${st.theme === t.id ? 'on' : ''} ${ownsTheme(t.id) ? '' : 'locked'}" data-theme="${t.id}" role="radio" aria-checked="${st.theme === t.id}" style="--ta:${t.a};--tb:${t.bg}"><i>${ownsTheme(t.id) ? '' : ico('Lock')}</i><span>${t.name}</span>${ownsTheme(t.id) ? '' : `<small>${ico('Coin')}${THEME_PRICE}</small>`}</button>`).join('')}
       </div>
     </section>
-    </div><div>
     <section class="set-sec">
-      <h2 class="set-h">notifications</h2>
-      <div class="set-card">
-        <div class="switch"><span>${ico('Bell', 'set-ico')}rappels</span><button class="tgl ${on ? 'on' : ''}" id="tglNotif" role="switch" aria-checked="${on}" aria-label="Notifications"></button></div>
-        <div class="notif-opts" ${on ? '' : 'hidden'}>
-          <div class="opt-b"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-          <div class="opt-line">${ico('Clock', 'ol-ico')}<span class="ol-t">à partir de</span>${pickField('time', 'notifTime', st.time, st.time, 'Heure du premier rappel', 'val on')}</div>
-          <p class="note" id="notifSlots">${slotsNote()}</p>
-          <div class="btn-row"><button class="btn" id="testNotif">tester</button></div>
-        </div>
-      </div>
-      ${notifWarn() ? `<p class="note set-note">${notifWarn()}</p>` : ''}
-    </section>
-    <section class="set-sec">
-      <h2 class="set-h">vibrations</h2>
-      <div class="set-card">
-        <div class="switch"><span>${ico('Bolt', 'set-ico')}vibrations</span><button class="tgl ${st.haptics ? 'on' : ''}" id="tglHaptics" role="switch" aria-checked="${st.haptics}" aria-label="Vibrations"></button></div>
-      </div>
-    </section>
-    <section class="set-sec">
-      <h2 class="set-h">animations</h2>
-      <div class="set-card">
-        <div class="switch"><span>${ico('Play', 'set-ico')}mode calme</span><button class="tgl ${st.calm ? 'on' : ''}" id="tglCalm" role="switch" aria-checked="${st.calm}" aria-label="Mode calme : couper les animations"></button></div>
-      </div>
-      ${calmOS.matches && !st.calm ? '<p class="note set-note">ton téléphone demande déjà moins d’animations : le mode calme est actif.</p>' : ''}
-    </section>
-    <section class="set-sec">
-      <h2 class="set-h">sons</h2>
-      <div class="set-card">
-        <div class="switch"><span>${ico('Volume', 'set-ico')}effets sonores</span><button class="tgl ${st.sound ? 'on' : ''}" id="tglSound" role="switch" aria-checked="${st.sound}" aria-label="Effets sonores"></button></div>
-      </div>
-    </section>
-    <section class="set-sec">
-      <h2 class="set-h">aide</h2>
+      <h2 class="set-h">sons et animations</h2>
       <div class="set-card set-list">
-        <button class="set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}<span>revoir le tuto</span>${ico('ChevronRight', 'set-go')}</button>
-        <a class="set-row" href="privacy.html" target="_blank" rel="noopener">${ico('Lock', 'set-ico')}<span>confidentialité</span>${ico('ChevronRight', 'set-go')}</a>
+        ${setSwitch('tglSound', 'Volume', 'effets sonores', st.sound)}
+        ${setSwitch('tglHaptics', 'Bolt', 'vibrations', st.haptics)}
+        ${setSwitch('tglCalm', 'Play', 'mode calme', st.calm, calmOS.matches && !st.calm ? 'déjà actif : ton appareil demande moins d’animations' : 'coupe les animations')}
       </div>
     </section>
     <section class="set-sec">
       <h2 class="set-h">données</h2>
       <div class="set-card set-list">
-        <button class="set-row" id="exportBtn">${ico('Download', 'set-ico')}<span>exporter une sauvegarde</span></button>
-        <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}<span>importer une sauvegarde</span></button>
-        <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}<span>tout effacer</span></button>
+        <button class="set-row" id="exportBtn">${ico('Download', 'set-ico')}${setT('exporter une sauvegarde', 'un fichier à garder')}</button>
+        <button class="set-row" id="importBtn">${ico('Upload', 'set-ico')}${setT('importer une sauvegarde', 'remplace tes données actuelles')}</button>
+        <button class="set-row set-danger hold-btn" id="resetBtn" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour tout effacer">${ico('Trash', 'set-ico')}${setT('tout effacer', acct ? 'sur cet appareil ; ton compte est gardé' : 'tes tâches et ta progression')}</button>
       </div>
+    </section>
+    <section class="set-sec">
+      <h2 class="set-h">aide</h2>
+      <div class="set-card set-list">
+        <button class="set-row" id="replayTuto">${ico('Sparkles', 'set-ico')}${setT('revoir le tuto')}${ico('ChevronRight', 'set-go')}</button>
+        <a class="set-row" href="privacy.html" target="_blank" rel="noopener">${ico('Lock', 'set-ico')}${setT('confidentialité')}${ico('ChevronRight', 'set-go')}</a>
+      </div>
+      <p class="note set-ver" id="setVer">${appVer ? `bearing · version ${appVer}` : ''}</p>
     </section>
     </div></div>`;
   $('#settings').scrollTop = prevScroll;
+  if (foc && $('#' + foc)) $('#' + foc).focus({ preventScroll: true });   // le clavier ne perd pas sa place
 }
 
 function bindNotif() {
   const body = $('#setBody');
   body.addEventListener('click', async e => {
-    const lv = e.target.closest('[data-level]');
+    const lv = e.target.closest('[data-level]'), row = e.target.closest('.switch');
+    if (row && !e.target.closest('.tgl')) { row.querySelector('.tgl').click(); return; }
     const th = e.target.closest('.theme[data-theme]');
     if (th) pickTheme(th.dataset.theme);
     else if (e.target.closest('#setProfile')) openProfile(!S.profile.name);
     else if (e.target.closest('#setLogin')) googleLogin();
     else if (e.target.closest('#setHandle')) openHandle();
+    else if (e.target.closest('#setSync')) syncNow();
     else if (e.target.closest('#tglSugg')) setSugOff(!FR.me.sugOff);
     else if (e.target.closest('[data-link]')) { const k = e.target.closest('[data-link]').dataset.link; if (LK[k].on) linkOff(k); else linkOn(k); }
     else if (e.target.closest('[data-link-again]')) linkOn(e.target.closest('[data-link-again]').dataset.linkAgain);
@@ -5193,9 +5194,9 @@ function bindNotif() {
       haptic('light'); signedOut(true); toast('déconnecté de tous tes appareils');
     }
     else if (e.target.closest('#setBack')) { setTab(wide.matches ? 'home' : 'panel'); haptic('tick'); }
-    else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); renderSettings(); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
-    else if (e.target.closest('#tglCalm')) { S.settings.calm = !S.settings.calm; save(); applyCalm(); renderSettings(); haptic('light'); sfx('toggle', S.settings.calm); }
-    else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); renderSettings(); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
+    else if (e.target.closest('#tglHaptics')) { S.settings.haptics = !S.settings.haptics; save(); setTgl('tglHaptics', S.settings.haptics); syncSwitches(); renderList(); haptic('success'); sfx('toggle', S.settings.haptics); }
+    else if (e.target.closest('#tglCalm')) { S.settings.calm = !S.settings.calm; save(); applyCalm(); if (calmOS.matches) renderSettings(); else setTgl('tglCalm', S.settings.calm); haptic('light'); sfx('toggle', S.settings.calm); }
+    else if (e.target.closest('#tglSound')) { S.settings.sound = !S.settings.sound; save(); setTgl('tglSound', S.settings.sound); if (S.settings.sound) { BearingSfx.unlock(); sfx('toggle', true); } }
     else if (e.target.closest('#tglNotif')) { sfx('toggle', !notifOn()); setNotif(!notifOn()); }
     else if (e.target.closest('#replayTuto')) openTuto(true);
     else if (e.target.closest('#exportBtn')) exportData();
@@ -5307,7 +5308,7 @@ async function signedIn(token, me) {
 }
 function signedOut(expired) {
   if (!acct) return;
-  const tok = acct.token; acct = null; FR = null; LK = null; saveAcct();
+  const tok = acct.token; acct = null; FR = null; LK = null; cloudErr = ''; saveAcct();
   try { localStorage.removeItem(FR_KEY); } catch {}
   dropBase();
   if (pushSub) pushApi('/meta', { endpoint: pushSub.endpoint, meta: buildMeta(), tz: zone(), logout: true }).catch(() => {});
@@ -5381,7 +5382,7 @@ function applyBackup(bk) {
   applying = true;
   S = data; if (!S.dist) distReady(); checkAchv(); save(); view = today(); applyTheme(); applyCalm(); render(); scheduleReminders();
   applying = false;
-  acct.rev = bk.rev; acct.dirty = 0; saveAcct(); setBase(bk.data);
+  cloudErr = ''; acct.rev = bk.rev; acct.at = bk.at || acct.at; acct.dirty = 0; saveAcct(); setBase(bk.data);
   if (tab === 'settings') renderSettings();
   return true;
 }
@@ -5442,13 +5443,13 @@ async function cloudPush(force = false) {
       const { s, j } = await api('/sync', { data, pub, base: acct.rev || 0, tz: zone(), force });
       if (!acct) return;
       if (s === 409) { if (await cloudMerge()) continue; return; }   // un autre appareil a écrit entre-temps : on fusionne, puis on renvoie
-      if (s !== 200) return;
-      acct.rev = j.rev; acct.at = j.at; acct.dirty = 0; acct.sent = []; setBase(data);
+      if (s !== 200) { cloudErr = s === 413 ? 'heavy' : 'net'; return; }
+      cloudErr = ''; acct.rev = j.rev; acct.at = j.at; acct.dirty = 0; acct.sent = []; setBase(data);
       if (JSON.stringify(S) !== data) { acct.dirty = 1; clearTimeout(cloudT); cloudT = setTimeout(cloudPush, 4000); }   // modifié pendant l'envoi : à renvoyer
       saveAcct();
       return;
     }
-  } catch {} finally { cloudBusy = false; }
+  } catch { cloudErr = 'net'; } finally { cloudBusy = false; paintSync(); }
 }
 async function cloudPull() {
   if (!acct) return;
@@ -6206,21 +6207,43 @@ async function addFromProfile() {
 }
 
 /* ---- Paramètres : compte */
+// Où en est la sauvegarde sur le compte (la ligne se met à jour sans redessiner la page).
+function syncText() {
+  if (acct.dirty && cloudErr) return cloudErr === 'heavy' ? 'trop lourde : allège tes notes' : 'non envoyée · réessayer';
+  if (acct.dirty) return 'envoi en cours…';
+  if (!acct.at) return 'à jour';
+  const d = new Date(acct.at), day = ymd(d);
+  return `à jour · ${day === today() ? '' : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, `}${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+function paintSync() {
+  const el = $('#setSync'); if (!el || !acct) return;
+  el.querySelector('small').textContent = syncText();
+  el.classList.toggle('bad', !!(acct.dirty && cloudErr));
+}
+async function syncNow() {
+  if (!cloudReady || cloudBusy) return;
+  haptic('light');
+  if (acct.dirty) { cloudErr = ''; paintSync(); await cloudPush(); } else await cloudPull();
+  if (!acct) return;
+  if (acct.dirty && cloudErr) nope(cloudErr === 'heavy' ? 'sauvegarde trop lourde' : 'sauvegarde impossible pour le moment');
+  paintSync();
+}
 function accountSection() {
   if (!acct) return `
     <section class="set-sec">
       <h2 class="set-h">compte</h2>
-      <button class="set-card set-row fr-google-row" id="setLogin">${GOOGLE_G}<span>continuer avec google</span>${ico('ChevronRight', 'set-go')}</button>
+      <button class="set-card set-row fr-google-row" id="setLogin">${GOOGLE_G}<span class="set-t">continuer avec google<small>ta sauvegarde et tes amis</small></span>${ico('ChevronRight', 'set-go')}</button>
     </section>`;
   return `
     <section class="set-sec">
       <h2 class="set-h">compte</h2>
       <div class="set-card set-list">
-        <button class="set-row" id="setHandle">${ico('User', 'set-ico')}<span>${acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo'}</span>${ico('ChevronRight', 'set-go')}</button>
-        ${FR && FR.me && 'sugOff' in FR.me ? `<div class="switch set-row"><span>${ico('Users', 'set-ico')}apparaître dans les suggestions</span><button class="tgl ${FR.me.sugOff ? '' : 'on'}" id="tglSugg" role="switch" aria-checked="${!FR.me.sugOff}" aria-label="Apparaître dans les suggestions d’amis des amis de tes amis"></button></div>` : ''}
-        <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}<span>se déconnecter</span></button>
-        <button class="set-row" id="setLogoutAll">${ico('Lock', 'set-ico')}<span>se déconnecter partout</span></button>
-        <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}<span>supprimer mon compte</span></button>
+        <button class="set-row" id="setHandle">${ico('User', 'set-ico')}${setT(acct.handle ? '@' + esc(acct.handle) : 'choisis ton pseudo')}${ico('ChevronRight', 'set-go')}</button>
+        <button class="set-row ${acct.dirty && cloudErr ? 'bad' : ''}" id="setSync">${ico('Upload', 'set-ico')}${setT('sauvegarde', syncText())}</button>
+        ${FR && FR.me && 'sugOff' in FR.me ? setSwitch('tglSugg', 'Users', 'suggestions d’amis', !FR.me.sugOff, 'te proposer à leurs amis') : ''}
+        <button class="set-row" id="setLogout">${ico('ArrowRight', 'set-ico')}${setT('se déconnecter')}</button>
+        <button class="set-row" id="setLogoutAll">${ico('Lock', 'set-ico')}${setT('se déconnecter partout', 'sur tous tes appareils')}</button>
+        <button class="set-row set-danger hold-btn" id="delAcct" data-hold="3000" data-hold-hint="maintiens appuyé 3 secondes pour supprimer ton compte">${ico('Trash', 'set-ico')}${setT('supprimer mon compte', 'tes tâches restent sur cet appareil')}</button>
       </div>
     </section>`;
 }
@@ -6242,7 +6265,12 @@ function exportData() {
 }
 
 HOLDS.resetBtn = () => resetAll();
-function resetAll() {
+// Avec un compte : on envoie ce qui attend, puis on se déconnecte avant d'effacer, sinon la page vide écraserait la sauvegarde du compte.
+async function resetAll() {
+  for (let i = 0; i < 30 && cloudBusy; i++) await new Promise(ok => setTimeout(ok, 200));   // un envoi déjà parti se termine d'abord
+  if (acct && acct.dirty) await cloudPush();
+  if (acct && acct.dirty && !confirm('Tes derniers changements ne sont pas encore sur ton compte. Tout effacer quand même ?')) return;
+  signedOut();
   localStorage.removeItem(KEY); fc = null; fcSync();
   S = fresh(); S.tuto = 1; view = today(); save(); applyTheme(); applyCalm(); setTab('home'); render(); openProfile(true);
 }
