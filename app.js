@@ -446,7 +446,7 @@ function sanitize(o) {
     .slice(0, 30).map(x => ({ id: str(x.id, 16) || uid(), title: str(x.title, 40).trim(), price: clamp(Math.round(Number(x.price) || 0), 1, 9999) }));
   s.bought = (Array.isArray(o.bought) ? o.bought : []).filter(x => x && isDate(x.date)).slice(0, 50).map(x => ({ title: str(x.title, 40), price: Math.max(0, Math.round(Number(x.price) || 0)), date: x.date }));
   const st = o.settings || {};
-  s.settings = { notif: !!st.notif, time: /^\d{2}:\d{2}$/.test(st.time) ? st.time : '09:00', level: R.LEVELS[st.level] ? st.level : 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '', calm: st.calm === true, week: st.week === true, doneOpen: st.doneOpen === true };
+  s.settings = { notif: !!st.notif, time: '09:00', level: 'regular', haptics: st.haptics !== false, sound: st.sound !== false, theme: THEMES.some(t => t.id === st.theme) ? st.theme : '', calm: st.calm === true, week: st.week === true, doneOpen: st.doneOpen === true };
   if (s.settings.theme && !s.owned.includes(s.settings.theme)) s.owned.push(s.settings.theme);   // couleur choisie avant la boutique : offerte
   return s;
 }
@@ -4368,14 +4368,13 @@ function scheduleReminders() {
   }, Math.min(next - now, 2 ** 31 - 1) + 500);
 }
 
-async function setNotif(on, opts = {}) {
+async function setNotif(on) {
   if (on) {
     if (!canNotify()) { nope('notifications indisponibles sur cet appareil'); return; }
     let p = Notification.permission;
     if (p === 'default') p = await Notification.requestPermission();
     if (p !== 'granted') { S.settings.notif = false; save(); renderNotif(); nope('notifications refusées'); return; }
     S.settings.notif = true;
-    if (opts.loud) S.settings.level = 'loud';
     if (!(await pushStart())) registerPeriodic(true);  // sans serveur : rappels du téléphone seul
   } else { S.settings.notif = false; registerPeriodic(false); pushStop(); }
   save(); writeMeta(buildMeta()); scheduleReminders(); renderNotif(); achv();
@@ -4438,7 +4437,7 @@ function tutoSlides() {
 function tutoReviewSlides(install, ios) {
   const nOk = notifOn(), nCan = canNotify() && Notification.permission !== 'denied' && (!ios || installed());
   const notif = `<div class="tuto-art ${nOk ? 'on' : ''}">${ico('Bell')}</div><h2>les rappels</h2>
-    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. le rythme se règle ensuite dans les paramètres.</p>
+    <p>quelques rappels dans la journée pour ne pas oublier tes tâches ni perdre ta série. tu peux les couper quand tu veux dans les paramètres.</p>
     ${nOk ? `<p class="tuto-ok">${ico('Check', 'ico-inline')}rappels activés</p>`
       : nCan ? `<button class="primary tuto-act" id="tutoNotif">${ico('Bell')}activer les rappels</button>`
       : `<p class="tuto-note">${ios && !installed() ? 'possible une fois bearing ouvert depuis ton écran d’accueil.' : 'tu pourras les activer plus tard.'}</p>`}`;
@@ -4503,7 +4502,7 @@ function bindTuto() {
       ev.prompt();
       try { const r = await ev.userChoice; if (r && r.outcome === 'accepted') { installEvt = null; tutoInstalled = true; renderTuto(); haptic('success'); } } catch {}
     }
-    else if (e.target.closest('#tutoNotif')) { await setNotif(true, { loud: true }); renderTuto(); if (notifOn()) haptic('success'); }
+    else if (e.target.closest('#tutoNotif')) { await setNotif(true); renderTuto(); if (notifOn()) haptic('success'); }
   });
   addEventListener('resize', () => { if (dlg.open) tutoGo(tutoI); });
   // « c'est parti » lance le guidage ; « passer » saute tout le tuto.
@@ -4679,7 +4678,7 @@ function askNotif() {
   if (document.querySelector('dialog[open]')) return;
   $('#askBody').innerHTML = `
     <div class="big">${ico('Bell', 'ico-big')}</div><h3>on te rappelle ?</h3>
-    <p>${S.profile.name && S.profile.name !== 'Voyageur' ? esc(S.profile.name) + ', des' : 'Des'} rappels pour garder ton cap et ta série. Un seul clic : tout est réglé au maximum.</p>
+    <p>${S.profile.name && S.profile.name !== 'Voyageur' ? esc(S.profile.name) + ', des' : 'Des'} rappels pour garder ton cap et ta série.</p>
     <button class="primary" id="askYes">activer</button>
     <button class="ghost" id="askNo">pas maintenant</button>`;
   $('#dlgAsk').showModal();
@@ -5099,7 +5098,8 @@ function linkReturn() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'settings') loadLinks(); });
 
-const slotsNote = () => { const l = R.slots(S.settings.level, S.settings.time); return `${l.length} ${plural(l.length, 'rappel', 'rappels')} par jour : ${l.join(' · ')}`; };
+// Rappels : on les accepte ou on les refuse, rien d'autre à régler. Même rythme pour tous (settings.level et time, fixes).
+const slotsNote = () => { const l = R.slots(S.settings.level, S.settings.time).map(x => +x.slice(0, 2) + ' h'); return `à ${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}, tant que rien n’est coché`; };
 // Une ligne de réglage : un titre, et s'il le faut une phrase courte dessous. Un interrupteur se touche sur toute sa ligne.
 const setT = (l, sub = '') => `<span class="set-t">${l}${sub ? `<small>${sub}</small>` : ''}</span>`;
 const setSwitch = (id, ic, l, on, sub = '') => `<div class="switch set-row"><span>${ico(ic, 'set-ico')}${setT(l, sub)}</span><button class="tgl ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${!!on}" aria-label="${l}"></button></div>`;
@@ -5128,13 +5128,7 @@ function renderSettings() {
     <section class="set-sec">
       <h2 class="set-h">notifications</h2>
       <div class="set-card">
-        ${setSwitch('tglNotif', 'Bell', 'rappels', on, on ? '' : 'pour tes tâches et ta série')}
-        <div class="notif-opts" ${on ? '' : 'hidden'}>
-          <div class="opt-b"><span class="lbl">rythme</span><div class="seg">${Object.entries(R.LEVELS).map(([k, l]) => `<button data-level="${k}" class="${st.level === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-          <div class="opt-line">${ico('Clock', 'ol-ico')}<span class="ol-t">à partir de</span>${pickField('time', 'notifTime', st.time, st.time, 'Heure du premier rappel', 'val on')}</div>
-          <p class="note" id="notifSlots">${slotsNote()}</p>
-          <div class="btn-row"><button class="btn" id="testNotif">envoyer un test</button></div>
-        </div>
+        ${setSwitch('tglNotif', 'Bell', 'rappels', on, on ? slotsNote() : 'pour tes tâches et ta série')}
       </div>
       ${notifWarn() ? `<p class="note set-note">${notifWarn()}</p>` : ''}
     </section>
@@ -5177,7 +5171,7 @@ function renderSettings() {
 function bindNotif() {
   const body = $('#setBody');
   body.addEventListener('click', async e => {
-    const lv = e.target.closest('[data-level]'), row = e.target.closest('.switch');
+    const row = e.target.closest('.switch');
     if (row && !e.target.closest('.tgl')) { row.querySelector('.tgl').click(); return; }
     const th = e.target.closest('.theme[data-theme]');
     if (th) pickTheme(th.dataset.theme);
@@ -5201,23 +5195,6 @@ function bindNotif() {
     else if (e.target.closest('#replayTuto')) openTuto(true);
     else if (e.target.closest('#exportBtn')) exportData();
     else if (e.target.closest('#importBtn')) $('#fileImport').click();
-    else if (lv) { S.settings.level = lv.dataset.level; save(); writeMeta(buildMeta()); scheduleReminders(); renderSettings(); }
-    else if (e.target.closest('#testNotif')) {
-      if (!pushSub && notifOn() && canPush()) await pushStart();   // abonnement rattrapé au toucher si besoin
-      if (pushSub) {                                   // le vrai chemin : le serveur envoie, l'iPhone reçoit
-        try { const r = await (await pushApi('/test', { endpoint: pushSub.endpoint })).json(); if (r.ok) toast('notification envoyée'); else nope("le serveur n'a pas pu l'envoyer"); }
-        catch { nope('serveur injoignable'); }
-        return;
-      }
-      const msg = R.preview(buildMeta(), new Date());
-      try { await showNotif(msg); toast('notification envoyée'); } catch { nope("impossible d'afficher la notification"); }
-    }
-  });
-  body.addEventListener('change', e => {
-    if (e.target.id !== 'notifTime' || !e.target.value) return;
-    S.settings.time = e.target.value; save(); writeMeta(buildMeta()); scheduleReminders();
-    $('#notifSlots').textContent = slotsNote();
-    e.target.previousElementSibling.textContent = e.target.value;    // sans tout redessiner : la roue du téléphone reste ouverte
   });
 }
 
@@ -6767,8 +6744,8 @@ function init() {
     }
     else if (e.target.closest('#askYes')) {
       $('#dlgAsk').close();
-      await setNotif(true, { loud: true });
-      if (notifOn()) toast('rappels activés au maximum');
+      await setNotif(true);
+      if (notifOn()) toast('rappels activés');
     }
   });
   $('#rankUpBody').addEventListener('click', e => { if (e.target.closest('#rankUpOk')) $('#dlgRankUp').close(); else skipRankUp(); });

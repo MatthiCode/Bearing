@@ -824,9 +824,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); -webkit-backdrop-filter: blur(
 .tgl.on { background: var(--accent); }
 .tgl.on::after { left: 1.4rem; background: var(--on-accent); }
 .note { font-size: var(--fs-3); color: var(--muted); margin: 0; line-height: 1.55; }
-.btn-row { display: flex; gap: .6rem; flex-wrap: wrap; }
-.btn { padding: .65rem 1.1rem; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-4); }
-.notif-opts { display: flex; flex-direction: column; gap: .5rem; }
 
 .sub-edit { display: flex; flex-direction: column; gap: .2rem; }
 .sub-line { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
@@ -1616,8 +1613,6 @@ a.set-row { color: inherit; text-decoration: none; }
 .set-danger, .set-danger .set-ico { color: var(--danger); }
 .set-ver { margin-top: 1.4rem; text-align: center; font-size: var(--fs-2); }
 .set-note { margin: .6rem .2rem 0; font-size: var(--fs-2); }
-.set-card .notif-opts { display: flex; flex-direction: column; gap: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
-.set-card .notif-opts[hidden] { display: none; }
 
 /* ---------- Boutons homogènes (rubriques et fiches) ----------
    Une seule forme : pastille de 2,9 rem, texte 0,95 rem demi-gras, icône 1,05 rem.

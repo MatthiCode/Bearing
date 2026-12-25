@@ -50,7 +50,7 @@ Tout est du SVG écrit dans `app.js`, sans image à télécharger.
 
 ## Rappels
 
-Rythme doux, régulier ou insistant à partir de l'heure choisie, ton adapté à la situation (série en danger, xp à récolter…), silence dès qu'une tâche est cochée. Les tâches à heure fixe ont leurs propres rappels (à l'heure, 5 min… 1 semaine avant). Messages et moteur : `reminders.js`, partagé par la page, le service worker et le serveur.
+Rien à régler, on les accepte ou on les refuse : rappels à 9 h, 14 h et 19 h, ton adapté à la situation (série en danger, xp à récolter…), silence dès qu'une tâche est cochée. Les tâches à heure fixe ont leurs propres rappels (à l'heure, 5 min… 1 semaine avant). Messages et moteur : `reminders.js`, partagé par la page, le service worker et le serveur.
 
 Pour des notifications à l'heure même app fermée (iPhone compris, iOS 16.4+ avec l'app sur l'écran d'accueil), un petit serveur les envoie : `push/`, un Cloudflare Worker (Web Push chiffré et signé VAPID à la main, `push/webpush.js`). Sans lui, l'app retombe sur les rappels du téléphone seul (Periodic Background Sync sur Android, sinon tant que l'app est ouverte).
 
