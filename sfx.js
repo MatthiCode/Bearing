@@ -76,6 +76,9 @@
     bubbles() { [0, 1, 2, 3, 4, 5].forEach(i => tone(N[2 + i] * (1 + Math.random() * .04), i * .06 + Math.random() * .02, .09, { vol: .07, to: N[5 + i] })); hiss(0, .35, { from: 500, to: 2400, vol: .03 }); },   // les bulles de la récompense poussent
     // Passage de rang : l'énergie monte, la lettre éclate, la nouvelle s'abat.
     rise(p = 0) { tone(110 + p * 330, 0, .16, { type: 'sawtooth', vol: .025 + p * .03, to: 140 + p * 420 }); hiss(0, .14, { from: 300 + p * 2000, to: 800 + p * 3000, vol: .02 + p * .03 }); },
+    // Évolution de la flamme : deux notes qui alternent en montant, puis la nouvelle forme éclate en accord.
+    morph(i = 0) { tone(N[Math.min(N.length - 1, i + (i % 2 ? 4 : 0))], 0, .16, { type: 'triangle', vol: .07 + i * .006 }); hiss(0, .12, { from: 900 + i * 300, to: 2000 + i * 500, vol: .02 + i * .004 }); },
+    evolved() { hiss(0, .6, { from: 500, to: 6000, vol: .07 }); [N[0], N[2], N[3], N[5], N[7]].forEach((f, i) => tone(f, i * .05, 1.1, { type: 'triangle', vol: .08, attack: .01 })); [N[8], N[10], N[12]].forEach((f, i) => tone(f, .42 + i * .09, .9, { vol: .055, attack: .02 })); },
     shatter() { hiss(0, .45, { from: 6000, to: 1800, vol: .12, q: .7 }); [N[12], N[10], N[11], N[9], N[8]].forEach((f, i) => tone(f, .02 + i * .035, .25, { type: 'triangle', vol: .05 })); },
     slam() { tone(150, 0, .5, { vol: .32, to: 42 }); tone(75, 0, .6, { type: 'triangle', vol: .18, to: 38 }); hiss(0, .35, { from: 1200, to: 160, vol: .09, q: .6 }); },
     pop() { tone(N[4], 0, .07, { vol: .12, to: N[9] }); hiss(0, .08, { from: 2500, to: 900, vol: .03 }); },          // la mascotte sort de son nuage

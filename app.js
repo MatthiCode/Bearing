@@ -3225,6 +3225,8 @@ function reachGoals(n) {
 const FLAME = {
   out: [60, 6, 66, 10, 90, 48, 89, 76, 88, 100, 70, 114, 50, 114, 30, 114, 11, 100, 11, 78, 11, 62, 15, 46, 23, 36, 27, 36, 36, 50, 41, 52, 44, 34, 54, 10, 60, 6],
   core: [53, 60, 62, 74, 70, 84, 70, 94, 70, 104, 61, 110, 50, 110, 39, 110, 30, 104, 30, 94, 30, 86, 34, 80, 39, 74, 43, 70, 47, 66, 50, 62, 51, 61, 52, 60, 53, 60],
+  // Le temps d'une évolution : plus haute, trois pointes. Les deux premières courbes en plus forment la pointe de droite.
+  crown: [54, -26, 58, -8, 63, 12, 69, 32, 78, 30, 87, 22, 90, 10, 88, 34, 98, 48, 98, 76, 98, 100, 76, 114, 50, 114, 24, 114, 2, 100, 2, 76, 2, 52, 14, 42, 12, 16, 17, 30, 25, 38, 33, 36, 40, 20, 50, -2, 54, -26],
 };
 const flamePath = a => { const f = i => `${+a[i].toFixed(1)},${+a[i + 1].toFixed(1)}`; let s = `M${f(0)}`; for (let i = 2; i < a.length; i += 6) s += `C${f(i)} ${f(i + 2)} ${f(i + 4)}`; return s + 'Z'; };
 const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 120" overflow="visible" aria-hidden="true"><path class="ff-o" d="${flamePath(FLAME.out)}"/><path class="ff-c" d="${flamePath(FLAME.core)}"/></svg>`;
@@ -3236,10 +3238,13 @@ const flameSvg = (cls = '') => `<svg class="ff fl-live ${cls}" viewBox="0 0 100 
    Une flamme éteinte ne bouge pas ; rien ne bouge en mode calme. */
 const LIVE = (() => {
   const SUB = 7;                                                     // points par courbe
-  const cutUp = a => { const p = []; for (let i = 0; i + 7 < a.length; i += 6) for (let j = 0; j < SUB; j++) {
-    const t = j / SUB, u = 1 - t, b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  const cutUp = (a, subs = []) => { const p = []; for (let i = 0; i + 7 < a.length; i += 6) for (let j = 0, n = subs[i / 6] || SUB; j < n; j++) {
+    const t = j / n, u = 1 - t, b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
     p.push(b[0] * a[i] + b[1] * a[i + 2] + b[2] * a[i + 4] + b[3] * a[i + 6], b[0] * a[i + 1] + b[1] * a[i + 3] + b[2] * a[i + 5] + b[3] * a[i + 7]); } return p; };
   const PTS = { out: cutUp(FLAME.out), core: cutUp(FLAME.core) };
+  // Évolution (el._morph, de 0 à 1) : deux fois plus de points, qui se répondent un à un d'une silhouette à l'autre.
+  const FINE = Array(6).fill(SUB * 2), MORPH = { out: cutUp(FLAME.out, FINE), crown: cutUp(FLAME.crown, [5, 4, 5, ...FINE.slice(1)]) };
+  const blend = q => MORPH.out.map((v, i) => v + (MORPH.crown[i] - v) * q);
   const near = (x, y, cx, cy, r2) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / r2);
   // t : l'heure de la flamme (elle passe plus vite sous le vent) ; k : l'ampleur du mouvement.
   function shape(a, t, k, s, tips) {
@@ -3279,7 +3284,7 @@ const LIVE = (() => {
       const v = v0, gust = el._gust ? el._gust.a * Math.exp(-(t - el._gust.t) * 2.6) : 0;
       const k = Math.min(1, (t - v.born) / .35) * (1 + 1.6 * Math.max(0, gust));
       v.ph += Math.min(.05, t - v.at) * (1 + 1.4 * Math.max(0, gust)); v.at = t;
-      v.p[0].setAttribute('d', path(shape(PTS.out, v.ph + v.sd, k, v.sd, true)));
+      v.p[0].setAttribute('d', path(shape(el._morph == null ? PTS.out : blend(el._morph), v.ph + v.sd, k, v.sd, true)));
       v.p[1].setAttribute('d', path(shape(PTS.core, v.ph + v.sd - .22, k * .75, v.sd, false)));
     }
     raf = requestAnimationFrame(frame);
@@ -3311,17 +3316,29 @@ const BLAZE = [
   { ms: 1650, beats: 5, rate: 220, h: 1.85, sparks: 64, ring: 3, helix: 1, stars: 30, flash: 1, wings: 1, pillar: 1, shake: 1, rainbow: 1 },   // éternelle
 ];
 const HOLD = 110;                                                    // le souffle retenu, avant l'embrasement
-function blazeOf(n) {
-  const c = BLAZE[flameOf(n).k], y = Math.max(0, Math.floor(n / 365) - 1);
-  return y ? { ...c, ms: Math.min(2100, c.ms + y * 80), sparks: Math.min(110, c.sparks + y * 8) } : c;
+function blazeOf(n, evolve) {
+  const k = flameOf(n).k, y = Math.max(0, Math.floor(n / 365) - 1);
+  const c = y ? { ...BLAZE[k], ms: Math.min(2100, BLAZE[k].ms + y * 80), sparks: Math.min(110, BLAZE[k].sparks + y * 8) } : BLAZE[k];
+  return evolve ? { ...c, evo: true, ms: 2900 + k * 100, h: c.h + .2, sparks: c.sparks + 24, stars: (c.stars || 0) + 12, ring: Math.max(2, c.ring || 0) } : c;
 }
+/* ---- Évolution de la flamme : la métamorphose ----
+   Les jours où la flamme change de forme, la braise laisse place à une vraie transformation :
+   1. La flamme d'avant est là, vivante, dans ses couleurs. L'écran s'assombrit, elle s'élève et frémit.
+   2. Elle devient lumière : une silhouette blanche, qui bascule entre sa forme et une autre, plus haute, à trois pointes,
+      de plus en plus vite. Des rayons tournent derrière elle, et le halo passe de l'ancienne couleur à la nouvelle.
+   3. Tout se condense en un point, un dixième de seconde.
+   4. L'embrasement habituel, dans les nouvelles couleurs : la flamme jaillit couronnée, puis retrouve sa silhouette, et
+      son nouveau nom apparaît. */
+const EVO_FLIPS = 7;                                                 // nombre impair : elle finit sur sa grande forme
+const evoFlipAt = (ms, i) => ms * (.2 + .68 * (1 - (1 - i / EVO_FLIPS) ** 1.5));
+const smooth = x => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };
 // Couleurs (rgb) d'une forme de flamme, lues dans la feuille de style : l'accent et le cœur.
 function flamePal(host, ft) {
   const i = document.createElement('i'); if (ft != null) i.dataset.ft = ft; host.appendChild(i);
   const g = v => { i.style.color = `var(${v})`; const c = getComputedStyle(i).color, m = (c.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number); return /^color\(/.test(c) ? m.map(x => x * 255) : m; };
   const o = { a: g('--accent'), k: g('--flame-core') }; i.remove(); return o;
 }
-function runBlaze(cv, svg, cfg, ft) {
+function runBlaze(cv, svg, cfg, ft, from) {
   const rc = cv.getBoundingClientRect(), rf = svg.getBoundingClientRect(), dpr = Math.min(rc.width > 900 ? 1.5 : 2, devicePixelRatio || 1);
   cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, TAU = Math.PI * 2, U = rf.height * dpr;      // U : hauteur de la flamme
@@ -3339,12 +3356,57 @@ function runBlaze(cv, svg, cfg, ft) {
   let last = t0, owed = 0, nextBeat = 0, burst = false;
   const beatAt = Array.from({ length: cfg.beats }, (_, i) => cfg.ms * (.42 + .5 * i / Math.max(1, cfg.beats - 1)));
   const star = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * .26 : r, a = i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); };
+  // La métamorphose (jour d'évolution), jusqu'à l'embrasement.
+  const old = cfg.evo ? flamePal(svg.parentNode, from) : null, OLD = old && puff(a => rgba(old.a, a)), core = svg.querySelector('.ff-c');
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), LIGHT = [255, 253, 246], pulls = [];
+  const tint = (a, k, w) => { svg.style.color = rgba(mix(a, LIGHT, w), 1); core.style.fill = rgba(mix(k, LIGHT, w), 1); };
+  let flips = 0;
+  const morph = (e, dt, now) => {
+    const p = Math.min(1, e / cfg.ms), held = Math.max(0, (e - cfg.ms) / HOLD), up = smooth(p / .25), c = Math.max(0, (p - .9) / .1), cy = gy - U * (.5 + .1 * up) * (1 - c * c);
+    while (flips < EVO_FLIPS && e >= evoFlipAt(cfg.ms, flips)) { flips++; pulls.push(now); }
+    const since = flips ? smooth((e - evoFlipAt(cfg.ms, flips - 1)) / 150) : 1, q = flips % 2 ? since : flips ? 1 - since : 0;      // 0 : sa forme, 1 : la grande
+    const w = smooth((p - .06) / .16), hue = smooth((p - .25) / .55), out = (1 - c) * (1 - held);
+    // Elle s'élève, frémit de plus en plus, puis s'étire et se condense au sol.
+    const sx = (1 + .05 * q) * (1 - c) ** 1.4, sy = (1 + .04 * q + .5 * Math.sin(c * Math.PI)) * (1 - c ** 3);
+    svg._morph = q; tint(old.a, old.k, w);
+    svg.style.transform = `translate(${(Math.sin(now * .085) * rf.width * .014 * p * (1 - c)).toFixed(2)}px,${(-rf.height * .1 * up * (1 - c)).toFixed(2)}px) scale(${Math.max(.01, sx).toFixed(3)},${Math.max(.01, sy).toFixed(3)})`;
+    svg.style.opacity = c < 1 ? '' : 0;
+    // Les rayons, derrière elle.
+    const R = U * (.9 + 1.5 * w * p + .25 * q), col = mix(old.a, A, hue);
+    const ray = (c0, c1, c2) => { const g = ctx.createRadialGradient(gx, cy, U * .1, gx, cy, R); [[0, c0], [.45, c1], [1, c2]].forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+    const g = RAIN ? null : ray(rgba(mix(col, LIGHT, .5), .6), rgba(col, .28), rgba(col, 0));
+    ctx.globalAlpha = w * out * soft;
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * TAU + now * .00035 * (i % 2 ? 1 : -1.5), h = (i % 2 ? .05 : .1) * (1 + .5 * Math.sin(now * .004 + i * 2.4)) * (.6 + p);
+      ctx.fillStyle = g || ray(`hsla(${i * 26},100%,80%,.6)`, `hsla(${i * 26},100%,64%,.32)`, `hsla(${i * 26},100%,64%,0)`);
+      ctx.beginPath(); ctx.moveTo(gx, cy); ctx.lineTo(gx + Math.cos(a - h) * R, cy + Math.sin(a - h) * R); ctx.lineTo(gx + Math.cos(a + h) * R, cy + Math.sin(a + h) * R); ctx.fill();
+    }
+    // Le halo passe de l'ancienne couleur à la nouvelle.
+    const hr = U * (.85 + .35 * p + .3 * q);
+    glow(OLD, gx, cy, hr, (.3 + .35 * w) * (1 - hue) * out * soft); glow(WARM, gx, cy, hr, .65 * hue * out * soft); glow(HOT, gx, cy, hr * .7, .5 * w * p * out * soft);
+    // La lumière est aspirée en spirale ; à chaque bascule, un anneau se referme sur elle.
+    if (p > .1 && p < .86) { owed += dt * (30 + cfg.rate * .8 * p); while (owed > 1) { owed--; motes.push({ a: rnd(0, TAU), d: U * rnd(1, 1.7 + p * .5), sw: rnd(.8, 1.7), b: now, du: rnd(380, 640), h: Math.random() * 12 | 0 }); } }
+    ctx.lineCap = 'round';
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const m = motes[i], u = (now - m.b) / m.du; if (u >= 1) { motes.splice(i, 1); continue; }
+      const at = v => { const d = m.d * (1 - v ** 1.9), a = m.a + m.sw * v; return [gx + Math.cos(a) * d, cy + Math.sin(a) * d]; }, [x1, y1] = at(u), [x0, y0] = at(Math.max(0, u - .1));
+      ctx.globalAlpha = Math.min(1, u * 3) * (1 - held); ctx.lineWidth = U * .018 * (.5 + u); ctx.strokeStyle = RAIN ? `hsl(${m.h * 30} 100% 68%)` : rgba(m.h % 3 ? col : K, 1);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    for (let i = pulls.length - 1; i >= 0; i--) {
+      const u = (now - pulls[i]) / 420; if (u >= 1) { pulls.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.sin(u * Math.PI) * .7 * out; ctx.lineWidth = U * .02 * (.4 + u); ctx.strokeStyle = rgba(mix(col, LIGHT, .4), 1);
+      ctx.beginPath(); ctx.arc(gx, cy, U * (1.5 - 1.1 * u * u), 0, TAU); ctx.stroke();
+    }
+    if (c > 0) { const r = U * .16 * Math.sin(Math.min(1, c) * Math.PI / 2) * (1 - held) ** 2, y = gy - U * .07; glow(WARM, gx, y, r * 4, .8 * soft); glow(WHITE, gx, y, r, 1); }
+  };
   const draw = now => {
     const e = now - t0, dt = Math.min(.04, (now - last) / 1000); last = now;
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
-    if (!sf || !cv.isConnected || (e > boom + span && !fire.length && !sparks.length && !stars.length)) { svg.style.transform = svg.style.opacity = ''; return; }
+    if (!sf || !cv.isConnected || (e > boom + span && !fire.length && !sparks.length && !stars.length)) { svg.style.transform = svg.style.opacity = svg.style.color = core.style.fill = ''; svg._morph = null; return; }
     ctx.globalCompositeOperation = 'lighter';
-    if (e < boom) {                                                  // ---- la flamme froide s'affaisse, la braise respire
+    if (e < boom && cfg.evo) morph(e, dt, now);
+    else if (e < boom) {                                             // ---- la flamme froide s'affaisse, la braise respire
       const p = Math.min(1, e / cfg.ms), sink = Math.min(1, p / .42), s3 = sink * sink * (3 - 2 * sink), held = Math.max(0, (e - cfg.ms) / HOLD);
       svg.style.transform = `scale(${(1 + .16 * Math.sin(sink * Math.PI) - .84 * s3).toFixed(3)},${(1 - .9 * s3).toFixed(3)})`;
       svg.style.opacity = (1 - Math.max(0, (sink - .75) / .25)).toFixed(2);
@@ -3372,6 +3434,10 @@ function runBlaze(cv, svg, cfg, ft) {
       // La flamme se dresse trop haut, s'écrase, trouve sa taille (ressort).
       const sp = Math.exp(-5.4 * s) * Math.cos(13.5 * s), sy = s > 1.3 ? 1 : 1 - sp + (cfg.h - 1) * .5 * Math.exp(-(((s - .22) / .13) ** 2)), sx = s > 1.3 ? 1 : 1 + sp * .32 - .6 * Math.exp(-s * 16);
       svg.style.transform = s > 1.3 ? '' : `scale(${Math.max(.05, sx).toFixed(3)},${Math.max(.02, sy).toFixed(3)})`;
+      if (cfg.evo) {                                                 // elle sort couronnée et blanche, puis refroidit et se pose
+        svg._morph = s < .9 ? 1 - smooth((s - .15) / .75) : null;
+        if (s < .4) tint(A, K, 1 - smooth(s / .4)); else svg.style.color = core.style.fill = '';
+      }
       if (s < D) {
         const f = 1 - s / D; owed += dt * cfg.rate * 1.5 * (.35 + f);
         while (owed > 1) { owed--;                                    // la colonne de feu
@@ -3418,27 +3484,28 @@ function runBlaze(cv, svg, cfg, ft) {
 let streakT, sf = null;
 function showStreakUp(prev, n) {
   const got = reachGoals(n), evolve = flameEvolves(prev, n), fl = flameOf(n), milestone = R.MILESTONES.includes(n) || got.length || evolve;
-  const fx = blazeOf(n);
+  const fx = blazeOf(n, evolve);
   const msg = R.MILESTONES.includes(n) ? R.cheer('streak', { name: S.profile.name, n }, n)
     : n === 1 ? 'reviens demain pour faire grandir ta flamme.' : 'reviens demain, sinon ta série repart à zéro.';
   const goal = got.length
     ? `<div class="sf-goal won">${ico('Coin')}<span><b>palier de ${got[got.length - 1].n} jours atteint</b><small>+${coinTxt(got.reduce((a, g) => a + g.c, 0))} · ${got.length > 1 ? `${got.length} coffres` : 'un coffre'}</small></span></div>`
     : '';
-  const evoCard = evolve ? `<div class="sf-goal won sf-evo"><span class="sf-evo-f">${flameSvg()}</span><span><b>ta flamme évolue !</b><small>${esc(fl.name)} · prochaine à ${nextFlame(n).n} jours</small></span></div>` : '';
+  const evoCard = evolve ? `<div class="sf-goal won sf-evo"><span class="sf-evo-f">${flameSvg()}</span><span><b>ta flamme a évolué !</b><small>${esc(fl.name)} · prochaine à ${nextFlame(n).n} jours</small></span></div>` : '';
   const rnd = (a, b) => a + Math.random() * (b - a);
   const body = $('#streakBody');
   body.className = 'sf';
-  setFt(body, evolve ? prev : n);                 // la flamme renaît dans son ancienne forme, et évolue à l'impact
+  setFt(body, evolve ? prev : n);                 // jour d'évolution : la flamme d'avant est là, et se transforme sous nos yeux
   body.style.setProperty('--hit', `${(fx.ms + HOLD) / 1000}s`);   // le nombre bascule à l'embrasement
   if (fx.shake) body.classList.add('shake');
-  body.innerHTML = `
+  body.innerHTML = `${evolve ? '<i class="sf-veil"></i>' : ''}
     <div class="sf-top">
       <div class="sf-fw" id="sfFw">
         <div class="sf-flame" id="sfFlame">
-          ${fx.pillar ? `<i class="sf-pillar" data-ft="${fl.k}"></i>` : ''}<i class="sf-shadow"></i>${FL_DECO}<span class="sf-rings">${'<i></i>'.repeat(fx.ring || 0)}</span>${flameSvg('sf-fire')}
+          ${fx.pillar ? `<i class="sf-pillar" data-ft="${fl.k}"></i>` : ''}<i class="sf-shadow"></i>${FL_DECO}<span class="sf-rings">${'<i></i>'.repeat(fx.ring || 0)}</span>${flameSvg(evolve ? 'sf-fire hot' : 'sf-fire')}
         </div>
         <div class="sf-count"><span class="su-roll"><b>${prev}</b><b>${n}</b></span></div>
         <p class="sf-label">${plural(n, 'jour de série', 'jours de série')}</p>
+        ${evolve ? `<p class="sf-cue" aria-hidden="true">ta flamme évolue…</p><p class="sf-name${fl.name.length > 20 ? ' long' : ''}">${esc(fl.name)}</p>` : ''}
       </div>
       <div class="sf-done">
         <div class="sf-card">${weekRow(true)}<p class="sf-msg">${esc(msg)}</p></div>
@@ -3449,7 +3516,7 @@ function showStreakUp(prev, n) {
   const dlg = $('#dlgStreak');
   if (dlg.open) dlg.close();
   dlg.classList.toggle('milestone', !!milestone);
-  sf = { got, milestone: !!milestone, n, evolve, fx };
+  sf = { got, milestone: !!milestone, n, prev, evolve, fx };
   dlg.showModal();
   haptic('light');
   clearTimeout(streakT);
@@ -3465,24 +3532,31 @@ function sfPlay() {
   if (!sf) return;
   const body = $('#streakBody'), fw = $('#sfFw'), fire = body.querySelector('.sf-fire'), k = flameOf(sf.n).k;
   if (calm.matches) { setFt(body, sf.n); fire.classList.add('hot'); body.classList.add('play', 'snap', 'titled', 'show', 'go'); haptic(sf.milestone ? 'party' : 'success'); return; }
-  const fx = sf.fx, HIT = fx.ms + HOLD;
+  const fx = sf.fx, HIT = fx.ms + HOLD, END = HIT + (sf.evolve ? 1500 : 0);   // évolution : le temps de lire le nouveau nom
   body.classList.add('play');
-  runBlaze(body.querySelector('.sf-cv'), fire, fx, k);
-  sfHx(0, [8]);                                            // elle s'affaisse
-  for (let i = 0; i < fx.beats; i++) {                     // la braise bat, de plus en plus fort et de plus en plus aigu
+  if (sf.evolve) body.classList.add('evo');
+  runBlaze(body.querySelector('.sf-cv'), fire, fx, k, flameOf(sf.prev).k);
+  sfHx(0, [8]);                                            // elle s'affaisse (ou s'élève, si elle évolue)
+  if (sf.evolve) {
+    LIVE.gust(fire, .8);
+    for (let i = 0; i < EVO_FLIPS; i++) sfAt(evoFlipAt(fx.ms, i), () => { sfx('morph', i); haptic([5 + i * 2]); });   // à chaque bascule
+    sfAt(fx.ms * .9, () => sfx('rise', 1));                // elle se condense
+    sfAt(HIT + 420, () => body.classList.add('named'));
+    sfAt(END + 700, () => body.classList.remove('named'));
+  } else for (let i = 0; i < fx.beats; i++) {                     // la braise bat, de plus en plus fort et de plus en plus aigu
     const q = (i + 1) / fx.beats, at = fx.ms * (.42 + .5 * i / Math.max(1, fx.beats - 1));
     sfAt(at, () => { sfx('rise', q); haptic([4 + Math.round(10 * q)]); });
   }
   sfAt(HIT, () => {                                        // l'embrasement : la flamme (la nouvelle, si elle évolue) se dresse
-    if (sf.evolve) { setFt(body, sf.n); body.classList.add('evolved'); }
+    if (sf.evolve) { setFt(body, sf.n); body.classList.remove('evo'); body.classList.add('evolved'); }
     body.classList.add('boom'); fire.classList.add('hot'); LIVE.gust(fire, 1.6);
-    sfx('streak'); haptic('ignite');
-    if (k >= 2) sfx('slam');
+    sfx(sf.evolve ? 'evolved' : 'streak'); haptic('ignite');
+    if (k >= 2 || sf.evolve) sfx('slam');
     if (k >= 4) sfHx(120, 'heavy');
   });
   sfAt(HIT + 170, () => body.classList.add('up'));         // dressée : le brasier passe derrière elle
-  sfAt(HIT + 760, () => body.classList.add('titled'));     // « jours de série »
-  sfAt(HIT + 1150, () => {                                 // tout remonte, la carte de la semaine arrive
+  sfAt(END + 760, () => body.classList.add('titled'));     // « jours de série »
+  sfAt(END + 1150, () => {                                 // tout remonte, la carte de la semaine arrive
     const y0 = fw.getBoundingClientRect().top;
     body.classList.add('show');
     const dy = y0 - fw.getBoundingClientRect().top;
@@ -3493,7 +3567,7 @@ function sfPlay() {
     }
     haptic([6]);
   });
-  sfAt(HIT + 1600, () => {                                   // aujourd'hui se coche : la pastille tombe en tournoyant
+  sfAt(END + 1600, () => {                                   // aujourd'hui se coche : la pastille tombe en tournoyant
     body.classList.add('go');
     sfAt(280, () => sfx('later'));
     [520, 680, 840, 1000].forEach((d, k) => sfHx(d, [4 + k * 3]));

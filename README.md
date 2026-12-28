@@ -47,7 +47,7 @@ Tout est du SVG écrit dans `app.js`, sans image à télécharger.
 
 - **Coffres** : les tracés des icônes `ChestRare`, `ChestEpic` et `ChestLegend` (`icons.js`) en vraie 3D, mate et sans contour, rendus d'avance dans `chests/`. L'ouverture joue une bande de 14 images par rareté (`chestFrames`) ; les petites images servent à la boutique, au parcours et à l'annonce.
 - **Mascotte** : `mascotSvg`, ses positions `MZ_POSE` et ses tenues `WEAR`.
-- **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. Deux formes, la flamme et son cœur, que `LIVE` fait onduler doucement ; `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit.
+- **Flamme** : `FLAME` (couleurs de chaque palier) et `flameSvg`. Deux formes, la flamme et son cœur, que `LIVE` fait onduler doucement ; `runBlaze` joue l'arrivée d'un nouveau jour de série : des braises se rassemblent, prennent feu, et la flamme jaillit. Les jours d'évolution, la flamme d'avant se transforme : silhouette de lumière qui bascule entre deux formes de plus en plus vite, puis embrasement dans les nouvelles couleurs et nouveau nom.
 
 ## Rappels
 

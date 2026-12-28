@@ -1227,9 +1227,24 @@ svg.ff { overflow: visible; }
 .sp-evo.cur small { color: var(--accent); font-weight: 700; }
 .sp-evo.next { border-style: dashed; }
 .sp-evo.next small { color: var(--text); }
-/* Écran de série : la flamme renaît dans sa forme d'avant puis, à un palier d'évolution, jaillit dans la nouvelle */
+/* Écran de série, jour d'évolution : l'écran s'assombrit, la flamme d'avant se transforme (runBlaze), puis son nouveau nom
+   apparaît à la place du libellé, le temps de le lire */
+.sf-veil { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 16%, #0b0b0d), #060607 70%); }
+.sf.evo .sf-veil { opacity: 1; transition-duration: .8s; }
+.sf.evo .sf-cv { z-index: 0; }
+.sf-count { transition: opacity .3s ease; }
+.sf.evo .sf-count { opacity: .3; transition-duration: .8s; }
+.sf.evo .sf-shadow { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.sf-cue, .sf-name { position: absolute; left: 50%; bottom: 0; margin: 0; white-space: nowrap; opacity: 0; translate: -50% 0; pointer-events: none; }
+.sf-cue { font-size: var(--fs-5); font-weight: 700; color: #fff; transition: opacity .15s ease; }
+.sf.evo .sf-cue { opacity: 1; transition: opacity .6s ease .25s; }
+.sf-name { font-size: var(--fs-7); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; color: var(--accent); transition: opacity .25s ease; }
+.sf-name.long { font-size: var(--fs-6); }
+.sf.named .sf-name { opacity: 1; animation: sf-name .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes sf-name { from { opacity: 0; transform: translateY(.8rem) scale(.6); } }
 .sf .fl-rays, .sf .fl-stars { opacity: 0; transition: opacity .8s ease; }
-.sf.titled .fl-rays, .sf.titled .fl-stars, .sf.snap .fl-rays, .sf.snap .fl-stars { opacity: 1; }
+.sf.titled .fl-rays, .sf.titled .fl-stars, .sf.named .fl-rays, .sf.named .fl-stars, .sf.snap .fl-rays, .sf.snap .fl-stars { opacity: 1; }
 .sf .fl-rays { inset: -55%; }
 .sf.ft-glow .sf-fire.hot { filter: drop-shadow(0 0 1.3rem color-mix(in srgb, var(--accent) 55%, transparent)); }
 .sf.ft-rainbow .sf-fw { animation: ft-hue 6s linear infinite; }
